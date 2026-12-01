@@ -8,7 +8,8 @@ const BoardView = preload("res://presentation/board_view.gd")
 const ProgressStore = preload("res://board/progress_store.gd")
 const HintTable = preload("res://board/hint_table.gd")
 const MOUSE := -10
-const INK := Color("#302c23")
+const PixelUI = preload("res://ui_pixel/components/pixel_ui.gd")
+const PixelLayout = preload("res://ui_pixel/components/pixel_layout.gd")
 
 var levels := Catalog.all()
 var store := ProgressStore.new(levels)
@@ -20,14 +21,12 @@ var selection := Rules.AUTO
 var candidate: Dictionary = {}
 var animating := false
 var board := BoardView.new()
-var title_label: Label
-var status_label: Label
 var hint_label: Label
 var guide_label: Label
-var paper_buttons := ButtonGroup.new()
+var pixel_nodes: Dictionary
 var level_tabs: Array[Button] = []
 var paper_tabs: Dictionary = {}
-var paper_bar := HBoxContainer.new()
+var paper_bar: HBoxContainer
 var undo_button: Button
 var restart_button: Button
 var pause_button: Button
@@ -66,125 +65,31 @@ func _ready() -> void:
 
 
 func _create_layout() -> void:
-	var palette := Theme.new()
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei UI", "sans-serif"])
-	palette.default_font = font
-	palette.default_font_size = 16
-	palette.set_color("font_color", "Label", INK)
-	palette.set_color("font_color", "Button", INK)
-	palette.set_color("font_hover_color", "Button", INK)
-	palette.set_color("font_pressed_color", "Button", Color.WHITE)
-	palette.set_color("font_focus_color", "Button", INK)
-	palette.set_color("font_disabled_color", "Button", Color("#736c60"))
-	palette.set_stylebox("normal", "Button", _button_style(Color("#efe2ca")))
-	palette.set_stylebox("hover", "Button", _button_style(Color("#e9d7b8")))
-	palette.set_stylebox("pressed", "Button", _button_style(Color("#34665e")))
-	palette.set_stylebox("disabled", "Button", _button_style(Color("#f2ebe0")))
-	theme = palette
-
-	layout_margin = MarginContainer.new()
-	add_child(layout_margin)
-	layout_margin.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var pages := Control.new()
-	layout_margin.add_child(pages)
-	home_page = _menu_page(pages)
-	var masthead := _label("纸间折影", 38)
-	masthead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	home_page.add_child(masthead)
-	home_status = _label("", 16)
-	home_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	home_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	home_page.add_child(home_status)
-	home_start = _button("开始游戏", home_page, _start_or_continue)
-	_button("选关", home_page, _show_levels)
-	levels_page = _menu_page(pages)
-	var heading := _label("选关", 28)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	levels_page.add_child(heading)
-	for i in levels.size():
-		level_tabs.append(_button("", levels_page, _select_level.bind(i)))
-	level_back = _button("返回主菜单", levels_page, _show_home)
-	game_page = VBoxContainer.new()
-	pages.add_child(game_page)
-	game_page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var column := game_page
-	column.add_theme_constant_override("separation", 12)
-	var header := HBoxContainer.new()
-	column.add_child(header)
-	title_label = _label("", 22)
-	title_label.size_flags_horizontal = SIZE_EXPAND_FILL
-	header.add_child(title_label)
-	pause_button = _button("暂停", header, _pause)
-	pause_button.size_flags_horizontal = SIZE_SHRINK_END
-	pause_button.custom_minimum_size.x = 72
-	status_label = _label("", 15)
-	column.add_child(status_label)
-	hint_label = _label("", 16)
-	hint_label.custom_minimum_size.y = 44
-	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(hint_label)
-	board.size_flags_vertical = SIZE_EXPAND_FILL
-	board.custom_minimum_size.y = 276
-	board.mouse_filter = MOUSE_FILTER_IGNORE
-	column.add_child(board)
-	guide_label = _label("", 14)
-	guide_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	guide_label.custom_minimum_size.y = 28
-	column.add_child(guide_label)
-	column.add_child(paper_bar)
-	for option: Array in [["自动选纸", Rules.AUTO], ["○ 青纸", Rules.CYAN], ["◇ 橙纸", Rules.ORANGE]]:
-		var button := _button(option[0], paper_bar, _select_paper.bind(option[1]))
-		button.toggle_mode = true
-		button.button_group = paper_buttons
-		paper_tabs[option[1]] = button
-	var actions := HBoxContainer.new()
-	column.add_child(actions)
-	undo_button = _button("撤销", actions, _undo)
-	restart_button = _button("重来", actions, _restart)
-	hint_button = _button("提示", actions, _request_hint)
-	_create_overlay()
-
-
-func _menu_page(parent: Control) -> VBoxContainer:
-	var center := CenterContainer.new()
-	parent.add_child(center)
-	center.mouse_filter = MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var column := VBoxContainer.new()
-	column.custom_minimum_size.x = 246
-	column.add_theme_constant_override("separation", 12)
-	center.add_child(column)
-	return column
-
-
-func _create_overlay() -> void:
-	overlay = ColorRect.new()
-	overlay.color = Color(0.16, 0.13, 0.10, 0.63)
-	add_child(overlay)
-	overlay.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var frame := PanelContainer.new()
-	var style := _button_style(Color("#fff5e4"))
-	for side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
-		style.set_content_margin(side, 18)
-	frame.add_theme_stylebox_override("panel", style)
-	frame.custom_minimum_size.x = 278
-	frame.size_flags_horizontal = SIZE_SHRINK_CENTER
-	var center := CenterContainer.new()
-	overlay.add_child(center)
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	center.add_child(frame)
-	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 10)
-	frame.add_child(content)
-	overlay_title = _label("", 25)
-	content.add_child(overlay_title)
-	overlay_note = _label("", 16)
-	overlay_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(overlay_note)
-	overlay_actions = VBoxContainer.new()
-	content.add_child(overlay_actions)
-	overlay.hide()
+	pixel_nodes = PixelLayout.build(self, board, levels, {
+		"start": _start_or_continue, "levels": _show_levels, "home": _show_home,
+		"select_level": _select_level, "pause": _pause, "select_paper": _select_paper,
+		"undo": _undo, "restart": _restart, "hint": _request_hint,
+	})
+	layout_margin = pixel_nodes.layout_margin
+	home_page = pixel_nodes.home_page
+	levels_page = pixel_nodes.levels_page
+	game_page = pixel_nodes.game_page
+	home_start = pixel_nodes.home_start
+	home_status = pixel_nodes.home_status
+	level_back = pixel_nodes.level_back
+	level_tabs = pixel_nodes.level_tabs
+	hint_label = pixel_nodes.hint_label
+	guide_label = pixel_nodes.guide_label
+	paper_bar = pixel_nodes.paper_bar
+	paper_tabs = pixel_nodes.paper_tabs
+	undo_button = pixel_nodes.undo_button
+	restart_button = pixel_nodes.restart_button
+	pause_button = pixel_nodes.pause_button
+	hint_button = pixel_nodes.hint_button
+	overlay = pixel_nodes.overlay
+	overlay_actions = pixel_nodes.overlay_actions
+	overlay_title = pixel_nodes.overlay_title
+	overlay_note = pixel_nodes.overlay_note
 
 
 func _apply_safe_area() -> void:
@@ -199,30 +104,7 @@ func _apply_safe_area() -> void:
 	layout_margin.add_theme_constant_override("margin_top", 16 + int(insets.y))
 	layout_margin.add_theme_constant_override("margin_right", 18 + int(insets.z))
 	layout_margin.add_theme_constant_override("margin_bottom", 20 + int(insets.w))
-
-
-func _label(value: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = value
-	label.add_theme_font_size_override("font_size", font_size)
-	return label
-
-
-func _button(value: String, parent: Container, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = value
-	button.custom_minimum_size.y = 46
-	button.size_flags_horizontal = SIZE_EXPAND_FILL
-	button.pressed.connect(callback)
-	parent.add_child(button)
-	return button
-
-
-func _button_style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(9)
-	return style
+	PixelLayout.inset_dialog(pixel_nodes, insets)
 
 
 func _select_level(index: int) -> void:
@@ -260,20 +142,17 @@ func _show_home() -> void:
 	_close_dialog()
 	_set_page(home_page)
 	home_start.text = "开始游戏" if session == null else "继续游戏"
-	home_status.text = "已通过 %d / %d 关" % [cleared, levels.size()] if cleared > 0 else ""
+	home_status.text = "已完成 %d / %d 关" % [cleared, levels.size()]
 	if layout_reset:
 		home_status.text += "\n第 %d 关布局更新，从该关开局继续。" % (level_index + 1)
 		home_status.text = home_status.text.strip_edges()
+	PixelLayout.update_home(pixel_nodes, cleared)
 
 
 func _show_levels() -> void:
 	_close_dialog()
 	_set_page(levels_page)
-	for i in levels.size():
-		var unavailable := not _unlocked(i)
-		var mark := " · 已锁定" if unavailable else (" · 已通过" if i < cleared else "")
-		level_tabs[i].text = "%d  %s%s" % [i + 1, levels[i].title, mark]
-		level_tabs[i].disabled = unavailable
+	PixelLayout.update_levels(pixel_nodes, levels, cleared)
 
 
 func _set_page(page: VBoxContainer) -> void:
@@ -351,8 +230,10 @@ func _manual_save(return_home: bool) -> void:
 			_show_home()
 		else:
 			overlay_note.text = "已保存当前棋盘。"
+			PixelLayout.mark_dialog_warning(pixel_nodes, false)
 	else:
 		overlay_note.text = "保存失败，请重试。当前棋盘仍在。"
+		PixelLayout.mark_dialog_warning(pixel_nodes, true)
 
 
 func _persist() -> bool:
@@ -362,15 +243,14 @@ func _persist() -> bool:
 
 func _show_result() -> void:
 	var last := level_index == levels.size() - 1
-	var note := "用了 %d 步 · 最少 %d 步" % [session.history.size(), levels[level_index].minimum]
-	if save_failed:
-		note += "\n进度暂未写入存档，返回前会重试。"
 	var actions := []
 	if not last:
 		actions.append(["下一关", _next])
 	actions.append(["重玩", _restart])
 	actions.append(["返回选关", _leave_result])
-	_show_dialog("result", "五关全部完成" if last else "关卡完成", note, actions)
+	_show_dialog("result", "五关全部完成" if last else "关卡完成", "", actions)
+	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum, last, save_failed)
+	overlay_actions.get_child(0).grab_focus()
 
 
 func _leave_result() -> void:
@@ -378,6 +258,7 @@ func _leave_result() -> void:
 		_show_levels()
 	else:
 		overlay_note.text = "保存失败，请重试。当前棋盘仍在。"
+		PixelLayout.mark_dialog_warning(pixel_nodes, true)
 
 
 func _show_dialog(kind: String, heading: String, note: String, actions: Array) -> void:
@@ -388,7 +269,9 @@ func _show_dialog(kind: String, heading: String, note: String, actions: Array) -
 		overlay_actions.remove_child(child)
 		child.queue_free()
 	for action: Array in actions:
-		_button(action[0], overlay_actions, action[1])
+		PixelUI.button(overlay_actions, action[0], action[1])
+	PixelLayout.decorate_dialog(pixel_nodes, kind)
+	PixelLayout.mark_dialog_warning(pixel_nodes, save_failed and kind != "switch")
 	overlay.show()
 	for tab in level_tabs:
 		tab.disabled = true
@@ -408,10 +291,7 @@ func _refresh() -> void:
 	var level := levels[level_index]
 	board.state = session.state
 	board.goals = session.goals
-	title_label.text = "%02d  %s" % [level_index + 1, level.title]
-	status_label.text = "%s  ·  %d 步" % [level.difficulty, session.history.size()]
-	if save_failed:
-		status_label.text += "  ·  未能自动保存"
+	PixelLayout.update_header(pixel_nodes, level_index, levels.size(), level, session.history.size(), save_failed)
 	hint_label.text = _hint()
 	var guide := PackedStringArray()
 	if not level.goals[Rules.CYAN].is_empty():
@@ -429,7 +309,6 @@ func _refresh() -> void:
 	for tab: Button in paper_tabs.values():
 		tab.disabled = blocked
 	pause_button.disabled = blocked
-	undo_button.disabled = blocked or session.history.is_empty()
 	restart_button.disabled = blocked or session.history.is_empty()
 	_sync_hint_display()
 	board.queue_redraw()
@@ -489,8 +368,12 @@ func _sync_hint_display() -> void:
 	board.help_cell = hint_result.get("cell", Rules.NONE)
 	board.help_paper = hint_result.get("paper", Rules.AUTO)
 	board.help_direction = hint_result.direction if hint_stage == 2 else Vector2i.ZERO
-	hint_button.disabled = animating or modal != "" or session.won()
-	hint_button.text = "显示方向" if hint_stage == 1 else "提示"
+	var active_paper := Rules.AUTO
+	if hint_result.has("paper"):
+		active_paper = Rules.paper_at(session.state, hint_result.cell, selection)
+	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage, selection,
+		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty(),
+		active_paper, not candidate.is_empty() and not candidate.valid)
 
 
 func _input(event: InputEvent) -> void:
