@@ -1,0 +1,61 @@
+extends RefCounted
+
+const Rules = preload("res://board/fold_rules.gd")
+const START_DISTANCE := 0.30
+const RESET_DISTANCE := 0.18
+const AXIS_RATIO := 1.25
+
+var active := false
+var finger := 0
+var origin := Vector2.ZERO
+var cell := Vector2i.ZERO
+var paper := Rules.AUTO
+var direction := Vector2i.ZERO
+
+
+func begin(index: int, point: Vector2, state: Dictionary, mode: int) -> bool:
+	if active:
+		return false
+	var start := Vector2i(point.floor())
+	var hit := Rules.paper_at(state, start, mode)
+	if hit == Rules.AUTO:
+		return false
+	active = true
+	finger = index
+	origin = point
+	cell = start
+	paper = hit
+	direction = Vector2i.ZERO
+	return true
+
+
+func drag(index: int, point: Vector2, bounds: Rect2) -> void:
+	if not active or index != finger:
+		return
+	if not bounds.has_point(point):
+		cancel()
+		return
+	var delta := point - origin
+	if delta.length() <= RESET_DISTANCE:
+		direction = Vector2i.ZERO
+	elif direction == Vector2i.ZERO:
+		var horizontal := absf(delta.x)
+		var vertical := absf(delta.y)
+		if horizontal >= START_DISTANCE and horizontal >= vertical * AXIS_RATIO:
+			direction = Vector2i(int(signf(delta.x)), 0)
+		elif vertical >= START_DISTANCE and vertical >= horizontal * AXIS_RATIO:
+			direction = Vector2i(0, int(signf(delta.y)))
+
+
+func release(index: int, point: Vector2, bounds: Rect2) -> bool:
+	if not active or index != finger:
+		return false
+	var accepted := bounds.has_point(point) and direction != Vector2i.ZERO \
+		and point.distance_to(origin) > RESET_DISTANCE
+	cancel()
+	return accepted
+
+
+func cancel() -> void:
+	active = false
+	direction = Vector2i.ZERO

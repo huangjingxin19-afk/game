@@ -1,0 +1,7 @@
+.runtime/
+/.obsidian/
+/游戏开发/
+/deliverables/
+/Pixel Puzzle GameJam-PPT.pdf
+*.keystore
+*.idsig
