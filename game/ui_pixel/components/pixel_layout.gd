@@ -73,12 +73,12 @@ static func _level_card(parent: Container, index: int, select_level: Callable) -
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.custom_minimum_size = Vector2(62, 58)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UI.emphasize(UI.label(badge, "%02d" % (index + 1), 22, true))
+	UI.display_font(UI.label(badge, "%02d" % (index + 1), 24, true))
 	var text := _v(row, 2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title := UI.label(text, "", 20)
-	UI.emphasize(title)
+	var title := UI.label(text, "", 24)
+	UI.display_font(title)
 	var status := UI.label(text, "", 14, false, true)
 	var mark := UI.art(row, "icons/next.png", Vector2(25, 25))
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -108,7 +108,13 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	var home := _page(pages)
 	u.home_page = home
 	UI.spacer(home, 28, true)
-	_center_width(UI.art(home, "decor/logo.png", Vector2(300, 84)), 300)
+	var logo := UI.panel(home)
+	_center_width(logo, 300)
+	logo.custom_minimum_size.y = 84
+	var logo_text := _v(logo, 0)
+	logo_text.alignment = BoxContainer.ALIGNMENT_CENTER
+	UI.display_font(UI.label(logo_text, "纸间折影", 36, true))
+	UI.display_font(UI.label(logo_text, "PAPER FOLD", 12, true, true))
 	UI.spacer(home, 14, true)
 	UI.art(home, "decor/pair_idle.png", Vector2(258, 156))
 	UI.label(home, "折一折，找到刚刚好的形状", 19, true, true)
@@ -132,7 +138,7 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	u.level_back.custom_minimum_size.x = 48
 	u.level_back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var level_title := UI.label(level_header, "选择关卡", 28, true)
-	UI.emphasize(level_title)
+	UI.display_font(level_title)
 	level_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var heading_balance := Control.new()
 	heading_balance.custom_minimum_size.x = 48
@@ -164,9 +170,10 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	var header := _h(UI.panel(g))
 	var title_col := _v(header, 2)
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.level_number = UI.label(title_col, "LEVEL 01 / 05", 13, false, true)
-	u.title_label = UI.label(title_col, "", 25)
-	UI.emphasize(u.title_label)
+	u.level_number = UI.label(title_col, "LEVEL 01 / 05", 12, false, true)
+	UI.display_font(u.level_number)
+	u.title_label = UI.label(title_col, "", 24)
+	UI.display_font(u.title_label)
 	u.difficulty = UI.label(header, "", 16, true)
 	u.pause_button = UI.button(header, "", cb.pause, "", "pause", 48)
 	u.pause_button.tooltip_text = "暂停"
@@ -182,9 +189,9 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	var status_row := _h(status_panel)
 	var steps_caption := UI.label(status_row, "步数", 14, true, true)
 	steps_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.status_label = UI.label(status_row, "0", 20, true)
+	u.status_label = UI.label(status_row, "0", 24, true)
 	u.status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UI.emphasize(u.status_label)
+	UI.display_font(u.status_label)
 	# The existing board is the only game area. No frame, sprites, filtering or rules changed.
 	g.add_child(board)
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -206,7 +213,8 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	var hint_col := _page(hint_slot)
 	hint_col.add_theme_constant_override("separation", 2)
 	hint_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	u.hint_heading = UI.label(hint_col, "小纸片提醒", 13, false, true)
+	u.hint_heading = UI.label(hint_col, "小纸片提醒", 12, false, true)
+	UI.display_font(u.hint_heading)
 	u.hint_label = UI.label(hint_col, "", 15)
 	u.hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var paper_bar := _h(g, 4)
@@ -243,8 +251,8 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	var ribbon := UI.panel(content, "PixelHintPanel")
 	u.dialog_ribbon = ribbon
 	_center_width(ribbon, 268)
-	u.overlay_title = UI.label(ribbon, "", 25, true)
-	UI.emphasize(u.overlay_title)
+	u.overlay_title = UI.label(ribbon, "", 24, true)
+	UI.display_font(u.overlay_title)
 	u.overlay_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	u.dialog_hero = UI.art(content, "decor/pair_happy.png", Vector2(172, 104))
 	u.overlay_note = UI.label(content, "", 16, true, true)
@@ -255,8 +263,8 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 		var c := _v(stats, 2)
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UI.label(c, spec[0], 14, true, true)
-		u[spec[1]] = UI.label(c, "0", 30, true)
-		UI.emphasize(u[spec[1]])
+		u[spec[1]] = UI.label(c, "0", 24, true)
+		UI.display_font(u[spec[1]])
 	stats.hide()
 	u.result_progress = _h(content)
 	u.result_progress.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -283,7 +291,11 @@ static func update_header(u: Dictionary, index: int, total: int, level: Dictiona
 		"简单": UI.GREEN, "普通": Color("#935A38"), "困难": Color("#765399"),
 	}.get(level.difficulty, UI.INK))
 	u.status_label.text = "%d%s" % [steps, "  ·  未能自动保存" if save_failed else ""]
-	u.status_label.add_theme_font_size_override("font_size", 15 if save_failed else 20)
+	u.status_label.add_theme_font_size_override("font_size", 15 if save_failed else 24)
+	if save_failed:
+		u.status_label.remove_theme_font_override("font")
+	else:
+		UI.display_font(u.status_label)
 
 static func update_levels(u: Dictionary, levels: Array, cleared: int) -> void:
 	u.level_progress.text = "折纸手册 · 已完成 %d / %d" % [cleared, levels.size()]

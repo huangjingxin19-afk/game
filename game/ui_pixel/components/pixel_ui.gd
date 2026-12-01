@@ -1,18 +1,14 @@
 extends RefCounted
 ## Presentation-only helpers. No dependency on rules/session/hint solver.
 const THEME = preload("res://ui_pixel/pixel_theme.tres")
+const DISPLAY_FONT = preload("res://ui_pixel/fonts/fusion-pixel-12px-proportional-zh_hans.otf")
 const ASSET := "res://ui_pixel/assets/"
 const INK := Color("#59463D")
 const MUTED := Color("#806A53")
 const GREEN := Color("#4F896C")
 
-static var heading_font: SystemFont
-
-static func emphasize(node: Control) -> void:
-	if heading_font == null:
-		heading_font = THEME.default_font.duplicate() as SystemFont
-		heading_font.font_weight = 700
-	node.add_theme_font_override("font", heading_font)
+static func display_font(node: Control) -> void:
+	node.add_theme_font_override("font", DISPLAY_FONT)
 
 static func texture(path: String) -> Texture2D:
 	return load(ASSET + path) as Texture2D
@@ -27,8 +23,8 @@ static func button(parent: Container, title: String, callback: Callable, variant
 	b.custom_minimum_size.y = height
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.add_theme_font_size_override("font_size", 17)
-	emphasize(b)
+	b.add_theme_font_size_override("font_size", 18)
+	display_font(b)
 	b.theme_type_variation = StringName(variant)
 	if icon_name != "":
 		b.icon = texture("icons/%s.png" % icon_name)
