@@ -3,6 +3,7 @@ extends Control
 const Rules = preload("res://board/fold_rules.gd")
 const PAPER := [Color("#2d887c"), Color("#c4662d")]
 const PALE := [Color("#9fcdc0"), Color("#f2b77f")]
+const TARGET := [Color("#12483d"), Color("#813405")]
 const INK := Color("#302c23")
 const VIOLET := Color("#704892")
 const RED := Color("#a83c3a")
@@ -15,6 +16,10 @@ var preview: Dictionary = {}
 var animation: Dictionary = {}
 var animation_time := 0.0
 var paper := Rules.AUTO
+var tutorial_cell := Rules.NONE
+var help_cell := Rules.NONE
+var help_paper := Rules.AUTO
+var help_direction := Vector2i.ZERO
 
 
 func tile() -> float:
@@ -45,11 +50,31 @@ func _draw() -> void:
 	_draw_papers()
 	_draw_goals()
 	_draw_devices()
+	if selected == Rules.NONE and animation.is_empty():
+		if help_cell != Rules.NONE:
+			_draw_guide(help_cell, TARGET[help_paper], help_direction)
+		elif tutorial_cell != Rules.NONE:
+			_draw_guide(tutorial_cell, TARGET[Rules.CYAN], Vector2i.RIGHT)
 	if selected != Rules.NONE:
 		_panel(_cell_rect(selected, 1.5), INK, 6, 1)
 		_panel(_cell_rect(selected, 3.0), Color("#fffce1"), 6, 3)
 	_draw_preview()
 	_draw_animation()
+
+
+func _draw_guide(cell: Vector2i, color: Color, direction: Vector2i) -> void:
+	var guide := _cell_rect(cell, 2)
+	_panel(guide.grow(-1), Color("#fffce1"), 6, 4)
+	_panel(guide, color, 6, 2)
+	if direction == Vector2i.ZERO:
+		return
+	var center := guide.get_center() + Vector2(0, -tile() * 0.24)
+	var along := Vector2(direction)
+	var across := along.orthogonal()
+	var tip := center + along * 8
+	var shoulder := center + along * 3
+	draw_line(center - along * 8, tip, INK, 2.5, true)
+	draw_polyline(PackedVector2Array([shoulder - across * 5, tip, shoulder + across * 5]), INK, 2.5, true)
 
 
 func _draw_papers() -> void:
@@ -70,12 +95,22 @@ func _draw_papers() -> void:
 func _draw_goals() -> void:
 	for id in [Rules.CYAN, Rules.ORANGE]:
 		for cell: Vector2i in goals[id]:
-			var rect := _cell_rect(cell, 5 + id * 4)
+			var rect := _cell_rect(cell, 5)
+			if goals[1 - id].has(cell):
+				var inset := 4.0
+				if id == Rules.CYAN:
+					rect.size -= Vector2.ONE * inset
+				else:
+					rect.position += Vector2.ONE * inset
+					rect.size -= Vector2.ONE * inset
 			var points := [rect.position, Vector2(rect.end.x, rect.position.y),
 				rect.end, Vector2(rect.position.x, rect.end.y), rect.position]
 			for edge in range(4):
-				draw_dashed_line(points[edge], points[edge + 1], PAPER[id], 1.8, 4.0)
-			_symbol(rect.position + Vector2(6 + id * 8, 6), id, PAPER[id], 3)
+				draw_dashed_line(points[edge], points[edge + 1], TARGET[id], 2.0, 4.0)
+			var position := rect.position + Vector2(6, 6)
+			if id == Rules.ORANGE:
+				position.x = rect.end.x - 6
+			_symbol(position, id, TARGET[id], 3.3)
 
 
 func _draw_devices() -> void:
@@ -85,6 +120,8 @@ func _draw_devices() -> void:
 		draw_arc(_cell_rect(state.exit, 5).get_center() + Vector2(9, 0), 8, 0, TAU, 24, VIOLET, 2, true)
 	if state.entry != Rules.NONE:
 		var entry := _center(state.entry) + Vector2(0, -tile() * 0.24)
+		if state.portal_owner == Rules.FIXED_PORTAL:
+			entry = _center(state.entry)
 		draw_circle(entry, 8, VIOLET, true, -1.0, true)
 		draw_circle(entry, 3, Color.WHITE, false, 1.5, true)
 

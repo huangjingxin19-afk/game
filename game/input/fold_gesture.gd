@@ -36,15 +36,16 @@ func drag(index: int, point: Vector2, bounds: Rect2) -> void:
 		cancel()
 		return
 	var delta := point - origin
+	var horizontal := absf(delta.x)
+	var vertical := absf(delta.y)
 	if delta.length() <= RESET_DISTANCE:
 		direction = Vector2i.ZERO
-	elif direction == Vector2i.ZERO:
-		var horizontal := absf(delta.x)
-		var vertical := absf(delta.y)
-		if horizontal >= START_DISTANCE and horizontal >= vertical * AXIS_RATIO:
-			direction = Vector2i(int(signf(delta.x)), 0)
-		elif vertical >= START_DISTANCE and vertical >= horizontal * AXIS_RATIO:
-			direction = Vector2i(0, int(signf(delta.y)))
+	elif horizontal >= START_DISTANCE and horizontal >= vertical * AXIS_RATIO:
+		direction = Vector2i(int(signf(delta.x)), 0)
+	elif vertical >= START_DISTANCE and vertical >= horizontal * AXIS_RATIO:
+		direction = Vector2i(0, int(signf(delta.y)))
+	elif delta.dot(Vector2(direction)) <= RESET_DISTANCE:
+		direction = Vector2i.ZERO
 
 
 func release(index: int, point: Vector2, bounds: Rect2) -> bool:

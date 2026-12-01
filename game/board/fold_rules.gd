@@ -3,6 +3,7 @@ extends RefCounted
 const CYAN := 0
 const ORANGE := 1
 const AUTO := -1
+const FIXED_PORTAL := -2
 const NONE := Vector2i(-1, -1)
 const DIRECTIONS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
