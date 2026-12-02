@@ -524,9 +524,10 @@ func _play_fold(result: Dictionary) -> void:
 		board.motion.reset()
 	board.state = during
 	board.animation = result
+	board.configure_fold_timing(result)
 	_frame(0.0)
 	var tween := create_tween()
-	tween.tween_method(_frame, 0.0, 1.0, FoldRenderer.duration(result))
+	tween.tween_method(_frame, 0.0, 1.0, board.animation_duration)
 	await tween.finished
 	board.animation = {}
 	animating = false
@@ -537,7 +538,7 @@ func _play_fold(result: Dictionary) -> void:
 
 func _frame(fraction: float) -> void:
 	if not board.animation.is_empty() and fraction > 0.0:
-		BoardFeedback.play_feedback(self, board.animation, board.animation_time, fraction, FoldRenderer.FOLD_END)
+		BoardFeedback.play_feedback(self, board.animation, board.animation_time, fraction, board.animation_landing)
 	board.animation_time = fraction
 	board.queue_redraw()
 

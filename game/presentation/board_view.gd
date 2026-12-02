@@ -45,6 +45,9 @@ var preview: Dictionary = {}
 var animation: Dictionary = {}
 var pending_fold: Dictionary = {}
 var animation_time := 0.0
+var animation_duration := FoldRenderer.BASE_TIME
+var animation_landing := FoldRenderer.FOLD_END
+var ordinary_fold_motion_seconds := FoldRenderer.BOOK_MOTION_TIME
 var animation_start_angle := 0.0
 var animation_start_velocity := 0.0
 var motion = preload("res://presentation/fold_motion.gd").new()
@@ -109,7 +112,7 @@ func _draw() -> void:
 	var entry: Vector2i = state.entry
 	var visible_fold: Dictionary = motion.shown
 	var lifting: bool = motion.angle > 0.0 and not visible_fold.is_empty()
-	if not animation.is_empty() and animation_time >= FoldRenderer.FOLD_END:
+	if not animation.is_empty() and animation_time >= animation_landing:
 		stacks = _landed_stacks(stacks)
 		entry = animation.state.entry
 	elif lifting:
@@ -135,7 +138,7 @@ func _draw() -> void:
 		draw_texture_rect(INVALID_TEX if invalid else SELECT_TEX, _cell_rect(selected), false)
 	_draw_preview()
 	_draw_animation()
-	if lifting or (not animation.is_empty() and animation_time < FoldRenderer.FOLD_END):
+	if lifting or (not animation.is_empty() and animation_time < animation_landing):
 		for cell: Vector2i in goals[0]:
 			_draw_goal_cell(cell, true, moving_decal_bounds)
 		for cell: Vector2i in goals[1]:
@@ -309,17 +312,26 @@ func _landed_stacks(stacks: Dictionary) -> Dictionary:
 	return landed
 
 
+func configure_fold_timing(fold: Dictionary) -> void:
+	animation_duration = FoldRenderer.duration(fold)
+	animation_landing = FoldRenderer.FOLD_END
+	if ordinary_fold_motion_seconds > 0.0 and fold.cuts.is_empty() and fold.transfer_from == Rules.NONE:
+		var feedback_time := FoldRenderer.BASE_TIME * (1.0 - FoldRenderer.FOLD_END)
+		animation_duration = ordinary_fold_motion_seconds + feedback_time
+		animation_landing = ordinary_fold_motion_seconds / animation_duration
+
+
 func _draw_animation() -> void:
 	if animation.is_empty():
 		return
-	if animation_time < FoldRenderer.FOLD_END:
-		var step := animation_time / FoldRenderer.FOLD_END
+	if animation_time < animation_landing:
+		var step := animation_time / animation_landing
 		var angle := FoldRenderer.landing_angle(animation_start_angle, animation_start_velocity, step,
-			FoldRenderer.duration(animation) * FoldRenderer.FOLD_END)
+			animation_duration * animation_landing)
 		_draw_landing_preview(animation)
 		_draw_fold(animation, angle, smoothstep(0.78, 1.0, step))
 	else:
-		BoardFeedback.draw(self, animation, inverse_lerp(FoldRenderer.FOLD_END, 1.0, animation_time))
+		BoardFeedback.draw(self, animation, inverse_lerp(animation_landing, 1.0, animation_time))
 
 
 func _draw_landing_preview(fold: Dictionary) -> void:

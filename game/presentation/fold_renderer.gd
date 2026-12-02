@@ -4,6 +4,7 @@ const Rules = preload("res://board/fold_rules.gd")
 const FOLD_END := 0.70
 const DRAG_ANGLE := PI * 65.0 / 180.0
 const BASE_TIME := 0.28
+const BOOK_MOTION_TIME := 0.245
 const CUT_TIME := 0.39
 const PORTAL_TIME := 0.46
 const UV := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
@@ -60,15 +61,20 @@ static func landing_angle(start: float, velocity: float, step: float, seconds: f
 	return start + span * travel
 
 
-static func local_surface(tile: float, cell_count: int, angle: float) -> Dictionary:
-	var radius := tile * 0.12 * (1.0 - smoothstep(deg_to_rad(150.0), PI, angle))
+static func local_surface(tile: float, cell_count: int, angle: float,
+		radius_in_cells := 0.12, segments := ARC_SEGMENTS) -> Dictionary:
+	var radius := tile * radius_in_cells * (1.0 - smoothstep(deg_to_rad(150.0), PI, angle))
 	var bend_depth := radius * angle
 	var cuts := PackedFloat64Array([0.0])
 	if bend_depth > 0.0:
-		for i in range(1, ARC_SEGMENTS + 1):
-			cuts.append(bend_depth * i / ARC_SEGMENTS)
+		for i in range(1, segments + 1):
+			cuts.append(bend_depth * i / segments)
+	# A wide arc can cross cell boundaries. Keep grid edges in the same sorted section list.
 	for i in range(1, cell_count + 1):
-		cuts.append(i * tile)
+		var edge := i * tile
+		var index := cuts.bsearch(edge)
+		if index == cuts.size() or not is_equal_approx(cuts[index], edge):
+			cuts.insert(index, edge)
 	var sample := func(depth: float) -> Vector2:
 		if radius <= 0.0:
 			return Vector2(-depth, 0.0)
@@ -76,6 +82,69 @@ static func local_surface(tile: float, cell_count: int, angle: float) -> Diction
 		return Vector2(sin(theta), 1.0 - cos(theta)) * radius \
 			+ Vector2(cos(angle), sin(angle)) * maxf(0.0, depth - bend_depth)
 	return {"cuts": cuts, "sample": sample, "bend_depth": bend_depth}
+
+
+static func book_surface(tile: float, count: int, angle: float, scale_to_paper := true,
+		arc_light := true, tip_lands_last := true, arched_landing := true) -> Dictionary:
+	var peak_radius := 0.32 * (count if scale_to_paper else 1)
+	var radius := lerpf(0.12, peak_radius, pow(sin(angle), 2.0))
+	var landing := inverse_lerp(deg_to_rad(145.0), PI, angle)
+	var rolling := scale_to_paper and tip_lands_last and landing > 0.0 and landing < 1.0
+	var curl_angle := angle
+	if rolling:
+		curl_angle -= deg_to_rad(8.0) * pow(sin(PI * landing), 2.0)
+	var surface := local_surface(tile, count, curl_angle, radius, 16)
+	surface.arc_highlight = 0.28 if arc_light else 0.0
+	if rolling:
+		_roll_contact(surface, tile * count, landing)
+		if arched_landing:
+			_arch_contact(surface, tile, tile * count, landing)
+	return surface
+
+
+static func _roll_contact(surface: Dictionary, length: float, landing: float) -> void:
+	const FEATHER := 0.28
+	var front := smoothstep(0.0, 1.0, landing) * (1.0 + FEATHER) - FEATHER
+	var curled: Callable = surface.sample
+	surface.sample = func(depth: float) -> Vector2:
+		var lifted := smoothstep(front, front + FEATHER, depth / length)
+		var point: Vector2 = curled.call(depth)
+		return Vector2(-depth, 0.0).lerp(point, lifted)
+	_add_section_cuts(surface, front * length, FEATHER * length, length)
+	surface.arc_highlight *= 1.0 - smoothstep(0.0, 1.0, landing)
+
+
+static func _arch_contact(surface: Dictionary, tile: float, length: float, landing: float) -> void:
+	var front := pow(smoothstep(0.0, 1.0, landing), 1.8) * length
+	var remaining := length - front
+	if remaining <= 0.0:
+		return
+	var blend := smoothstep(0.0, 0.32, landing)
+	var original: Callable = surface.sample
+	# Start tangent to the board, then follow a circular arc parametrized by paper length.
+	var tip_angle := minf(0.95, (0.90 - 0.15 * landing) * tile / remaining)
+	var radius := remaining / tip_angle
+	surface.sample = func(depth: float) -> Vector2:
+		var arch := Vector2(-depth, 0.0)
+		if depth > front:
+			var angle := (depth - front) / radius
+			arch = Vector2(-front - radius * sin(angle), radius * 2.0 * pow(sin(angle * 0.5), 2.0))
+		var previous: Vector2 = original.call(depth)
+		return previous.lerp(arch, blend)
+	surface.landing_shadow = blend
+	_add_section_cuts(surface, front, remaining, length)
+
+
+static func _add_section_cuts(surface: Dictionary, from: float, span: float, length: float) -> void:
+	var cuts: PackedFloat64Array = surface.cuts
+	for i in range(9):
+		var depth := from + span * i / 8.0
+		if depth <= 0.0 or depth >= length:
+			continue
+		var index := cuts.bsearch(depth)
+		if index == cuts.size() or not is_equal_approx(cuts[index], depth):
+			cuts.insert(index, depth)
+	surface.cuts = cuts
 
 
 static func _project(flat: Vector2, axis: Vector2, turn: Vector2, raised: Vector2,
@@ -115,7 +184,6 @@ static func draw(board: Control, fold: Dictionary, angle: float, buried: Diction
 	var turn := Vector2(fold.direction)
 	var first: Dictionary = fold.moves.front()
 	var axis := hinge(board._center(first.from), board._center(first.to))
-	var raised := Vector2(0.0, -projection) if turn.x != 0 else Vector2(-projection, 0.0)
 	var tile: float = board.tile()
 	var count := 1
 	var occupied := {}
@@ -124,7 +192,10 @@ static func draw(board: Control, fold: Dictionary, angle: float, buried: Diction
 		var depth: float = (axis - board._center(move.from)).dot(turn) + tile * 0.5
 		count = maxi(count, roundi(depth / tile))
 	var surface: Dictionary = profile.call(tile, count, angle) if profile.is_valid() \
-		else local_surface(tile, count, angle)
+		else book_surface(tile, count, angle)
+	var landing_shadow: float = surface.get("landing_shadow", 0.0)
+	var projected_height := projection + 0.10 * landing_shadow
+	var raised := Vector2(0.0, -projected_height) if turn.x != 0 else Vector2(-projected_height, 0.0)
 	var pieces: Array[Dictionary] = []
 	for move: Dictionary in fold.moves:
 		var source: Vector2i = move.from
@@ -145,23 +216,26 @@ static func draw(board: Control, fold: Dictionary, angle: float, buried: Diction
 		if a.height == b.height:
 			return not a.decal and b.decal
 		return a.height < b.height)
+	var shadow_direction := Vector2(0.16, 0.23).lerp(Vector2(0.56, 0.68), landing_shadow)
+	var shadow_height := tile * lerpf(0.85, 0.31, landing_shadow)
 	for piece in pieces:
 		if not piece.decal and piece.height > 0.01:
-			var shadow := _project_quad(piece.flat, axis, turn, Vector2(0.16, 0.23), surface.sample)
-			if not is_zero_approx((shadow[1] - shadow[0]).cross(shadow[3] - shadow[0])):
-				var opacity := 0.23 * clampf(piece.height / (tile * 0.85), 0.0, 1.0)
+			var shadow := _project_quad(piece.flat, axis, turn, shadow_direction, surface.sample)
+			if absf((shadow[1] - shadow[0]).cross(shadow[3] - shadow[0])) >= 0.1:
+				var opacity := 0.23 * clampf(piece.height / shadow_height, 0.0, 1.0)
 				board.draw_colored_polygon(shadow, Color(0.26, 0.18, 0.15, opacity))
 	var decal_bounds := Rect2()
+	var arc_highlight: float = surface.get("arc_highlight", 0.0)
 	for piece in pieces:
 		var quad := _project_quad(piece.flat, axis, turn, raised, surface.sample)
-		var back := 0.0
-		if not piece.decal:
-			back = smoothstep(0.12, 0.48, -piece.facing) if profile.is_valid() \
-				else smoothstep(0.0, 0.38, -piece.facing)
+		var back := 0.0 if piece.decal else smoothstep(0.0, 0.38, -piece.facing)
 		var shade := Color.WHITE.lerp(Color("#f7e6c8"), back * 0.55)
 		if not piece.decal:
 			var crease := crease_shadow * sin(angle) if piece.in_bend else 0.0
 			shade = shade.darkened(crease + 0.07 * sin(angle) * (1.0 - absf(piece.facing)))
+			if piece.in_bend and arc_highlight > 0.0:
+				var lighting := arc_highlight * sin(angle) * sin(PI * piece.depth / surface.bend_depth)
+				shade = shade.lightened(lighting * (0.5 + 0.5 * piece.facing))
 		_draw_face(board, quad, piece.flat, piece.rect, piece.face, shade, piece.occluder)
 		if piece.decal and absf((quad[1] - quad[0]).cross(quad[3] - quad[0])) >= 0.1:
 			var bounds := Rect2(quad[0], Vector2.ZERO)
@@ -192,6 +266,7 @@ static func _append_pieces(pieces: Array[Dictionary], material: Dictionary, axis
 		piece.height = (near.y + far.y) * 0.5
 		piece.facing = (far.x - near.x) / (cuts[index + 1] - cuts[index])
 		piece.in_bend = depth < surface.bend_depth
+		piece.depth = depth
 		pieces.append(piece)
 
 

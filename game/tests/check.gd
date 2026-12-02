@@ -42,6 +42,7 @@ func _run() -> void:
 		_rule_edges()
 		_gesture_edges()
 		_animation_geometry()
+		_book_landing_geometry()
 		_animation_turns()
 		_level_routes()
 		await _screen_routes([0, 1, 2, 3, 4], false)
@@ -192,6 +193,25 @@ func _animation_geometry() -> void:
 	var orange_only := Rules.new_state(Vector2i(7, 6), [], [cell])
 	_expect(BoardFeedback.new_matches(orange_only, fold, [[cell], [cell]]) == [cell],
 		"Dual goal flashes only the newly matching paper")
+
+
+func _book_landing_geometry() -> void:
+	var hinge := Vector2(216, 184)
+	const TILE := 48.0
+	var vertical := FoldRenderer.book_surface(TILE, 3, PI / 2.0)
+	_expect(vertical.bend_depth > TILE and vertical.bend_depth < TILE * 2.0,
+		"The default book curl grows with the moving sheet")
+	var contact := FoldRenderer.book_surface(TILE, 3, deg_to_rad(167.0))
+	var settle := FoldRenderer.book_surface(TILE, 3, PI)
+	_expect(contact.sample.call(TILE).is_equal_approx(Vector2(-TILE, 0.0)) \
+		and contact.sample.call(TILE * 3.0).y > 0.0,
+		"The hinge side sits on the board while the tip still arches")
+	for direction: Vector2i in Rules.DIRECTIONS:
+		var turn := Vector2(direction)
+		var source := hinge - turn * TILE * 3.0
+		var point := FoldRenderer._project(source, hinge, turn, Vector2(0.0, -0.22), settle.sample)
+		_expect(point.is_equal_approx(hinge + turn * TILE * 3.0),
+			"Book landing ends at the exact fourth-direction reflection")
 
 
 func _animation_turns() -> void:
@@ -403,7 +423,16 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 			_expect(game.candidate.get("valid", false), "Screen gesture previews a valid fold")
 			if demo:
 				await create_timer(0.85).timeout
+			var fold: Dictionary = game.candidate
 			_send_touch(end, false)
+			if fold.transfer_from == Rules.NONE and fold.cuts.is_empty():
+				_expect(is_equal_approx(game.board.animation_duration, 0.329)
+					and is_equal_approx(game.board.animation_duration * game.board.animation_landing, 0.245),
+					"Ordinary fold uses the book timing in the game scene")
+			else:
+				_expect(is_equal_approx(game.board.animation_duration, FoldRenderer.duration(fold))
+					and game.board.animation_landing == FoldRenderer.FOLD_END,
+					"Device fold keeps its original timing")
 			await create_timer(0.50).timeout
 		_expect(game.session.won(), "Screen route clears level %d" % (index + 1))
 		_expect(game.modal == "result" and game.cleared >= index + 1, "Clear shows results and unlocks the next level")
