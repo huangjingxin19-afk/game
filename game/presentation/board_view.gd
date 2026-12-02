@@ -95,7 +95,7 @@ func _draw() -> void:
 		entry = animation.state.entry
 	_draw_goal_fills(stacks)
 	_draw_papers(stacks)
-	_draw_goals(stacks)
+	_draw_goals(stacks, entry)
 	_draw_devices(entry)
 	if selected == Rules.NONE and animation.is_empty():
 		if help_cell != Rules.NONE:
@@ -161,13 +161,14 @@ func _draw_papers(stacks: Dictionary) -> void:
 		_draw_paper_outline(stacks, cell, _top_at(stacks, cell))
 
 
-func _draw_goals(stacks: Dictionary) -> void:
+func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 	for y in state.size.y:
 		for x in state.size.x:
 			var cell := Vector2i(x, y)
 			var cyan: bool = goals[0].has(cell)
 			var orange: bool = goals[1].has(cell)
-			var covered := _top_at(stacks, cell) != Rules.AUTO
+			var covered: bool = _top_at(stacks, cell) != Rules.AUTO \
+				or cell == entry or cell == state.exit or cell == state.cutter
 			if cyan and orange:
 				draw_texture_rect(DUAL_OVER if covered else DUAL_TEX, _cell_rect(cell), false)
 			elif cyan or orange:
@@ -183,9 +184,9 @@ func _draw_goals(stacks: Dictionary) -> void:
 			draw_texture_rect_region(LAYER_TEX[int(stack.front())], tab, Rect2(0, 0, 9, 8))
 
 
-func _device_rect(cell: Vector2i, offset: Vector2 = Vector2.ZERO) -> Rect2:
-	var n := maxf(1.0, floorf(tile() * 0.68))
-	return Rect2((_center(cell) + offset - Vector2.ONE * n / 2).floor(), Vector2.ONE * n)
+func _device_rect(cell: Vector2i, ratio: float = 0.60) -> Rect2:
+	var n := maxf(1.0, tile() * ratio)
+	return Rect2(_center(cell) - Vector2.ONE * n / 2.0, Vector2.ONE * n)
 
 
 func _draw_devices(entry: Vector2i) -> void:
@@ -199,12 +200,11 @@ func _draw_devices(entry: Vector2i) -> void:
 
 func _draw_entry(cell: Vector2i) -> void:
 	var fixed: bool = state.portal_owner == Rules.FIXED_PORTAL
-	var offset := Vector2.ZERO if fixed else Vector2(0, -tile() * 0.18)
-	draw_texture_rect(ENTRY_TEX if fixed else MOVING_TEX, _device_rect(cell, offset), false)
+	draw_texture_rect(ENTRY_TEX if fixed else MOVING_TEX, _device_rect(cell), false)
 
 
 func _draw_exit(cell: Vector2i) -> void:
-	draw_texture_rect(EXIT_TEX, _device_rect(cell, Vector2(tile() * 0.16, 0)), false)
+	draw_texture_rect(EXIT_TEX, _device_rect(cell, 0.64), false)
 
 
 func _draw_preview() -> void:
@@ -267,7 +267,7 @@ func _draw_animation() -> void:
 			draw_texture_rect(_paper_texture(animation.paper, move.from), Rect2(center - extent / 2, extent), false, tint)
 			if animation.get("entry_from", Rules.NONE) == move.from:
 				var icon_size := maxf(8.0, minf(extent.x, extent.y) * 0.55)
-				draw_texture_rect(MOVING_TEX, Rect2(center + Vector2(0, -extent.y * 0.18) - Vector2.ONE * icon_size / 2, Vector2.ONE * icon_size), false)
+				draw_texture_rect(MOVING_TEX, Rect2(center - Vector2.ONE * icon_size / 2, Vector2.ONE * icon_size), false)
 	else:
 		for cell: Vector2i in animation.cuts:
 			draw_texture_rect(CUT_HIT_TEX, _cell_rect(cell), false)
