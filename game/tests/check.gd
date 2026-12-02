@@ -48,9 +48,12 @@ func _run() -> void:
 		await _screen_routes([0, 1, 2, 3, 4], false)
 		await _screen_turn()
 		await _screen_cancel()
+		await _audio_feedback()
 		await _save_resume()
 		await _check_hints()
 		await _check_migration()
+	# The audio thread can still hold streams from nodes freed on the final test frame.
+	await create_timer(0.10).timeout
 	print("Fold checks: %d, failures: %d" % [assertions, failures])
 	quit(1 if failures else 0)
 
@@ -388,21 +391,30 @@ func _shortest(level: Dictionary, transfer_limit: int = -1, directions := Rules.
 func _screen_routes(indices: Array, demo: bool) -> void:
 	var path := _test_save_path()
 	var game = _test_game(path)
+	var cues: Array[StringName] = []
+	game.game_audio.cue_played.connect(func(cue: StringName) -> void: cues.append(cue))
 	await process_frame
+	_expect(not game.game_audio.music.playing, "Home is silent")
 	_expect(game.home_page.visible and game.session == null, "Fresh launch starts at the main menu")
 	game._show_levels()
 	_expect(not game.level_tabs[0].disabled and game.level_tabs[1].disabled and game.level_tabs[4].disabled, "Fresh save only unlocks level 1")
 	game._select_level(4)
-	_expect(game.session == null, "Locked level is also rejected by the controller")
+	_expect(game.session == null and cues.is_empty(), "Locked level is rejected silently")
 	game._show_home()
 	_click_button(game.home_start)
+	_expect(cues == [&"confirm"] and game.game_audio.music.playing and game.game_audio.music.stream.loop,
+		"Starting plays one confirmation and starts looping music")
+	var music_playback: AudioStreamPlayback = game.game_audio.music.get_stream_playback()
 	for index: int in indices:
 		if index != game.level_index:
 			if demo:
 				game.cleared = index
 				game._open_level(index)
 			else:
+				cues.clear()
 				_click_button(game.overlay_actions.get_child(0))
+				_expect(cues == [&"confirm"] and game.game_audio.music.get_stream_playback() == music_playback,
+					"Next-level confirmation preserves the active music stream")
 		await process_frame
 		_expect(game.level_index == index and game.game_page.visible, "Next unlocked level opens")
 		if index == 3:
@@ -424,6 +436,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 			if demo:
 				await create_timer(0.85).timeout
 			var fold: Dictionary = game.candidate
+			cues.clear()
 			_send_touch(end, false)
 			if fold.transfer_from == Rules.NONE and fold.cuts.is_empty():
 				_expect(is_equal_approx(game.board.animation_duration, 0.329)
@@ -434,12 +447,28 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 					and game.board.animation_landing == FoldRenderer.FOLD_END,
 					"Device fold keeps its original timing")
 			await create_timer(0.50).timeout
+			if game.session.won():
+				var reward := &"all_clear" if index == game.levels.size() - 1 else &"level_clear"
+				_expect(cues.count(reward) == 1 and cues.count(&"goal") == 0 and cues.back() == reward,
+					"A winning fold plays its fanfare once, after the landing effects")
 		_expect(game.session.won(), "Screen route clears level %d" % (index + 1))
 		_expect(game.modal == "result" and game.cleared >= index + 1, "Clear shows results and unlocks the next level")
 		if demo:
 			await create_timer(1.05).timeout
+	game._show_home()
+	_expect(not game.game_audio.music.playing, "Leaving gameplay stops music")
 	game.queue_free()
 	await process_frame
+	if not demo:
+		game = _test_game(path)
+		await process_frame
+		cues.clear()
+		game.game_audio.cue_played.connect(func(cue: StringName) -> void: cues.append(cue))
+		game._start_or_continue()
+		_expect(game.modal == "result" and game.game_audio.ducked and cues == [&"confirm"],
+			"Loading a completed save opens the result without replaying its fanfare")
+		game.queue_free()
+		await process_frame
 	_remove_save(path)
 
 
@@ -526,6 +555,35 @@ func _screen_cancel() -> void:
 				_send_touch(point, true)
 		_send_touch(end, false)
 		_expect(game.session.history.is_empty() and game.candidate.is_empty(), "App cancellation drops preview without committing")
+	game.queue_free()
+	await process_frame
+	_remove_save(path)
+
+
+func _audio_feedback() -> void:
+	var path := _test_save_path()
+	var game = _test_game(path)
+	var cues: Array[StringName] = []
+	game.game_audio.cue_played.connect(func(cue: StringName) -> void: cues.append(cue))
+	_expect(AudioServer.get_bus_index(&"Music") >= 0 and AudioServer.get_bus_index(&"SFX") >= 0,
+		"Separate music and effect buses load")
+	var fold := {"cuts": [], "transfer_from": Rules.NONE,
+		"new_matches": [Vector2i(2, 1), Vector2i(3, 1)]}
+	BoardFeedback.play_feedback(game.game_audio, fold, 0.0, 0.70, 0.70)
+	BoardFeedback.play_feedback(game.game_audio, fold, 0.70, 1.0, 0.70)
+	_expect(cues == [&"settle", &"goal"], "Multiple same-color matches sound once")
+	cues.clear()
+	fold.cuts = [Vector2i(4, 4)]
+	fold.transfer_from = Vector2i(3, 1)
+	fold.transfer_to = Vector2i(2, 1)
+	BoardFeedback.play_feedback(game.game_audio, fold, 0.0, 0.90, 0.70)
+	_expect(cues == [&"cut", &"portal"], "Portal goal stays quiet until the exit arrival")
+	BoardFeedback.play_feedback(game.game_audio, fold, 0.90, 1.0, 0.70)
+	_expect(cues == [&"cut", &"portal", &"goal"], "Mixed matches sound once at the portal arrival")
+	_expect(game.game_audio.effects.size() == 4, "SFX player pool stays bounded")
+	game.game_audio.suspend_playback(true)
+	_expect(game.game_audio.effects[0].stream_paused, "Playback pauses when the app suspends")
+	game.game_audio.suspend_playback(false)
 	game.queue_free()
 	await process_frame
 	_remove_save(path)

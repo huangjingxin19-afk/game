@@ -9,6 +9,7 @@ const ProgressStore = preload("res://board/progress_store.gd")
 const HintTable = preload("res://board/hint_table.gd")
 const FoldRenderer = preload("res://presentation/fold_renderer.gd")
 const BoardFeedback = preload("res://presentation/board_feedback.gd")
+const GameAudio = preload("res://presentation/game_audio.gd")
 const MOUSE := -10
 const PixelUI = preload("res://ui_pixel/components/pixel_ui.gd")
 const PixelLayout = preload("res://ui_pixel/components/pixel_layout.gd")
@@ -23,6 +24,7 @@ var selection := Rules.AUTO
 var candidate: Dictionary = {}
 var animating := false
 var board := BoardView.new()
+var game_audio := GameAudio.new()
 var hint_label: Label
 var guide_label: Label
 var pixel_nodes: Dictionary
@@ -53,6 +55,7 @@ var save_failed := false
 
 
 func _ready() -> void:
+	add_child(game_audio)
 	_create_layout()
 	var loaded := store.load_progress()
 	if not loaded.is_empty():
@@ -113,22 +116,22 @@ func _select_level(index: int) -> void:
 	if animating or modal != "" or not _unlocked(index):
 		return
 	if session != null and index == level_index and not session.won():
-		_resume_game()
+		_resume_game(true)
 	elif session != null and not session.won() and not session.history.is_empty():
 		_show_dialog("switch", "切换关卡", "切换后将开始新一盘，当前一盘的折叠记录会被替换。", [
-			["继续当前一盘", _resume_game],
-			["切换关卡", _open_level.bind(index)],
+			["继续当前一盘", _resume_game.bind(true)],
+			["切换关卡", _open_level.bind(index, true)],
 			["取消", _show_levels],
 		])
 	else:
-		_open_level(index)
+		_open_level(index, true)
 
 
 func _unlocked(index: int) -> bool:
 	return index >= 0 and index < levels.size() and index <= cleared
 
 
-func _open_level(index: int) -> void:
+func _open_level(index: int, confirm := false) -> void:
 	if not _unlocked(index):
 		return
 	_clear_hint()
@@ -137,7 +140,7 @@ func _open_level(index: int) -> void:
 	session = Session.new(levels[index])
 	selection = Rules.AUTO
 	_persist()
-	_resume_game()
+	_resume_game(confirm)
 
 
 func _show_home() -> void:
@@ -160,21 +163,24 @@ func _show_levels() -> void:
 func _set_page(page: VBoxContainer) -> void:
 	for column in [home_page, levels_page, game_page]:
 		column.visible = column == page
+	game_audio.set_music(page == game_page)
 
 
 func _start_or_continue() -> void:
 	if session == null:
-		_open_level(0)
+		_open_level(0, true)
 	else:
-		_resume_game()
+		_resume_game(true)
 
 
-func _resume_game() -> void:
+func _resume_game(confirm := false) -> void:
 	_close_dialog()
 	_set_page(game_page)
 	paper_tabs[selection].button_pressed = true
 	_cancel()
 	_refresh()
+	if confirm:
+		game_audio.play_cue(&"confirm")
 	if session.won():
 		_show_result()
 
@@ -211,7 +217,7 @@ func _restart() -> void:
 
 func _next() -> void:
 	if session.won() and level_index + 1 < levels.size():
-		_open_level(level_index + 1)
+		_open_level(level_index + 1, true)
 
 
 func _pause() -> void:
@@ -220,7 +226,7 @@ func _pause() -> void:
 	_clear_hint()
 	_cancel()
 	_show_dialog("pause", "已暂停", "已自动记录上一折。" if not save_failed else "自动保存未完成，请重试。", [
-		["继续", _resume_game],
+		["继续", _resume_game.bind(true)],
 		["保存", _manual_save.bind(false)],
 		["保存并返回主菜单", _manual_save.bind(true)],
 	])
@@ -243,7 +249,7 @@ func _persist() -> bool:
 	return not save_failed
 
 
-func _show_result() -> void:
+func _show_result(new_completion := false) -> void:
 	var last := level_index == levels.size() - 1
 	var actions := []
 	if not last:
@@ -252,6 +258,8 @@ func _show_result() -> void:
 	actions.append(["返回选关", _leave_result])
 	_show_dialog("result", "五关全部完成" if last else "关卡完成", "", actions)
 	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum, last, save_failed)
+	if new_completion:
+		game_audio.play_cue(&"all_clear" if last else &"level_clear")
 	overlay_actions.get_child(0).grab_focus()
 
 
@@ -265,6 +273,7 @@ func _leave_result() -> void:
 
 func _show_dialog(kind: String, heading: String, note: String, actions: Array) -> void:
 	modal = kind
+	game_audio.duck_music(kind == "result")
 	overlay_title.text = heading
 	overlay_note.text = note
 	for child in overlay_actions.get_children():
@@ -285,6 +294,7 @@ func _show_dialog(kind: String, heading: String, note: String, actions: Array) -
 
 func _close_dialog() -> void:
 	modal = ""
+	game_audio.duck_music(false)
 	overlay.hide()
 	level_back.disabled = false
 
@@ -494,7 +504,9 @@ func _play_fold(result: Dictionary) -> void:
 		return
 	_clear_hint()
 	layout_reset = false
-	if session.won():
+	var completed := session.won()
+	result.clear = completed
+	if completed:
 		cleared = maxi(cleared, level_index + 1)
 	_persist()
 	result.buried = FoldRenderer.buried_cells(before, result)
@@ -532,13 +544,13 @@ func _play_fold(result: Dictionary) -> void:
 	board.animation = {}
 	animating = false
 	_refresh()
-	if session.won():
-		_show_result()
+	if completed:
+		_show_result(true)
 
 
 func _frame(fraction: float) -> void:
 	if not board.animation.is_empty() and fraction > 0.0:
-		BoardFeedback.play_feedback(self, board.animation, board.animation_time, fraction, board.animation_landing)
+		BoardFeedback.play_feedback(game_audio, board.animation, board.animation_time, fraction, board.animation_landing)
 	board.animation_time = fraction
 	board.queue_redraw()
 
@@ -546,6 +558,10 @@ func _frame(fraction: float) -> void:
 func _notification(what: int) -> void:
 	if not is_node_ready():
 		return
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		game_audio.suspend_playback(true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		game_audio.suspend_playback(false)
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_back(true)
 	elif what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and game_page.visible and modal == "":

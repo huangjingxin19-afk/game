@@ -3,25 +3,23 @@ extends RefCounted
 const Rules = preload("res://board/fold_rules.gd")
 const PORTAL := Color("#765399")
 const FLASH := [Color("#408b64"), Color("#b9662f")]
-const SETTLE_SOUND = preload("res://assets/fold_audio/paper_settle.wav")
-const CUT_SOUND = preload("res://assets/fold_audio/paper_cut.wav")
-const PORTAL_SOUND = preload("res://assets/fold_audio/portal.wav")
+const EXIT_MATCH_PHASE := 0.84
 
 
-static func play_feedback(scene: Node, fold: Dictionary, previous: float, current: float, landing: float) -> void:
+static func play_feedback(audio: Node, fold: Dictionary, previous: float, current: float, landing: float) -> void:
 	if previous < landing and current >= landing:
-		_play_sound(scene, SETTLE_SOUND if fold.cuts.is_empty() else CUT_SOUND)
+		audio.play_cue(&"settle" if fold.cuts.is_empty() else &"cut")
 	if fold.transfer_from != Rules.NONE and previous < 0.77 and current >= 0.77:
-		_play_sound(scene, PORTAL_SOUND)
+		audio.play_cue(&"portal")
 
-
-static func _play_sound(scene: Node, stream: AudioStream) -> void:
-	var player := AudioStreamPlayer.new()
-	player.stream = stream
-	player.volume_db = -11.0
-	scene.add_child(player)
-	player.finished.connect(player.queue_free)
-	player.play()
+	var matches: Array = fold.get("new_matches", [])
+	if matches.is_empty() or fold.get("clear", false):
+		return
+	var goal_time := landing
+	if fold.transfer_from != Rules.NONE and fold.transfer_to in matches:
+		goal_time = lerpf(landing, 1.0, EXIT_MATCH_PHASE)
+	if previous < goal_time and current >= goal_time:
+		audio.play_cue(&"goal")
 
 
 static func new_matches(before: Dictionary, fold: Dictionary, goals: Array) -> Array[Vector2i]:
@@ -48,7 +46,7 @@ static func draw(board: Control, fold: Dictionary, progress: float) -> void:
 	if fold.transfer_from != Rules.NONE:
 		_portal(board, fold, progress)
 	for cell: Vector2i in fold.get("new_matches", []):
-		var arrival := 0.84 if fold.transfer_from != Rules.NONE and cell == fold.transfer_to else 0.0
+		var arrival := EXIT_MATCH_PHASE if fold.transfer_from != Rules.NONE and cell == fold.transfer_to else 0.0
 		if progress > arrival:
 			_match(board, cell, paper, (progress - arrival) / (1.0 - arrival))
 
