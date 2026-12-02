@@ -7,6 +7,8 @@ const Catalog = preload("res://levels/catalog.gd")
 const BoardView = preload("res://presentation/board_view.gd")
 const ProgressStore = preload("res://board/progress_store.gd")
 const HintTable = preload("res://board/hint_table.gd")
+const FoldRenderer = preload("res://presentation/fold_renderer.gd")
+const BoardFeedback = preload("res://presentation/board_feedback.gd")
 const MOUSE := -10
 const PixelUI = preload("res://ui_pixel/components/pixel_ui.gd")
 const PixelLayout = preload("res://ui_pixel/components/pixel_layout.gd")
@@ -412,9 +414,10 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			_drag(index, position)
 			var accepted := gesture.release(index, point, bounds)
 			var result := candidate
+			var lift: float = board.drag_lift
 			_cancel()
 			if accepted and result.get("valid", false):
-				_play_fold(result)
+				_play_fold(result, lift)
 	elif pressed and not canceled and not session.won() and bounds.has_point(point):
 		get_viewport().set_input_as_handled()
 		if gesture.begin(index, point, session.state, selection):
@@ -426,15 +429,21 @@ func _drag(index: int, position: Vector2) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	var prior := gesture.direction
-	gesture.drag(index, _board_point(position), Rect2(Vector2.ZERO, Vector2(session.state.size)))
+	var point := _board_point(position)
+	gesture.drag(index, point, Rect2(Vector2.ZERO, Vector2(session.state.size)))
 	if not gesture.active:
 		_cancel()
-	elif gesture.direction != prior:
+		return
+	if gesture.direction != prior:
 		candidate = {} if gesture.direction == Vector2i.ZERO else session.preview(gesture.paper, gesture.cell, gesture.direction)
 		if not candidate.is_empty():
 			candidate.direction = gesture.direction
 			candidate.paper = gesture.paper
-		_show_gesture()
+			if candidate.valid:
+				candidate.buried = FoldRenderer.buried_cells(session.state, candidate)
+				_mark_moving_entry(session.state, candidate)
+	board.drag_lift = gesture.lift_ratio(point) if candidate.get("valid", false) else 0.0
+	_show_gesture()
 
 
 func _board_point(position: Vector2) -> Vector2:
@@ -456,10 +465,20 @@ func _show_gesture() -> void:
 func _cancel() -> void:
 	gesture.cancel()
 	candidate = {}
+	board.drag_lift = 0.0
 	_show_gesture()
 
 
-func _play_fold(result: Dictionary) -> void:
+func _mark_moving_entry(before: Dictionary, result: Dictionary) -> void:
+	if before.portal_owner != result.paper:
+		return
+	for move: Dictionary in result.moves:
+		if before.entry == move.from:
+			result.entry_from = move.from
+			break
+
+
+func _play_fold(result: Dictionary, lift: float = 0.0) -> void:
 	var before := session.state
 	if not session.commit(result):
 		return
@@ -468,21 +487,21 @@ func _play_fold(result: Dictionary) -> void:
 	if session.won():
 		cleared = maxi(cleared, level_index + 1)
 	_persist()
-	var during := before.duplicate(true)
-	for move: Dictionary in result.moves:
-		during.stacks[move.from].erase(result.paper)
-		if during.stacks[move.from].is_empty():
-			during.stacks.erase(move.from)
-		if before.portal_owner == result.paper and before.entry == move.from:
-			during.entry = Rules.NONE
-			result.entry_from = move.from
+	result.buried = FoldRenderer.buried_cells(before, result)
+	result.new_matches = BoardFeedback.new_matches(before, result, session.goals)
+	_mark_moving_entry(before, result)
+	var during := before.duplicate()
+	during.stacks = FoldRenderer.lift_stacks(before.stacks, result)
+	if result.has("entry_from"):
+		during.entry = Rules.NONE
 	animating = true
 	_refresh()
 	board.state = during
 	board.animation = result
+	board.animation_start_angle = lift * FoldRenderer.DRAG_ANGLE
 	_frame(0.0)
 	var tween := create_tween()
-	tween.tween_method(_frame, 0.0, 1.0, 0.43 if result.transfer_from != Rules.NONE else 0.28)
+	tween.tween_method(_frame, 0.0, 1.0, FoldRenderer.duration(result))
 	await tween.finished
 	board.animation = {}
 	animating = false
@@ -492,6 +511,8 @@ func _play_fold(result: Dictionary) -> void:
 
 
 func _frame(fraction: float) -> void:
+	if not board.animation.is_empty() and fraction > 0.0:
+		BoardFeedback.play_feedback(self, board.animation, board.animation_time, fraction, FoldRenderer.FOLD_END)
 	board.animation_time = fraction
 	board.queue_redraw()
 

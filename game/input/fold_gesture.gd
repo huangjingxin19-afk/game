@@ -4,6 +4,7 @@ const Rules = preload("res://board/fold_rules.gd")
 const START_DISTANCE := 0.30
 const RESET_DISTANCE := 0.18
 const AXIS_RATIO := 1.25
+const FULL_LIFT_DISTANCE := 1.20
 
 var active := false
 var finger := 0
@@ -55,6 +56,13 @@ func release(index: int, point: Vector2, bounds: Rect2) -> bool:
 		and point.distance_to(origin) > RESET_DISTANCE
 	cancel()
 	return accepted
+
+
+func lift_ratio(point: Vector2) -> float:
+	if not active or direction == Vector2i.ZERO:
+		return 0.0
+	var travel := (point - origin).dot(Vector2(direction))
+	return clampf(inverse_lerp(RESET_DISTANCE, FULL_LIFT_DISTANCE, travel), 0.0, 1.0)
 
 
 func cancel() -> void:

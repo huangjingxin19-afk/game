@@ -1,6 +1,8 @@
 extends Control
 
 const Rules = preload("res://board/fold_rules.gd")
+const FoldRenderer = preload("res://presentation/fold_renderer.gd")
+const BoardFeedback = preload("res://presentation/board_feedback.gd")
 const PAPER := [Color("#386B55"), Color("#914A27")]
 const PALE := [Color("#A8D8BA"), Color("#F4B580")]
 const TARGET := PAPER
@@ -42,6 +44,8 @@ var direction := Vector2i.ZERO
 var preview: Dictionary = {}
 var animation: Dictionary = {}
 var animation_time := 0.0
+var animation_start_angle := 0.0
+var drag_lift := 0.0
 var paper := Rules.AUTO
 var tutorial_cell := Rules.NONE
 var help_cell := Rules.NONE
@@ -90,13 +94,20 @@ func _draw() -> void:
 	draw_rect(board.grow(1), EDGE, false, 1.0)
 	var stacks: Dictionary = state.stacks
 	var entry: Vector2i = state.entry
-	if not animation.is_empty() and animation_time >= 0.70:
+	var lifting: bool = drag_lift > 0.0 and preview.get("valid", false)
+	if not animation.is_empty() and animation_time >= FoldRenderer.FOLD_END:
 		stacks = _landed_stacks(stacks)
 		entry = animation.state.entry
+	elif lifting:
+		stacks = FoldRenderer.lift_stacks(stacks, preview)
+		if preview.has("entry_from"):
+			entry = Rules.NONE
 	_draw_goal_fills(stacks)
 	_draw_papers(stacks)
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
+	if lifting:
+		FoldRenderer.draw(self, preview, drag_lift * FoldRenderer.DRAG_ANGLE, preview.buried)
 	if selected == Rules.NONE and animation.is_empty():
 		if help_cell != Rules.NONE:
 			_draw_guide(help_cell, TARGET[help_paper] if help_paper in [0, 1] else INK, help_direction)
@@ -165,15 +176,9 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 	for y in state.size.y:
 		for x in state.size.x:
 			var cell := Vector2i(x, y)
-			var cyan: bool = goals[0].has(cell)
-			var orange: bool = goals[1].has(cell)
 			var covered: bool = _top_at(stacks, cell) != Rules.AUTO \
 				or cell == entry or cell == state.exit or cell == state.cutter
-			if cyan and orange:
-				draw_texture_rect(DUAL_OVER if covered else DUAL_TEX, _cell_rect(cell), false)
-			elif cyan or orange:
-				var id := 0 if cyan else 1
-				draw_texture_rect(GOAL_OVER[id] if covered else GOAL_TEX[id], _cell_rect(cell), false)
+			_draw_goal_cell(cell, covered)
 	# Keep lower-layer identity above the goal overlay, at the lower right.
 	for cell: Vector2i in stacks:
 		var stack: Array = stacks[cell]
@@ -182,6 +187,16 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 			var t := tile()
 			var tab := Rect2(r.end - Vector2(t * 0.42, t * 0.38), Vector2(t * 0.38, t * 0.34))
 			draw_texture_rect_region(LAYER_TEX[int(stack.front())], tab, Rect2(0, 0, 9, 8))
+
+
+func _draw_goal_cell(cell: Vector2i, covered: bool) -> void:
+	var cyan: bool = goals[0].has(cell)
+	var orange: bool = goals[1].has(cell)
+	if cyan and orange:
+		draw_texture_rect(DUAL_OVER if covered else DUAL_TEX, _cell_rect(cell), false)
+	elif cyan or orange:
+		var id := 0 if cyan else 1
+		draw_texture_rect(GOAL_OVER[id] if covered else GOAL_TEX[id], _cell_rect(cell), false)
 
 
 func _device_rect(cell: Vector2i, ratio: float = 0.60) -> Rect2:
@@ -253,29 +268,12 @@ func _landed_stacks(stacks: Dictionary) -> Dictionary:
 func _draw_animation() -> void:
 	if animation.is_empty():
 		return
-	var tint := Color(1, 1, 1, 0.92)
-	if animation_time < 0.70:
-		var step := animation_time / 0.70
-		for move: Dictionary in animation.moves:
-			var center := _center(move.from).lerp(_center(move.to), step)
-			var width := 0.38 + 0.62 * absf(cos(step * PI))
-			var extent := Vector2.ONE * floorf(tile() - 8)
-			if animation.direction.x != 0:
-				extent.x *= width
-			else:
-				extent.y *= width
-			draw_texture_rect(_paper_texture(animation.paper, move.from), Rect2(center - extent / 2, extent), false, tint)
-			if animation.get("entry_from", Rules.NONE) == move.from:
-				var icon_size := maxf(8.0, minf(extent.x, extent.y) * 0.55)
-				draw_texture_rect(MOVING_TEX, Rect2(center - Vector2.ONE * icon_size / 2, Vector2.ONE * icon_size), false)
+	if animation_time < FoldRenderer.FOLD_END:
+		var step := animation_time / FoldRenderer.FOLD_END
+		var angle := lerpf(animation_start_angle, PI, 1.0 - pow(1.0 - step, 1.30))
+		FoldRenderer.draw(self, animation, angle, animation.buried)
 	else:
-		for cell: Vector2i in animation.cuts:
-			draw_texture_rect(CUT_HIT_TEX, _cell_rect(cell), false)
-		if animation.transfer_from != Rules.NONE:
-			_transfer_line(animation.transfer_from, animation.transfer_to)
-			var jump := (animation_time - 0.70) / 0.30
-			var center := _center(animation.transfer_from).lerp(_center(animation.transfer_to), jump)
-			draw_texture_rect(_paper_texture(animation.paper, animation.transfer_to), Rect2(center - Vector2.ONE * tile() / 2, Vector2.ONE * tile()), false)
+		BoardFeedback.draw(self, animation, inverse_lerp(FoldRenderer.FOLD_END, 1.0, animation_time))
 
 
 func _transfer_line(from: Vector2i, to: Vector2i) -> void:

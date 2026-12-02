@@ -7,6 +7,8 @@ const Catalog = preload("res://levels/catalog.gd")
 const Store = preload("res://board/progress_store.gd")
 const HintTable = preload("res://board/hint_table.gd")
 const HintSolver = preload("res://tests/hint_solver.gd")
+const FoldRenderer = preload("res://presentation/fold_renderer.gd")
+const BoardFeedback = preload("res://presentation/board_feedback.gd")
 const Game = preload("res://scenes/game.tscn")
 const ROUTES := [
 	[[0, 3, 3, Vector2i.RIGHT], [0, 3, 5, Vector2i.RIGHT]],
@@ -39,6 +41,7 @@ func _run() -> void:
 	else:
 		_rule_edges()
 		_gesture_edges()
+		_animation_geometry()
 		_level_routes()
 		await _screen_routes([0, 1, 2, 3, 4], false)
 		await _screen_turn()
@@ -130,6 +133,43 @@ func _gesture_edges() -> void:
 	gesture.drag(1, start + Vector2.RIGHT, bounds)
 	gesture.cancel()
 	_expect(not gesture.release(1, start + Vector2.RIGHT, bounds), "System cancellation aborts gesture")
+
+
+func _animation_geometry() -> void:
+	for direction: Vector2i in Rules.DIRECTIONS:
+		var vector := Vector2(direction)
+		var axis := Vector2(104, 132)
+		var from := axis - vector * 78
+		var to := axis + vector * 78
+		var height := vector.orthogonal() * 0.32
+		var opening := FoldRenderer.pose(axis, vector, 0.0, height)
+		var middle := FoldRenderer.pose(axis, vector, PI / 3.0, height)
+		var settled := FoldRenderer.pose(axis, vector, PI, height)
+		_expect((opening * from).is_equal_approx(from), "Animation begins exactly at the source")
+		_expect((settled * from).is_equal_approx(to), "Animation ends exactly at the rule landing")
+		_expect((middle * axis).is_equal_approx(axis), "The hinge stays fixed during the fold")
+		var next := from + vector.orthogonal() * 54
+		_expect((middle * next - middle * from).is_equal_approx(vector.orthogonal() * 54),
+			"Adjacent cells share one rigid projection")
+	var cell := Vector2i(2, 1)
+	var other := Vector2i(1, 1)
+	var state := Rules.new_state(Vector2i(7, 6), [other, cell + Vector2i.RIGHT], [other, cell])
+	var fold := Rules.resolve_fold(state, Rules.CYAN, other, Vector2i.RIGHT)
+	fold.paper = Rules.CYAN
+	var lifted := FoldRenderer.lift_stacks(state.stacks, fold)
+	_expect(lifted[other] == [Rules.ORANGE] and state.stacks[other] == [Rules.CYAN, Rules.ORANGE],
+		"Lifting a lower layer leaves the upper layer and does not mutate the board")
+	_expect(FoldRenderer.buried_cells(state, fold).has(other), "Buried paper is identified for clipping")
+
+	state = Rules.new_state(Vector2i(7, 6), [other, Vector2i(2, 1)], [cell])
+	fold = Rules.resolve_fold(state, Rules.CYAN, other, Vector2i.RIGHT)
+	fold.paper = Rules.CYAN
+	var matching := BoardFeedback.new_matches(state, fold, [[cell], [cell]])
+	_expect(matching.is_empty(), "Already matched color does not flash again")
+	fold = {"paper": Rules.CYAN, "state": state}
+	var orange_only := Rules.new_state(Vector2i(7, 6), [], [cell])
+	_expect(BoardFeedback.new_matches(orange_only, fold, [[cell], [cell]]) == [cell],
+		"Dual goal flashes only the newly matching paper")
 
 
 func _level_routes() -> void:
@@ -341,12 +381,18 @@ func _screen_turn() -> void:
 	root.push_input(drag, true)
 	_expect(game.candidate.get("valid", false) and game.board.direction == Vector2i.RIGHT,
 		"Screen shows the first valid direction")
+	var lift: float = game.board.drag_lift
+	drag.position = point + Vector2.RIGHT * offset * 1.6
+	root.push_input(drag, true)
+	_expect(lift > 0.0 and game.board.drag_lift > lift and game.session.history.is_empty(),
+		"More drag raises the preview without committing")
 	drag.position = point + Vector2.LEFT * offset
 	root.push_input(drag, true)
 	_expect(not game.candidate.get("valid", true) and game.board.direction == Vector2i.LEFT,
 		"An invalid turn replaces the earlier valid preview")
 	_send_touch(drag.position, false)
-	_expect(game.session.history.is_empty(), "Releasing an invalid turn does not commit the old preview")
+	_expect(game.session.history.is_empty() and game.board.drag_lift == 0.0,
+		"Releasing an invalid turn clears lift without committing the old preview")
 	_send_touch(point, true)
 	drag.position = point + Vector2.RIGHT * offset
 	root.push_input(drag, true)
@@ -355,9 +401,12 @@ func _screen_turn() -> void:
 	_expect(game.candidate.get("valid", false) and game.board.direction == Vector2i.DOWN,
 		"Turning while still pressed immediately changes the preview")
 	var expected := _key(game.candidate.state)
+	lift = game.board.drag_lift
 	_send_touch(drag.position, false)
 	_expect(game.session.history.size() == 1 and _key(game.session.state) == expected,
 		"Release commits the turned direction")
+	_expect(is_equal_approx(game.board.animation_start_angle, lift * FoldRenderer.DRAG_ANGLE),
+		"The release animation begins at the drag angle")
 	await create_timer(0.4).timeout
 	game._undo()
 	_send_touch(point, true)
