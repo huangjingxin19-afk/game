@@ -42,6 +42,7 @@ func _run() -> void:
 		_rule_edges()
 		_gesture_edges()
 		_animation_geometry()
+		_animation_turns()
 		_level_routes()
 		await _screen_routes([0, 1, 2, 3, 4], false)
 		await _screen_turn()
@@ -142,15 +143,21 @@ func _animation_geometry() -> void:
 		var from := axis - vector * 78
 		var to := axis + vector * 78
 		var height := vector.orthogonal() * 0.32
-		var opening := FoldRenderer.pose(axis, vector, 0.0, height)
-		var middle := FoldRenderer.pose(axis, vector, PI / 3.0, height)
-		var settled := FoldRenderer.pose(axis, vector, PI, height)
-		_expect((opening * from).is_equal_approx(from), "Animation begins exactly at the source")
-		_expect((settled * from).is_equal_approx(to), "Animation ends exactly at the rule landing")
-		_expect((middle * axis).is_equal_approx(axis), "The hinge stays fixed during the fold")
-		var next := from + vector.orthogonal() * 54
-		_expect((middle * next - middle * from).is_equal_approx(vector.orthogonal() * 54),
-			"Adjacent cells share one rigid projection")
+		var opening := FoldRenderer.cross_sections(12, 10.0, 0.0)
+		var middle := FoldRenderer.cross_sections(12, 10.0, PI / 3.0)
+		var settled := FoldRenderer.cross_sections(12, 10.0, PI)
+		_expect(FoldRenderer._project(from, axis, vector, height, opening, 10).is_equal_approx(from),
+			"Flexible paper begins exactly at the source")
+		_expect(FoldRenderer._project(from, axis, vector, height, settled, 10).is_equal_approx(to),
+			"Flexible paper ends exactly at the rule landing")
+		_expect(FoldRenderer._project(axis, axis, vector, height, middle, 10).is_equal_approx(axis),
+			"The hinge stays fixed throughout the bend")
+		_expect(not (middle[1] - middle[0]).is_equal_approx(middle[12] - middle[11]),
+			"Far and near strips use different tangents")
+		var side := vector.orthogonal() * 54.0
+		var a := FoldRenderer._project(from, axis, vector, height, middle, 10)
+		var b := FoldRenderer._project(from + side, axis, vector, height, middle, 10)
+		_expect((b - a).is_equal_approx(side), "Neighbouring strips share the same cross-section")
 	var cell := Vector2i(2, 1)
 	var other := Vector2i(1, 1)
 	var state := Rules.new_state(Vector2i(7, 6), [other, cell + Vector2i.RIGHT], [other, cell])
@@ -170,6 +177,33 @@ func _animation_geometry() -> void:
 	var orange_only := Rules.new_state(Vector2i(7, 6), [], [cell])
 	_expect(BoardFeedback.new_matches(orange_only, fold, [[cell], [cell]]) == [cell],
 		"Dual goal flashes only the newly matching paper")
+
+
+func _animation_turns() -> void:
+	var motion = preload("res://presentation/fold_motion.gd").new()
+	var right := {"action": [Rules.CYAN, 2, 2, 1, 0]}
+	var up := {"action": [Rules.CYAN, 2, 2, 0, -1]}
+	var left := {"action": [Rules.CYAN, 2, 2, -1, 0]}
+	motion.request(right, 1.0)
+	motion.advance(0.050)
+	var raised: float = motion.angle
+	motion.request(up, 0.8)
+	motion.advance(0.016)
+	_expect(motion.same_fold(right) and motion.angle < raised and motion.angle > 0.0,
+		"The old hinge lowers while the latest intent waits")
+	motion.request(left, 0.7)
+	motion.advance(0.075)
+	_expect(motion.same_fold(right) and motion.angle == 0.0, "The old flap reaches the flat board")
+	motion.advance(0.016)
+	_expect(motion.same_fold(left) and motion.angle > 0.0, "Only the most recent direction raises")
+	raised = motion.angle
+	motion.request({})
+	motion.advance(0.016)
+	_expect(motion.same_fold(left) and motion.angle < raised and motion.angle > 0.0,
+		"Cancellation lowers the flap without switching hinges")
+	motion.advance(0.120)
+	motion.advance(0.016)
+	_expect(motion.angle == 0.0 and motion.shown.is_empty(), "Cancellation returns to the untouched board")
 
 
 func _level_routes() -> void:
@@ -396,17 +430,19 @@ func _screen_turn() -> void:
 	_send_touch(point, true)
 	drag.position = point + Vector2.RIGHT * offset
 	root.push_input(drag, true)
+	game.board.motion.advance(0.02)
 	drag.position = point + Vector2.DOWN * offset
 	root.push_input(drag, true)
 	_expect(game.candidate.get("valid", false) and game.board.direction == Vector2i.DOWN,
 		"Turning while still pressed immediately changes the preview")
 	var expected := _key(game.candidate.state)
-	lift = game.board.drag_lift
+	_expect(game.board.motion.shown.direction == Vector2i.RIGHT and game.board.motion.angle > 0.0,
+		"The previous hinge remains visible at the start of a turn")
 	_send_touch(drag.position, false)
 	_expect(game.session.history.size() == 1 and _key(game.session.state) == expected,
-		"Release commits the turned direction")
-	_expect(is_equal_approx(game.board.animation_start_angle, lift * FoldRenderer.DRAG_ANGLE),
-		"The release animation begins at the drag angle")
+		"Release commits the turned direction while the old flap is still raised")
+	_expect(game.board.animation_start_angle == 0.0 and game.board.motion.shown.direction == Vector2i.RIGHT,
+		"The new release animation starts flat after the previous fold returns")
 	await create_timer(0.4).timeout
 	game._undo()
 	_send_touch(point, true)

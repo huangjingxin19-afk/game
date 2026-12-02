@@ -409,15 +409,15 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 		if gesture.finger != index:
 			return
 		if canceled:
-			_cancel()
+			_cancel(true)
 		elif not pressed:
 			_drag(index, position)
 			var accepted := gesture.release(index, point, bounds)
 			var result := candidate
-			var lift: float = board.drag_lift
-			_cancel()
 			if accepted and result.get("valid", false):
-				_play_fold(result, lift)
+				_play_fold(result)
+			else:
+				_cancel(true)
 	elif pressed and not canceled and not session.won() and bounds.has_point(point):
 		get_viewport().set_input_as_handled()
 		if gesture.begin(index, point, session.state, selection):
@@ -432,7 +432,7 @@ func _drag(index: int, position: Vector2) -> void:
 	var point := _board_point(position)
 	gesture.drag(index, point, Rect2(Vector2.ZERO, Vector2(session.state.size)))
 	if not gesture.active:
-		_cancel()
+		_cancel(true)
 		return
 	if gesture.direction != prior:
 		candidate = {} if gesture.direction == Vector2i.ZERO else session.preview(gesture.paper, gesture.cell, gesture.direction)
@@ -443,6 +443,7 @@ func _drag(index: int, position: Vector2) -> void:
 				candidate.buried = FoldRenderer.buried_cells(session.state, candidate)
 				_mark_moving_entry(session.state, candidate)
 	board.drag_lift = gesture.lift_ratio(point) if candidate.get("valid", false) else 0.0
+	board.motion.request(candidate if board.drag_lift > 0.0 else {}, board.drag_lift)
 	_show_gesture()
 
 
@@ -462,7 +463,11 @@ func _show_gesture() -> void:
 	board.queue_redraw()
 
 
-func _cancel() -> void:
+func _cancel(animate_return := false) -> void:
+	if animate_return:
+		board.motion.request({})
+	else:
+		board.motion.reset()
 	gesture.cancel()
 	candidate = {}
 	board.drag_lift = 0.0
@@ -478,8 +483,13 @@ func _mark_moving_entry(before: Dictionary, result: Dictionary) -> void:
 			break
 
 
-func _play_fold(result: Dictionary, lift: float = 0.0) -> void:
+func _play_fold(result: Dictionary) -> void:
 	var before := session.state
+	var matching: bool = board.motion.same_fold(result)
+	var old_angle: float = board.motion.angle
+	var old_velocity: float = board.motion.velocity
+	var old_fold: Dictionary = board.motion.shown
+	_cancel()
 	if not session.commit(result):
 		return
 	_clear_hint()
@@ -496,9 +506,22 @@ func _play_fold(result: Dictionary, lift: float = 0.0) -> void:
 		during.entry = Rules.NONE
 	animating = true
 	_refresh()
+	board.animation_start_angle = old_angle if matching else 0.0
+	board.animation_start_velocity = old_velocity if matching else 0.0
+	if not matching and old_angle > 0.0:
+		# The release commits once, while the renderer finishes putting down the old flap.
+		board.state = before
+		board.motion.shown = old_fold
+		board.motion.angle = old_angle
+		var settle_time: float = old_angle / FoldRenderer.DRAG_ANGLE * board.motion.TURN_TIME
+		var settle := create_tween()
+		settle.tween_interval(settle_time)
+		# Advance and finish the visual return at the same rate as a held turn.
+		board.motion.period_override = board.motion.TURN_TIME
+		await settle.finished
+		board.motion.reset()
 	board.state = during
 	board.animation = result
-	board.animation_start_angle = lift * FoldRenderer.DRAG_ANGLE
 	_frame(0.0)
 	var tween := create_tween()
 	tween.tween_method(_frame, 0.0, 1.0, FoldRenderer.duration(result))

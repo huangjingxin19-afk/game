@@ -45,6 +45,8 @@ var preview: Dictionary = {}
 var animation: Dictionary = {}
 var animation_time := 0.0
 var animation_start_angle := 0.0
+var animation_start_velocity := 0.0
+var motion = preload("res://presentation/fold_motion.gd").new()
 var drag_lift := 0.0
 var paper := Rules.AUTO
 var tutorial_cell := Rules.NONE
@@ -61,6 +63,11 @@ func _ready() -> void:
 	frame_style.set_texture_margin(SIDE_RIGHT, 12)
 	frame_style.set_texture_margin(SIDE_BOTTOM, 16)
 	resized.connect(queue_redraw)
+
+
+func _process(delta: float) -> void:
+	if motion.advance(delta):
+		queue_redraw()
 
 
 func tile() -> float:
@@ -94,20 +101,22 @@ func _draw() -> void:
 	draw_rect(board.grow(1), EDGE, false, 1.0)
 	var stacks: Dictionary = state.stacks
 	var entry: Vector2i = state.entry
-	var lifting: bool = drag_lift > 0.0 and preview.get("valid", false)
+	var visible_fold: Dictionary = motion.shown
+	var lifting: bool = motion.angle > 0.0 and not visible_fold.is_empty()
 	if not animation.is_empty() and animation_time >= FoldRenderer.FOLD_END:
 		stacks = _landed_stacks(stacks)
 		entry = animation.state.entry
 	elif lifting:
-		stacks = FoldRenderer.lift_stacks(stacks, preview)
-		if preview.has("entry_from"):
+		stacks = FoldRenderer.lift_stacks(stacks, visible_fold)
+		if visible_fold.has("entry_from"):
 			entry = Rules.NONE
 	_draw_goal_fills(stacks)
 	_draw_papers(stacks)
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
 	if lifting:
-		FoldRenderer.draw(self, preview, drag_lift * FoldRenderer.DRAG_ANGLE, preview.buried)
+		FoldRenderer.draw(self, visible_fold, motion.angle, visible_fold.buried)
+
 	if selected == Rules.NONE and animation.is_empty():
 		if help_cell != Rules.NONE:
 			_draw_guide(help_cell, TARGET[help_paper] if help_paper in [0, 1] else INK, help_direction)
@@ -118,6 +127,12 @@ func _draw() -> void:
 		draw_texture_rect(INVALID_TEX if invalid else SELECT_TEX, _cell_rect(selected), false)
 	_draw_preview()
 	_draw_animation()
+	if lifting or (not animation.is_empty() and animation_time < FoldRenderer.FOLD_END):
+		for cell: Vector2i in goals[0]:
+			_draw_goal_cell(cell, true)
+		for cell: Vector2i in goals[1]:
+			if not goals[0].has(cell):
+				_draw_goal_cell(cell, true)
 
 
 func _draw_guide(cell: Vector2i, color: Color, dir: Vector2i) -> void:
@@ -270,8 +285,9 @@ func _draw_animation() -> void:
 		return
 	if animation_time < FoldRenderer.FOLD_END:
 		var step := animation_time / FoldRenderer.FOLD_END
-		var angle := lerpf(animation_start_angle, PI, 1.0 - pow(1.0 - step, 1.30))
-		FoldRenderer.draw(self, animation, angle, animation.buried)
+		var angle := FoldRenderer.landing_angle(animation_start_angle, animation_start_velocity, step,
+			FoldRenderer.duration(animation) * FoldRenderer.FOLD_END)
+		FoldRenderer.draw(self, animation, angle, animation.buried, smoothstep(0.78, 1.0, step))
 	else:
 		BoardFeedback.draw(self, animation, inverse_lerp(FoldRenderer.FOLD_END, 1.0, animation_time))
 
