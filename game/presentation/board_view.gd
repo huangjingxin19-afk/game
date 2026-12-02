@@ -43,10 +43,15 @@ var selected := Rules.NONE
 var direction := Vector2i.ZERO
 var preview: Dictionary = {}
 var animation: Dictionary = {}
+var pending_fold: Dictionary = {}
 var animation_time := 0.0
 var animation_start_angle := 0.0
 var animation_start_velocity := 0.0
 var motion = preload("res://presentation/fold_motion.gd").new()
+var fold_profile := Callable()
+var moving_decal_bounds := Rect2()
+var fold_projection := FoldRenderer.PROJECTION
+var fold_crease_shadow := FoldRenderer.CREASE_SHADOW
 var drag_lift := 0.0
 var paper := Rules.AUTO
 var tutorial_cell := Rules.NONE
@@ -99,6 +104,7 @@ func _draw() -> void:
 			var cell_rect := Rect2(board.position + Vector2(x, y) * tile(), Vector2.ONE * tile())
 			draw_texture_rect(CELL_TEX, cell_rect, false)
 	draw_rect(board.grow(1), EDGE, false, 1.0)
+	moving_decal_bounds = Rect2()
 	var stacks: Dictionary = state.stacks
 	var entry: Vector2i = state.entry
 	var visible_fold: Dictionary = motion.shown
@@ -114,8 +120,10 @@ func _draw() -> void:
 	_draw_papers(stacks)
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
+	if not pending_fold.is_empty():
+		_draw_landing_preview(pending_fold)
 	if lifting:
-		FoldRenderer.draw(self, visible_fold, motion.angle, visible_fold.buried)
+		_draw_fold(visible_fold, motion.angle)
 
 	if selected == Rules.NONE and animation.is_empty():
 		if help_cell != Rules.NONE:
@@ -129,10 +137,10 @@ func _draw() -> void:
 	_draw_animation()
 	if lifting or (not animation.is_empty() and animation_time < FoldRenderer.FOLD_END):
 		for cell: Vector2i in goals[0]:
-			_draw_goal_cell(cell, true)
+			_draw_goal_cell(cell, true, moving_decal_bounds)
 		for cell: Vector2i in goals[1]:
 			if not goals[0].has(cell):
-				_draw_goal_cell(cell, true)
+				_draw_goal_cell(cell, true, moving_decal_bounds)
 
 
 func _draw_guide(cell: Vector2i, color: Color, dir: Vector2i) -> void:
@@ -204,14 +212,35 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 			draw_texture_rect_region(LAYER_TEX[int(stack.front())], tab, Rect2(0, 0, 9, 8))
 
 
-func _draw_goal_cell(cell: Vector2i, covered: bool) -> void:
+func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2()) -> void:
 	var cyan: bool = goals[0].has(cell)
 	var orange: bool = goals[1].has(cell)
+	if not cyan and not orange:
+		return
+	var texture: Texture2D
 	if cyan and orange:
-		draw_texture_rect(DUAL_OVER if covered else DUAL_TEX, _cell_rect(cell), false)
-	elif cyan or orange:
+		texture = DUAL_OVER if covered else DUAL_TEX
+	else:
 		var id := 0 if cyan else 1
-		draw_texture_rect(GOAL_OVER[id] if covered else GOAL_TEX[id], _cell_rect(cell), false)
+		texture = GOAL_OVER[id] if covered else GOAL_TEX[id]
+	var rect := _cell_rect(cell)
+	var blocked := rect.intersection(avoid)
+	if not blocked.has_area():
+		draw_texture_rect(texture, rect, false)
+		return
+	# Draw the goal around the moving entrance, preserving its central symbol.
+	var visible := [
+		Rect2(rect.position, Vector2(rect.size.x, blocked.position.y - rect.position.y)),
+		Rect2(Vector2(rect.position.x, blocked.end.y), Vector2(rect.size.x, rect.end.y - blocked.end.y)),
+		Rect2(Vector2(rect.position.x, blocked.position.y),
+			Vector2(blocked.position.x - rect.position.x, blocked.size.y)),
+		Rect2(Vector2(blocked.end.x, blocked.position.y), Vector2(rect.end.x - blocked.end.x, blocked.size.y))
+	]
+	var scale := texture.get_size() / rect.size
+	for part: Rect2 in visible:
+		if part.has_area():
+			var source := Rect2((part.position - rect.position) * scale, part.size * scale)
+			draw_texture_rect_region(texture, part, source)
 
 
 func _device_rect(cell: Vector2i, ratio: float = 0.60) -> Rect2:
@@ -287,9 +316,21 @@ func _draw_animation() -> void:
 		var step := animation_time / FoldRenderer.FOLD_END
 		var angle := FoldRenderer.landing_angle(animation_start_angle, animation_start_velocity, step,
 			FoldRenderer.duration(animation) * FoldRenderer.FOLD_END)
-		FoldRenderer.draw(self, animation, angle, animation.buried, smoothstep(0.78, 1.0, step))
+		_draw_landing_preview(animation)
+		_draw_fold(animation, angle, smoothstep(0.78, 1.0, step))
 	else:
 		BoardFeedback.draw(self, animation, inverse_lerp(FoldRenderer.FOLD_END, 1.0, animation_time))
+
+
+func _draw_landing_preview(fold: Dictionary) -> void:
+	for move: Dictionary in fold.moves:
+		var texture: Texture2D = CUT_HIT_TEX if move.to in fold.cuts else GHOST_TEX[fold.paper]
+		draw_texture_rect(texture, _cell_rect(move.to), false, Color(1.0, 1.0, 1.0, 0.65))
+
+
+func _draw_fold(fold: Dictionary, angle: float, flatten := 0.0) -> void:
+	moving_decal_bounds = FoldRenderer.draw(self, fold, angle, fold.buried, flatten,
+		fold_profile, fold_projection, fold_crease_shadow)
 
 
 func _transfer_line(from: Vector2i, to: Vector2i) -> void:

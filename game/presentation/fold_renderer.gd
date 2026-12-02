@@ -47,7 +47,9 @@ static func buried_cells(state: Dictionary, fold: Dictionary) -> Dictionary:
 	return buried
 
 
-const STRIPS := 6
+const ARC_SEGMENTS := 6
+const PROJECTION := 0.12
+const CREASE_SHADOW := 0.10
 const NEIGHBOURS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
 
@@ -58,69 +60,71 @@ static func landing_angle(start: float, velocity: float, step: float, seconds: f
 	return start + span * travel
 
 
-static func cross_sections(count: int, spacing: float, angle: float) -> PackedVector2Array:
-	var samples := PackedVector2Array([Vector2.ZERO])
-	var bend := 0.0
-	const REVEAL := 0.58
-	if angle > 0.0 and angle < REVEAL:
-		bend = 0.24 * sin(PI * angle / REVEAL)
-	elif angle < PI:
-		bend = -0.56 * pow(maxf(0.0, sin(PI * (angle - REVEAL) / (PI - REVEAL))), 0.75)
-	for i in count:
-		var fraction := (float(i) + 0.5) / count
-		var tangent := angle + bend * fraction
-		var offset := Vector2(cos(tangent), maxf(0.0, sin(tangent))) * spacing
-		if angle >= PI:
-			offset.y = 0.0
-		samples.append(samples[-1] + offset)
-	return samples
+static func local_surface(tile: float, cell_count: int, angle: float) -> Dictionary:
+	var radius := tile * 0.12 * (1.0 - smoothstep(deg_to_rad(150.0), PI, angle))
+	var bend_depth := radius * angle
+	var cuts := PackedFloat64Array([0.0])
+	if bend_depth > 0.0:
+		for i in range(1, ARC_SEGMENTS + 1):
+			cuts.append(bend_depth * i / ARC_SEGMENTS)
+	for i in range(1, cell_count + 1):
+		cuts.append(i * tile)
+	var sample := func(depth: float) -> Vector2:
+		if radius <= 0.0:
+			return Vector2(-depth, 0.0)
+		var theta := minf(depth / radius, angle)
+		return Vector2(sin(theta), 1.0 - cos(theta)) * radius \
+			+ Vector2(cos(angle), sin(angle)) * maxf(0.0, depth - bend_depth)
+	return {"cuts": cuts, "sample": sample, "bend_depth": bend_depth}
 
 
 static func _project(flat: Vector2, axis: Vector2, turn: Vector2, raised: Vector2,
-		samples: PackedVector2Array, spacing: float) -> Vector2:
+		sample: Callable) -> Vector2:
 	var depth := maxf(0.0, (axis - flat).dot(turn))
-	var sample := clampf(depth / spacing, 0.0, float(samples.size() - 1))
-	var lower := mini(int(sample), samples.size() - 2)
-	var section := samples[lower].lerp(samples[lower + 1], sample - lower)
+	var section: Vector2 = sample.call(depth)
 	return flat + turn * (depth - section.x) + raised * section.y
 
 
-static func _pieces(rect: Rect2, axis: Vector2, turn: Vector2, spacing: float) -> Array:
+static func _pieces(rect: Rect2, axis: Vector2, turn: Vector2, cuts: PackedFloat64Array) -> Array:
 	var pieces := []
 	var horizontal := turn.x != 0.0
 	var start := rect.position.x if horizontal else rect.position.y
 	var finish := rect.end.x if horizontal else rect.end.y
-	var origin := axis.x if horizontal else axis.y
+	var origin := axis.dot(turn.abs())
+	var sign := turn.x + turn.y
 	var left := start
-	var boundary := floori((start - origin) / spacing + 0.0001) + 1
-	while left < finish - 0.001:
-		var right := minf(finish, origin + boundary * spacing)
+	for i in range(cuts.size() + 1):
+		var right := finish
+		if i < cuts.size():
+			var index := cuts.size() - 1 - i if sign > 0.0 else i
+			right = origin - sign * cuts[index]
+			if right <= start + 0.001 or right >= finish - 0.001:
+				continue
 		var strip := Rect2(left, rect.position.y, right - left, rect.size.y) if horizontal \
 			else Rect2(rect.position.x, left, rect.size.x, right - left)
-		if right > left + 0.001:
-			pieces.append(corners(strip))
+		pieces.append(corners(strip))
 		left = right
-		boundary += 1
 	return pieces
 
 
 static func draw(board: Control, fold: Dictionary, angle: float, buried: Dictionary,
-		flatten := 0.0) -> void:
+		flatten := 0.0, profile := Callable(), projection := PROJECTION,
+		crease_shadow := CREASE_SHADOW) -> Rect2:
 	if fold.moves.is_empty():
-		return
+		return Rect2()
 	var turn := Vector2(fold.direction)
 	var first: Dictionary = fold.moves.front()
 	var axis := hinge(board._center(first.from), board._center(first.to))
-	var raised := Vector2(0.0, -0.32) if turn.x != 0 else Vector2(-0.32, 0.0)
+	var raised := Vector2(0.0, -projection) if turn.x != 0 else Vector2(-projection, 0.0)
 	var tile: float = board.tile()
-	var spacing := tile / STRIPS
 	var count := 1
 	var occupied := {}
 	for move: Dictionary in fold.moves:
 		occupied[move.from] = true
 		var depth: float = (axis - board._center(move.from)).dot(turn) + tile * 0.5
-		count = maxi(count, roundi(depth / spacing))
-	var samples := cross_sections(count, spacing, angle)
+		count = maxi(count, roundi(depth / tile))
+	var surface: Dictionary = profile.call(tile, count, angle) if profile.is_valid() \
+		else local_surface(tile, count, angle)
 	var pieces: Array[Dictionary] = []
 	for move: Dictionary in fold.moves:
 		var source: Vector2i = move.from
@@ -131,55 +135,71 @@ static func draw(board: Control, fold: Dictionary, angle: float, buried: Diction
 		if flatten > 0.0 and move.final == move.to:
 			landing = board._paper_texture(fold.paper, move.final)
 		_append_pieces(pieces, {"rect": rect, "source": source, "face": face, "landing": landing,
-			"occluder": occluder, "decal": false}, axis, turn, spacing, samples)
+			"occluder": occluder, "decal": false}, axis, turn, surface)
 		if fold.get("entry_from", Rules.NONE) == source:
 			var portal: Texture2D = board.MOVING_TEX
 			_append_pieces(pieces, {"rect": rect.grow(-tile * 0.20), "face": portal,
 				"landing": null, "occluder": occluder, "decal": true},
-				axis, turn, spacing, samples)
+				axis, turn, surface)
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if is_equal_approx(a.height, b.height):
+		if a.height == b.height:
 			return not a.decal and b.decal
 		return a.height < b.height)
 	for piece in pieces:
 		if not piece.decal and piece.height > 0.01:
-			var shadow := _project_quad(piece.flat, axis, turn, Vector2(0.16, 0.23), samples, spacing)
+			var shadow := _project_quad(piece.flat, axis, turn, Vector2(0.16, 0.23), surface.sample)
 			if not is_zero_approx((shadow[1] - shadow[0]).cross(shadow[3] - shadow[0])):
 				var opacity := 0.23 * clampf(piece.height / (tile * 0.85), 0.0, 1.0)
 				board.draw_colored_polygon(shadow, Color(0.26, 0.18, 0.15, opacity))
+	var decal_bounds := Rect2()
 	for piece in pieces:
-		var quad := _project_quad(piece.flat, axis, turn, raised, samples, spacing)
-		var back := 0.0 if piece.decal else smoothstep(0.12, 0.48, -piece.facing)
+		var quad := _project_quad(piece.flat, axis, turn, raised, surface.sample)
+		var back := 0.0
+		if not piece.decal:
+			back = smoothstep(0.12, 0.48, -piece.facing) if profile.is_valid() \
+				else smoothstep(0.0, 0.38, -piece.facing)
 		var shade := Color.WHITE.lerp(Color("#f7e6c8"), back * 0.55)
 		if not piece.decal:
-			shade = shade.darkened(0.07 * sin(angle) * (1.0 - absf(piece.facing)))
+			var crease := crease_shadow * sin(angle) if piece.in_bend else 0.0
+			shade = shade.darkened(crease + 0.07 * sin(angle) * (1.0 - absf(piece.facing)))
 		_draw_face(board, quad, piece.flat, piece.rect, piece.face, shade, piece.occluder)
+		if piece.decal and absf((quad[1] - quad[0]).cross(quad[3] - quad[0])) >= 0.1:
+			var bounds := Rect2(quad[0], Vector2.ZERO)
+			for point in quad:
+				bounds = bounds.expand(point)
+			decal_bounds = decal_bounds.merge(bounds) if decal_bounds.has_area() else bounds
 		if piece.landing and not piece.decal:
 			_draw_face(board, quad, piece.flat, piece.rect, piece.landing,
 				Color(1.0, 1.0, 1.0, flatten), piece.occluder, turn.abs())
 		if not piece.decal and not piece.occluder.has_area():
 			_draw_outline(board, piece, quad, occupied, axis, turn)
+	return decal_bounds
 
 
 static func _append_pieces(pieces: Array[Dictionary], material: Dictionary, axis: Vector2,
-		turn: Vector2, spacing: float, samples: PackedVector2Array) -> void:
-	for flat: PackedVector2Array in _pieces(material.rect, axis, turn, spacing):
+		turn: Vector2, surface: Dictionary) -> void:
+	var cuts: PackedFloat64Array = surface.cuts
+	var sample: Callable = surface.sample
+	for flat: PackedVector2Array in _pieces(material.rect, axis, turn, cuts):
 		var centre := (flat[0] + flat[2]) * 0.5
-		var index := clampi(floori((axis - centre).dot(turn) / spacing), 0, samples.size() - 2)
-		var near := samples[index]
-		var far := samples[index + 1]
+		var depth := (axis - centre).dot(turn)
+		var index := clampi(cuts.bsearch(depth) - 1, 0, cuts.size() - 2)
+		var near: Vector2 = sample.call(cuts[index])
+		var far: Vector2 = sample.call(cuts[index + 1])
 		var piece := material.duplicate()
 		piece.flat = flat
+		# Decals sort with their underlying strip, even when they occupy only part of it.
 		piece.height = (near.y + far.y) * 0.5
-		piece.facing = (far.x - near.x) / spacing
+		piece.facing = (far.x - near.x) / (cuts[index + 1] - cuts[index])
+		piece.in_bend = depth < surface.bend_depth
 		pieces.append(piece)
 
 
 static func _project_quad(flat: PackedVector2Array, axis: Vector2, turn: Vector2, raised: Vector2,
-		samples: PackedVector2Array, spacing: float) -> PackedVector2Array:
+		sample: Callable) -> PackedVector2Array:
 	var quad := PackedVector2Array()
 	for point in flat:
-		quad.append(_project(point, axis, turn, raised, samples, spacing))
+		quad.append(_project(point, axis, turn, raised, sample))
 	return quad
 
 

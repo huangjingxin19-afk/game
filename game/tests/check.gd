@@ -143,21 +143,36 @@ func _animation_geometry() -> void:
 		var from := axis - vector * 78
 		var to := axis + vector * 78
 		var height := vector.orthogonal() * 0.32
-		var opening := FoldRenderer.cross_sections(12, 10.0, 0.0)
-		var middle := FoldRenderer.cross_sections(12, 10.0, PI / 3.0)
-		var settled := FoldRenderer.cross_sections(12, 10.0, PI)
-		_expect(FoldRenderer._project(from, axis, vector, height, opening, 10).is_equal_approx(from),
-			"Flexible paper begins exactly at the source")
-		_expect(FoldRenderer._project(from, axis, vector, height, settled, 10).is_equal_approx(to),
-			"Flexible paper ends exactly at the rule landing")
-		_expect(FoldRenderer._project(axis, axis, vector, height, middle, 10).is_equal_approx(axis),
-			"The hinge stays fixed throughout the bend")
-		_expect(not (middle[1] - middle[0]).is_equal_approx(middle[12] - middle[11]),
-			"Far and near strips use different tangents")
+		var opening := FoldRenderer.local_surface(54.0, 3, 0.0)
+		var middle := FoldRenderer.local_surface(54.0, 3, PI / 3.0)
+		var settled := FoldRenderer.local_surface(54.0, 3, PI)
+		_expect(FoldRenderer._project(from, axis, vector, height, opening.sample).is_equal_approx(from),
+			"Local curl begins exactly at the source")
+		_expect(FoldRenderer._project(from, axis, vector, height, settled.sample).is_equal_approx(to),
+			"Local curl lands exactly at the mirror cell")
+		_expect(FoldRenderer._project(axis, axis, vector, height, middle.sample).is_equal_approx(axis),
+			"The hinge stays fixed throughout the curl")
+		_expect(middle.cuts.size() == 10 and middle.bend_depth < 54.0,
+			"Six arc segments are confined to the hinge cell")
+		var arc_end: Vector2 = middle.sample.call(middle.bend_depth)
+		var far: Vector2 = middle.sample.call(54.0)
+		var farther: Vector2 = middle.sample.call(108.0)
+		var tangent := Vector2(cos(PI / 3.0), sin(PI / 3.0))
+		_expect((far - arc_end).normalized().is_equal_approx(tangent) \
+			and (farther - far).is_equal_approx(tangent * 54.0),
+			"Far paper is flat and continuous with the arc tangent")
 		var side := vector.orthogonal() * 54.0
-		var a := FoldRenderer._project(from, axis, vector, height, middle, 10)
-		var b := FoldRenderer._project(from + side, axis, vector, height, middle, 10)
-		_expect((b - a).is_equal_approx(side), "Neighbouring strips share the same cross-section")
+		var a := FoldRenderer._project(from, axis, vector, height, middle.sample)
+		var b := FoldRenderer._project(from + side, axis, vector, height, middle.sample)
+		_expect((b - a).is_equal_approx(side), "Neighbouring cells share the same cross-section")
+		var badge := Rect2(from - Vector2.ONE * 16.2, Vector2.ONE * 32.4)
+		var decal: PackedVector2Array = FoldRenderer._pieces(badge, axis, vector, middle.cuts)[0]
+		var projected := FoldRenderer._project_quad(decal, axis, vector, height, middle.sample)
+		_expect(((projected[0] + projected[2]) * 0.5).is_equal_approx(a),
+			"Portal tracks the paper center at intermediate angles")
+		projected = FoldRenderer._project_quad(decal, axis, vector, height, settled.sample)
+		_expect(((projected[0] + projected[2]) * 0.5).is_equal_approx(to),
+			"Portal lands at the exact mirrored cell center")
 	var cell := Vector2i(2, 1)
 	var other := Vector2i(1, 1)
 	var state := Rules.new_state(Vector2i(7, 6), [other, cell + Vector2i.RIGHT], [other, cell])

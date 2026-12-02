@@ -511,6 +511,7 @@ func _play_fold(result: Dictionary) -> void:
 	if not matching and old_angle > 0.0:
 		# The release commits once, while the renderer finishes putting down the old flap.
 		board.state = before
+		board.pending_fold = result
 		board.motion.shown = old_fold
 		board.motion.angle = old_angle
 		var settle_time: float = old_angle / FoldRenderer.DRAG_ANGLE * board.motion.TURN_TIME
@@ -519,6 +520,7 @@ func _play_fold(result: Dictionary) -> void:
 		# Advance and finish the visual return at the same rate as a held turn.
 		board.motion.period_override = board.motion.TURN_TIME
 		await settle.finished
+		board.pending_fold = {}
 		board.motion.reset()
 	board.state = during
 	board.animation = result
