@@ -59,12 +59,32 @@ static func _cut(board: Control, cell: Vector2i, paper: int, phase: float) -> vo
 		board.draw_texture_rect(board._paper_texture(paper, cell), Rect2(center - extent / 2.0, extent), false)
 	board.draw_texture_rect(board.CUT_HIT_TEX, board._cell_rect(cell), false,
 		Color(1.0, 1.0, 1.0, 1.0 - phase))
+	var rim_flash := 1.0 - smoothstep(0.04, 0.48, phase)
+	if rim_flash > 0.0:
+		draw_cut_rim(board, cell, Color(1.0, 0.72, 0.48, rim_flash * 0.72),
+			Color(1.0, 0.97, 0.83, rim_flash))
 	var tint: Color = board.PALE[paper]
 	tint.a = 1.0 - phase
 	for i in 6:
 		var drift := Vector2.RIGHT.rotated(TAU * i / 6.0 + 0.35) * tile * phase * 0.45
 		var point := (center + drift).round()
 		board.draw_rect(Rect2(point, Vector2.ONE * (3 + i % 2)), tint)
+
+
+static func draw_cut_rim(board: Control, cell: Vector2i, dark: Color, light: Color) -> void:
+	var rect: Rect2 = board._cell_rect(cell, board.tile() * 0.08)
+	var pixel := rect.size.x / 24.0
+	var line_width := maxf(1.0, roundf(pixel))
+	# Follow the cutter's outer brackets and keep its center symbol unobstructed.
+	for corner: Vector2 in [Vector2(4, 4), Vector2(20, 4), Vector2(4, 20), Vector2(20, 20)]:
+		var origin := (rect.position + corner * pixel).round()
+		var along := Vector2(signf(12.0 - corner.x), 0.0) * roundf(3.0 * pixel)
+		var down := Vector2(0.0, signf(12.0 - corner.y)) * roundf(3.0 * pixel)
+		var inset := (along + down).sign() * line_width
+		board.draw_line(origin, origin + along, dark, line_width)
+		board.draw_line(origin, origin + down, dark, line_width)
+		board.draw_line(origin + inset, origin + along + inset, light, line_width)
+		board.draw_line(origin + inset, origin + down + inset, light, line_width)
 
 
 static func _portal(board: Control, fold: Dictionary, phase: float) -> void:

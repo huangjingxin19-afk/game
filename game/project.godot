@@ -3,6 +3,8 @@ config_version=5
 [application]
 config/name="纸间折影"
 config/quit_on_go_back=false
+boot_splash/show_image=false
+boot_splash/bg_color=Color(1, 0.952941, 0.858824, 1)
 config/icon="res://assets/icon.png"
 run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

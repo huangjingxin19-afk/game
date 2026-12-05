@@ -9,16 +9,23 @@ const TARGET := PAPER
 const INK := Color("#59463D")
 const VIOLET := Color("#765399")
 const RED := Color("#A64F45")
-const EDGE := Color("#E5D2B7")
-const CELL_TEX = preload("res://assets/board_pixel/cell.png")
-const PAPER_TEX = [
-	[preload("res://assets/board_pixel/paper_cyan_0.png"),
-		preload("res://assets/board_pixel/paper_cyan_1.png"),
-		preload("res://assets/board_pixel/paper_cyan_2.png")],
-	[preload("res://assets/board_pixel/paper_orange_0.png"),
-		preload("res://assets/board_pixel/paper_orange_1.png"),
-		preload("res://assets/board_pixel/paper_orange_2.png")],
-]
+const CELL_COLORS := [Color("#FAEED9"), Color("#F2E3C9")]
+const GRID_LINE := Color("#DEC9AB")
+const GRID_JOINT := Color("#CFB999")
+const PAPER_FLECK := Color("#C5A77F4D")
+const FRAME_WOOD := Color("#D6B28A")
+const FRAME_LIGHT := Color("#F4D9AC")
+const FRAME_DEPTH := Color("#946849")
+const FRAME_RECESS := Color("#9D7756")
+const PAPER_HIGHLIGHT := [Color("#DDF0CF"), Color("#FFDCB5")]
+const PAPER_DEPTH := [Color("#78AC91"), Color("#CA8956")]
+const PAPER_CONTACT := Color("#5D42354D")
+const PAPER_SHADOW := Color("#785B4336")
+const PAPER_SHADOW_EDGE := Color("#785B4320")
+const EDGE_DIRECTIONS := [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
+const PORTAL_LIGHT := Color("#FCEDFF")
+const PORTAL_STEP_COUNT := 36
+const PORTAL_STEP_TIME := 1.0 / 12.0
 const GOAL_TEX = [preload("res://assets/board_pixel/goal_cyan.png"), preload("res://assets/board_pixel/goal_orange.png")]
 const GOAL_FILL = [preload("res://assets/board_pixel/goal_fill_cyan.png"), preload("res://assets/board_pixel/goal_fill_orange.png")]
 const GOAL_OVER = [preload("res://assets/board_pixel/goal_on_paper_cyan.png"), preload("res://assets/board_pixel/goal_on_paper_orange.png")]
@@ -37,6 +44,9 @@ const INVALID_TEX = preload("res://assets/board_pixel/invalid.png")
 const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
 var frame_style := StyleBoxTexture.new()
+var paper_faces := _make_paper_faces()
+var portal_elapsed := 0.0
+var portal_step := 0
 var state: Dictionary = {}
 var goals: Array = []
 var selected := Rules.NONE
@@ -76,6 +86,19 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if motion.advance(delta):
 		queue_redraw()
+	if not is_visible_in_tree() or not _portal_flow_visible() or state.exit == Rules.NONE:
+		return
+	portal_elapsed += delta
+	var steps := int(portal_elapsed / PORTAL_STEP_TIME)
+	if steps > 0:
+		portal_elapsed = fmod(portal_elapsed, PORTAL_STEP_TIME)
+		portal_step = (portal_step + steps) % PORTAL_STEP_COUNT
+		queue_redraw()
+
+
+func _portal_flow_visible() -> bool:
+	return not state.is_empty() and selected == Rules.NONE and motion.angle <= 0.0 \
+		and pending_fold.is_empty() and animation.is_empty()
 
 
 func tile() -> float:
@@ -99,14 +122,7 @@ func _center(cell: Vector2i) -> Vector2:
 func _draw() -> void:
 	if state.is_empty() or tile() <= 0:
 		return
-	var board := board_rect()
-	var card := board.grow(8)
-	draw_style_box(frame_style, card)
-	for y in state.size.y:
-		for x in state.size.x:
-			var cell_rect := Rect2(board.position + Vector2(x, y) * tile(), Vector2.ONE * tile())
-			draw_texture_rect(CELL_TEX, cell_rect, false)
-	draw_rect(board.grow(1), EDGE, false, 1.0)
+	_draw_board_surface(board_rect(), state.size)
 	moving_decal_bounds = Rect2()
 	var stacks: Dictionary = state.stacks
 	var entry: Vector2i = state.entry
@@ -146,6 +162,46 @@ func _draw() -> void:
 				_draw_goal_cell(cell, true, moving_decal_bounds)
 
 
+func _draw_board_surface(board: Rect2, grid: Vector2i) -> void:
+	var start := board.position.round()
+	var end := board.end.round()
+	var face := Rect2(start, end - start)
+	draw_style_box(frame_style, board.grow(8))
+	draw_rect(face.grow(5), FRAME_WOOD)
+	draw_rect(Rect2(start - Vector2(5, 6), Vector2(face.size.x + 10, 3)), FRAME_LIGHT)
+	draw_rect(Rect2(start - Vector2(5, 3), Vector2(2, face.size.y + 4)), FRAME_LIGHT)
+	draw_rect(Rect2(Vector2(end.x + 4, start.y - 3), Vector2(1, face.size.y + 5)), FRAME_DEPTH)
+	draw_rect(Rect2(Vector2(start.x - 5, end.y + 2), Vector2(face.size.x + 10, 4)), FRAME_DEPTH)
+	draw_rect(Rect2(Vector2(start.x - 4, end.y + 2), Vector2(face.size.x + 8, 1)), FRAME_WOOD)
+	draw_rect(face.grow(2), FRAME_RECESS)
+	for x in [start.x - 6, end.x + 3]:
+		for y in [start.y - 6, end.y + 3]:
+			draw_rect(Rect2(x, y, 3, 3), FRAME_DEPTH)
+			draw_rect(Rect2(x, y, 2, 1), FRAME_LIGHT)
+
+	var cell_size := tile()
+	for y in grid.y:
+		for x in grid.x:
+			var origin := board.position + Vector2(x, y) * cell_size
+			var cell := Rect2(origin.round(), (origin + Vector2.ONE * cell_size).round() - origin.round())
+			draw_rect(cell, CELL_COLORS[(x + y) % 2])
+			var grain := posmod(x * 3 + y * 5, 7)
+			var fleck := (cell.position + cell.size * Vector2(0.19 + grain * 0.04, 0.28)).round()
+			draw_rect(Rect2(fleck, Vector2(2, 1)), PAPER_FLECK)
+			fleck = (cell.position + cell.size * Vector2(0.78 - grain * 0.03, 0.73)).round()
+			draw_rect(Rect2(fleck, Vector2.ONE), PAPER_FLECK)
+
+	for x in range(1, grid.x):
+		var line_x := roundf(board.position.x + x * cell_size)
+		draw_rect(Rect2(line_x, start.y, 1, face.size.y), GRID_LINE)
+	for y in range(1, grid.y):
+		var line_y := roundf(board.position.y + y * cell_size)
+		draw_rect(Rect2(start.x, line_y, face.size.x, 1), GRID_LINE)
+		for x in range(1, grid.x):
+			var line_x := roundf(board.position.x + x * cell_size)
+			draw_rect(Rect2(line_x, line_y, 1, 1), GRID_JOINT)
+
+
 func _draw_guide(cell: Vector2i, color: Color, dir: Vector2i) -> void:
 	var r := _cell_rect(cell, 2)
 	draw_texture_rect(HINT_TEX, r, false)
@@ -166,8 +222,24 @@ func _top_at(stacks: Dictionary, cell: Vector2i) -> int:
 	return Rules.AUTO if stack.is_empty() else int(stack.back())
 
 
+static func _make_paper_faces() -> Array:
+	var faces: Array = []
+	for color: Color in PALE:
+		var base := Image.create_empty(24, 24, false, Image.FORMAT_RGBA8)
+		base.fill(color)
+		var fiber := base.duplicate()
+		fiber.fill_rect(Rect2i(5, 15, 3, 1), color.lerp(Color.WHITE, 0.27))
+		var fleck := base.duplicate()
+		fleck.fill_rect(Rect2i(16, 7, 2, 1), color.lerp(Color.WHITE, 0.24))
+		fleck.set_pixel(10, 18, color.lerp(INK, 0.13))
+		faces.append([ImageTexture.create_from_image(base), ImageTexture.create_from_image(fiber),
+			ImageTexture.create_from_image(fleck)])
+	return faces
+
+
 func _paper_texture(id: int, cell: Vector2i) -> Texture2D:
-	return PAPER_TEX[id][posmod(cell.x + cell.y * 2, 3)]
+	var grain := posmod(cell.x * 7 + cell.y * 11 + cell.x * cell.y, 5)
+	return paper_faces[id][maxi(0, grain - 2)]
 
 
 func _draw_goal_fills(stacks: Dictionary) -> void:
@@ -185,17 +257,43 @@ func _draw_goal_fills(stacks: Dictionary) -> void:
 
 
 func _draw_papers(stacks: Dictionary) -> void:
+	var bounds := board_rect()
+	for cell: Vector2i in stacks:
+		var rect := _cell_rect(cell)
+		# Paint the shadow before any paper so it only shows outside the footprint.
+		draw_rect(Rect2(rect.position + Vector2(4, 5), rect.size).intersection(bounds), PAPER_SHADOW_EDGE)
+		draw_rect(Rect2(rect.position + Vector2(2, 3), rect.size).intersection(bounds), PAPER_SHADOW)
+
 	# Draw visible paper surfaces according to actual stack order, never color order.
 	for cell: Vector2i in stacks:
 		var id := _top_at(stacks, cell)
-		var r := _cell_rect(cell)
-		draw_texture_rect(_paper_texture(id, cell), r, false)
+		var rect := _cell_rect(cell)
+		draw_texture_rect(_paper_texture(id, cell), rect, false)
+		var seam: Color = PAPER[id].lerp(PALE[id], 0.82)
 		if _top_at(stacks, cell + Vector2i.RIGHT) == id:
-			draw_rect(Rect2(r.end.x - 1, r.position.y, 1, r.size.y), PAPER[id].lerp(PALE[id], 0.78))
+			draw_dashed_line(Vector2(rect.end.x - 0.5, rect.position.y), rect.end - Vector2(0.5, 0),
+				seam, 1.0, 4.0)
 		if _top_at(stacks, cell + Vector2i.DOWN) == id:
-			draw_rect(Rect2(r.position.x, r.end.y - 1, r.size.x, 1), PAPER[id].lerp(PALE[id], 0.78))
+			draw_dashed_line(Vector2(rect.position.x, rect.end.y - 0.5), rect.end - Vector2(0, 0.5),
+				seam, 1.0, 4.0)
 	for cell: Vector2i in stacks:
 		_draw_paper_outline(stacks, cell, _top_at(stacks, cell))
+	for cell: Vector2i in stacks:
+		var stack: Array = stacks[cell]
+		if stack.size() > 1:
+			_draw_layer_contact(stacks, cell, stack.front())
+
+
+func _draw_layer_contact(stacks: Dictionary, cell: Vector2i, lower: int) -> void:
+	for side in EDGE_DIRECTIONS.size():
+		var neighbor: Vector2i = cell + EDGE_DIRECTIONS[side]
+		var exposed: Array = stacks.get(neighbor, [])
+		if exposed.size() != 1 or exposed[0] != lower:
+			continue
+		var rect := _cell_rect(neighbor)
+		var edge := (side + 2) % 4
+		draw_rect(_paper_edge(rect, edge, 5.0), PAPER_SHADOW_EDGE)
+		draw_rect(_paper_edge(rect, edge, 3.0), PAPER_CONTACT)
 
 
 func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
@@ -254,10 +352,28 @@ func _device_rect(cell: Vector2i, ratio: float = 0.60) -> Rect2:
 func _draw_devices(entry: Vector2i) -> void:
 	if state.cutter != Rules.NONE:
 		draw_texture_rect(CUTTER_TEX, _cell_rect(state.cutter, tile() * 0.08), false)
+		BoardFeedback.draw_cut_rim(self, state.cutter, Color("#843F3266"), Color("#FFF0D79E"))
 	if state.exit != Rules.NONE:
 		_draw_exit(state.exit)
 	if entry != Rules.NONE:
 		_draw_entry(entry)
+	if _portal_flow_visible():
+		if state.exit != Rules.NONE:
+			_draw_portal_flow(_device_rect(state.exit, 0.64), 0.25)
+		if entry != Rules.NONE:
+			_draw_portal_flow(_device_rect(entry), 0.0)
+
+
+func _draw_portal_flow(rect: Rect2, offset: float) -> void:
+	var phase := float(portal_step) / PORTAL_STEP_COUNT + offset
+	var pixel := rect.size / 24.0
+	var glint_size := pixel.ceil().max(Vector2(2, 2))
+	for i in 3:
+		var angle := TAU * (phase - 0.02 * i) - PI * 0.5
+		var texel := (Vector2(12, 12) + Vector2.from_angle(angle) * 9.3).floor()
+		var pos := (rect.position + texel * pixel).round()
+		var glow := Color(PORTAL_LIGHT, 0.78 - 0.20 * i)
+		draw_rect(Rect2(pos, glint_size), glow)
 
 
 func _draw_entry(cell: Vector2i) -> void:
@@ -352,20 +468,30 @@ func _transfer_line(from: Vector2i, to: Vector2i) -> void:
 
 
 func _draw_paper_outline(stacks: Dictionary, cell: Vector2i, id: int) -> void:
-	var thick := maxf(2.0, floorf(tile() / 16.0))
-	var light := Color("#D9EDCE") if id == Rules.CYAN else Color("#FAD8B1")
-	var shade := Color("#76A88D") if id == Rules.CYAN else Color("#C88D5B")
-	var r := _cell_rect(cell)
-	var sides := {
-		Vector2i.UP: Rect2(r.position, Vector2(r.size.x, thick)),
-		Vector2i.DOWN: Rect2(r.position + Vector2(0, r.size.y - thick), Vector2(r.size.x, thick)),
-		Vector2i.LEFT: Rect2(r.position, Vector2(thick, r.size.y)),
-		Vector2i.RIGHT: Rect2(r.position + Vector2(r.size.x - thick, 0), Vector2(thick, r.size.y)),
-	}
-	for dir: Vector2i in sides:
-		if _top_at(stacks, cell + dir) == id:
-			continue
-		var edge: Rect2 = sides[dir]
-		draw_rect(edge, INK)
-		edge.position -= Vector2(dir) * thick
-		draw_rect(edge, light if dir in [Vector2i.UP, Vector2i.LEFT] else shade)
+	var edge_width := maxf(2.0, roundf(tile() / 27.0))
+	var rect := _cell_rect(cell)
+	var exposed: Array[int] = []
+	for side in EDGE_DIRECTIONS.size():
+		if _top_at(stacks, cell + EDGE_DIRECTIONS[side]) != id:
+			exposed.append(side)
+	# Draw thickness before highlights and leave the dark silhouette on top at the corners.
+	for side in exposed:
+		if side == SIDE_RIGHT or side == SIDE_BOTTOM:
+			draw_rect(_paper_edge(rect, side, edge_width + 3.0), PAPER_DEPTH[id])
+	for side in exposed:
+		if side == SIDE_LEFT or side == SIDE_TOP:
+			draw_rect(_paper_edge(rect, side, edge_width + 2.0), PAPER_HIGHLIGHT[id])
+	for side in exposed:
+		draw_rect(_paper_edge(rect, side, edge_width), INK)
+
+
+func _paper_edge(rect: Rect2, side: int, width: float) -> Rect2:
+	match side:
+		SIDE_LEFT:
+			return Rect2(rect.position, Vector2(width, rect.size.y))
+		SIDE_TOP:
+			return Rect2(rect.position, Vector2(rect.size.x, width))
+		SIDE_RIGHT:
+			return Rect2(rect.end.x - width, rect.position.y, width, rect.size.y)
+		_:
+			return Rect2(rect.position.x, rect.end.y - width, rect.size.x, width)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Optional layout factory for the 1.0.4 Game scene. Pass the ORIGINAL BoardView.
 ## UI references are returned by name for existing game.gd callbacks. No rules here.
 const UI = preload("res://ui_pixel/components/pixel_ui.gd")
+const TableDecor = preload("res://ui_pixel/components/table_decor.gd")
 
 static func _page(parent: Control) -> VBoxContainer:
 	var n := VBoxContainer.new()
@@ -233,6 +234,9 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	u.restart_button = UI.button(actions, "重来", cb.restart, "", "restart", 58)
 	u.hint_button = UI.button(actions, "提示", cb.hint, "PixelHint", "hint", 58)
 	UI.spacer(g, 26)
+	var decor := TableDecor.new(g, status_panel, board, actions)
+	g.add_child(decor)
+	g.move_child(decor, 0)
 
 	var overlay := ColorRect.new()
 	overlay.color = Color(0.23, 0.17, 0.14, 0.48)
