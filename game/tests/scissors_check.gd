@@ -59,8 +59,8 @@ func pieces(state: Dictionary, color := 0) -> int:
 
 func save_roundtrip(session: Session, level: Dictionary) -> void:
 	var path := "user://scissor-test-%d.json" % Time.get_ticks_usec()
-	var store := Store.new([level],path)
-	expect(store.save_progress(0,0,-1,session) == OK,"write")
+	var store := Store.new([{"id":"scissor_test", "layout_revision":1}.merged(level)],path)
+	expect(store.save_progress({},0,-1,session) == OK,"write")
 	var loaded := store.load_progress()
 	expect(loaded.has("session"),"read")
 	if loaded.has("session"):

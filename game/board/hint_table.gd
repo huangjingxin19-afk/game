@@ -1,21 +1,39 @@
 extends RefCounted
 
 const Rules = preload("res://board/fold_rules.gd")
-const PATH := "res://levels/hints.json"
+const Catalog = preload("res://levels/catalog.gd")
+const DIRECTORY := "res://levels/hints/"
 
 var levels: Array = []
 
 
-func _init() -> void:
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	if data is Array:
-		levels = data
-	else:
-		push_error("Missing or invalid fold hint table. Run tests/generate_hints.gd.")
+static func path_for(level: Dictionary) -> String:
+	return DIRECTORY + level.id + ".json"
+
+
+func _init(catalog: Array = Catalog.all()) -> void:
+	for level in catalog:
+		levels.append(_load_entries(level))
+
+
+static func _load_entries(level: Dictionary) -> Dictionary:
+	var path := path_for(level)
+	if not level.bake_hints or not FileAccess.file_exists(path):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if (data is Dictionary and data.get("id") == level.id
+			and data.get("layout_revision") == level.layout_revision and data.get("entries") is Dictionary
+			and data.entries.has(state_key(level.state))):
+		return data.entries
+	return {}
+
+
+func available(index: int) -> bool:
+	return index >= 0 and index < levels.size() and not levels[index].is_empty()
 
 
 func suggest(level: int, state: Dictionary, history: Array) -> Dictionary:
-	if state.has("scissors") or level < 0 or level >= levels.size():
+	if state.has("scissors") or not available(level):
 		return {}
 	var entries: Dictionary = levels[level]
 	var fold: Array = entries.get(state_key(state), [])
@@ -47,10 +65,13 @@ func _visible_start(state: Dictionary, paper: int, cell: Vector2i, direction: Ve
 
 static func state_key(state: Dictionary) -> String:
 	# Layer order affects hit testing, but either layer can always be selected.
-	var masks := [0, 0]
-	for cell: Vector2i in state.stacks:
-		var bit: int = 1 << (cell.y * state.size.x + cell.x)
-		for paper: int in state.stacks[cell]:
-			masks[paper] |= bit
-	var key := "%d:%d:%d:%d" % [masks[0], masks[1], state.entry.x, state.entry.y]
+	# Coordinates are unbounded by machine word size. Static terrain belongs to the level revision.
+	var cells: Array = state.stacks.keys()
+	cells.sort()
+	var parts := PackedStringArray([str(state.size), str(state.entry)])
+	for cell: Vector2i in cells:
+		var stack: Array = state.stacks[cell]
+		var mask := int(Rules.CYAN in stack) + 2 * int(Rules.ORANGE in stack)
+		parts.append("%d:%d" % [cell.y * state.size.x + cell.x, mask])
+	var key := "|".join(parts)
 	return key + ":" + Rules.Links.key(state) if state.has("scissors") else key

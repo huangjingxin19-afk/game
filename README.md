@@ -12,6 +12,8 @@
 godot --headless --path game --script res://tests/check.gd
 ```
 
+[关卡配置、主题资源与存档迁移](game/levels/README.md)
+
 ## 设计文档
 
 - [项目首页](项目首页.md)

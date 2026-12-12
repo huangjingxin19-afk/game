@@ -44,6 +44,7 @@ const INVALID_TEX = preload("res://assets/board_pixel/invalid.png")
 const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
 var scissors := preload("res://presentation/scissor_motion.gd").new()
+var cell_colors := CELL_COLORS
 var frame_style := StyleBoxTexture.new()
 var paper_faces := _make_paper_faces()
 var portal_elapsed := 0.0
@@ -159,6 +160,8 @@ func _draw() -> void:
 	if selected != Rules.NONE:
 		var invalid: bool = not preview.is_empty() and not preview.valid
 		draw_texture_rect(INVALID_TEX if invalid else SELECT_TEX, _cell_rect(selected), false)
+		if invalid and preview.has("blocked_cell"):
+			draw_rect(_cell_rect(preview.blocked_cell).grow(-3), RED, 2)
 	_draw_preview()
 	_draw_animation()
 	if state.has("scissors"):
@@ -172,7 +175,42 @@ func _draw() -> void:
 				_draw_goal_cell(cell, true, moving_decal_bounds)
 
 
+func apply_art(art: Resource) -> void:
+	frame_style.texture = art.frame
+	cell_colors = [art.light_cell, art.dark_cell]
+	queue_redraw()
+
+
+func _draw_shaped_surface() -> void:
+	# Draw the outline behind the cells, so inner cutouts reveal the scene background.
+	var edges := Rules.Shape.get_boundary_edges(state)
+	for edge in edges:
+		var box := _cell_rect(Vector2i(edge.x, edge.y))
+		draw_rect(box.grow(6), FRAME_DEPTH)
+		draw_rect(box.grow(4), FRAME_WOOD)
+	for y in state.size.y:
+		for x in state.size.x:
+			var cell := Vector2i(x, y)
+			if not Rules.Shape.is_valid_cell(state, cell):
+				continue
+			var rect := _cell_rect(cell)
+			rect = Rect2(rect.position.round(), rect.end.round() - rect.position.round())
+			draw_rect(rect, cell_colors[(x+y)%2])
+			for d: Vector2i in [Vector2i.RIGHT,Vector2i.DOWN]:
+				if Rules.Shape.is_valid_cell(state, cell + d):
+					var edge := SIDE_RIGHT if d.x else SIDE_BOTTOM
+					draw_rect(_paper_edge(rect, edge, 1.0), GRID_LINE)
+	for edge in edges:
+		var normal := Vector2(edge.z, edge.w)
+		var center := _center(Vector2i(edge.x, edge.y)) + normal * (tile()/2 + 1)
+		var half := normal.orthogonal() * tile()/2
+		draw_line(center-half, center+half, FRAME_RECESS, 2.0)
+
+
 func _draw_board_surface(board: Rect2, grid: Vector2i) -> void:
+	if state.has("holes") and not state.holes.is_empty():
+		_draw_shaped_surface()
+		return
 	var start := board.position.round()
 	var end := board.end.round()
 	var face := Rect2(start, end - start)
@@ -194,7 +232,7 @@ func _draw_board_surface(board: Rect2, grid: Vector2i) -> void:
 		for x in grid.x:
 			var origin := board.position + Vector2(x, y) * cell_size
 			var cell := Rect2(origin.round(), (origin + Vector2.ONE * cell_size).round() - origin.round())
-			draw_rect(cell, CELL_COLORS[(x + y) % 2])
+			draw_rect(cell, cell_colors[(x + y) % 2])
 			var grain := posmod(x * 3 + y * 5, 7)
 			var fleck := (cell.position + cell.size * Vector2(0.19 + grain * 0.04, 0.28)).round()
 			draw_rect(Rect2(fleck, Vector2(2, 1)), PAPER_FLECK)

@@ -52,8 +52,9 @@ func _run() -> void:
 		await _save_resume()
 		await _check_hints()
 		await _check_migration()
-	# The audio thread can still hold streams from nodes freed on the final test frame.
-	await create_timer(0.10).timeout
+	# Allow the audio driver to release stopped streams after the final node leaves the tree.
+	await process_frame
+	await create_timer(0.35).timeout
 	print("Fold checks: %d, failures: %d" % [assertions, failures])
 	quit(1 if failures else 0)
 
@@ -246,8 +247,12 @@ func _animation_turns() -> void:
 
 func _level_routes() -> void:
 	var levels := Catalog.all()
-	for i in levels.size():
-		var level := levels[i]
+	for i in ROUTES.size():
+		var index := Catalog.index_of(levels, Store.LEGACY_IDS[i])
+		_expect(index >= 0, "Original fixture exists")
+		if index < 0:
+			continue
+		var level := levels[index]
 		var session := Session.new(level)
 		var initial := _key(session.state)
 		var transfers := 0
@@ -308,14 +313,14 @@ func _check_alternative(level: Dictionary, index: int) -> void:
 		visited[key] = true
 	_expect(session.won() and alternative.size() <= level.minimum + 2, "Alternative clears within two extra folds")
 	_expect(_creases(alternative) != _creases(ROUTES[index]), "Alternative changes a crease or direction")
-	var table := HintTable.new()
+	var table := HintTable.new([level])
 	var expected := HintSolver.new(level.state, level.goals).solve()
-	_expect(index < table.levels.size()
-		and table.levels[index] == JSON.parse_string(JSON.stringify(expected)),
+	_expect(table.available(0)
+		and table.levels[0] == JSON.parse_string(JSON.stringify(expected)),
 		"Packaged hints for level %d match the current rules and layout" % (index + 1))
 	session.restart()
 	for remaining in range(level.minimum, 0, -1):
-		var suggestion := table.suggest(index, session.state, session.history)
+		var suggestion := table.suggest(0, session.state, session.history)
 		_expect(suggestion.get("remaining") == remaining, "Hints report the shortest remaining route")
 		if not suggestion.has("paper"):
 			break
@@ -408,7 +413,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 	for index: int in indices:
 		if index != game.level_index:
 			if demo:
-				game.cleared = index
+				_clear_first(game, index)
 				game._open_level(index)
 			else:
 				cues.clear()
@@ -475,7 +480,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 func _screen_turn() -> void:
 	var path := _test_save_path()
 	var game = _test_game(path)
-	game.cleared = 2
+	_clear_first(game, 2)
 	game._open_level(2)
 	await process_frame
 	var center: Vector2 = game.board.board_rect().position + Vector2(1.5, 1.5) * game.board.tile()
@@ -592,7 +597,7 @@ func _audio_feedback() -> void:
 func _save_resume() -> void:
 	var path := _test_save_path()
 	var game = _test_game(path)
-	game.cleared = 4
+	_clear_first(game, 4)
 	game._open_level(4)
 	for step: Array in ROUTES[4].slice(0, 2):
 		game.session.commit(game.session.preview(step[0], _at(step[1], step[2]), step[3]))
@@ -679,7 +684,7 @@ func _check_hints() -> void:
 		game._refresh()
 		game._request_hint()
 		_expect(game.hint_result.get("undo") == 1 and game.session.history.size() == 1, "Dead end suggests one undo and leaves it to the player")
-	game.cleared = 4
+	_clear_first(game, 4)
 	for index in [1, 4]:
 		game._open_level(index)
 		await process_frame
@@ -730,9 +735,18 @@ func _write_legacy(path: String, level: int, cleared: int, moves: Array, version
 	file.close()
 
 
+func _clear_first(game, count: int) -> void:
+	for i in count:
+		game.completed_ids[game.levels[i].id] = true
+
+
 func _test_game(path: String) -> Control:
 	var game = Game.instantiate()
-	game.store = Store.new(Catalog.all(), path)
+	var original: Array[Dictionary] = []
+	for id in Store.LEGACY_IDS:
+		original.append(game.levels[Catalog.index_of(game.levels, id)])
+	game.levels = original
+	game.store = Store.new(original, path)
 	root.add_child(game)
 	return game
 

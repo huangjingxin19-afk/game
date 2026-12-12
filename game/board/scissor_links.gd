@@ -1,6 +1,9 @@
 extends RefCounted
 ## Per-color material bonds. Nonlocal identity links survive portals and trimming.
 
+const Shape = preload("res://board/board_shape.gd")
+
+
 static func edge(a: Vector2i, b: Vector2i) -> Vector4i:
 	if b < a:
 		return Vector4i(b.x, b.y, a.x, a.y)
@@ -119,6 +122,14 @@ static func sensor_length(state: Dictionary) -> int:
 	return clampi(state.scissors.get("trigger_range", limit), 0, limit)
 
 
+static func blocked(state: Dictionary, vertex: Vector2i, direction: Vector2i) -> bool:
+	var edge_cells := crossing(vertex, direction)
+	for cell in [Vector2i(edge_cells.x, edge_cells.y), Vector2i(edge_cells.z, edge_cells.w)]:
+		if Shape.inside(state, cell) and not Shape.can_cross(state, cell):
+			return true
+	return false
+
+
 static func entry(state: Dictionary, blocker := Callable(), replay := false) -> Dictionary:
 	if not state.has("scissors"):
 		return {}
@@ -128,7 +139,7 @@ static func entry(state: Dictionary, blocker := Callable(), replay := false) -> 
 	# Recorded strokes already passed the sensor applicable when they were played.
 	var distance := range_to_edge(state) if replay else sensor_length(state)
 	for i in distance:
-		if blocker.is_valid() and blocker.call(state, vertex, d):
+		if blocked(state, vertex, d) or (blocker.is_valid() and blocker.call(state, vertex, d)):
 			break
 		var step := segment(state, vertex)
 		if step.covered:

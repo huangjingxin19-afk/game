@@ -37,7 +37,8 @@ func replay_cut(count: int) -> bool:
 func next_cut() -> Dictionary:
 	if cut_cursor.is_empty():
 		return {}
-	if cut_blocker.is_valid() and cut_blocker.call(state, cut_cursor.vertex, state.scissors.direction):
+	if Rules.Links.blocked(state, cut_cursor.vertex, state.scissors.direction) \
+			or (cut_blocker.is_valid() and cut_blocker.call(state, cut_cursor.vertex, state.scissors.direction)):
 		return {}
 	return cut_cursor
 

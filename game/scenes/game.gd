@@ -16,7 +16,10 @@ const PixelLayout = preload("res://ui_pixel/components/pixel_layout.gd")
 
 var levels := Catalog.all()
 var store := ProgressStore.new(levels)
-var cleared := 0
+var completed_ids := {}
+var cleared: int:
+	get:
+		return completed_ids.size()
 var level_index := 0
 var session: Session
 var gesture := Gesture.new()
@@ -35,7 +38,7 @@ var undo_button: Button
 var restart_button: Button
 var pause_button: Button
 var hint_button: Button
-var hint_table := HintTable.new()
+var hint_table: HintTable
 var hint_result: Dictionary = {}
 var hint_stage := 0
 var layout_reset := false
@@ -55,11 +58,12 @@ var save_failed := false
 
 
 func _ready() -> void:
+	hint_table = HintTable.new(levels)
 	add_child(game_audio)
 	_create_layout()
 	var loaded := store.load_progress()
 	if not loaded.is_empty():
-		cleared = loaded.cleared
+		completed_ids = loaded.completed
 		level_index = loaded.level
 		session = loaded.session
 		selection = loaded.paper
@@ -128,7 +132,7 @@ func _select_level(index: int) -> void:
 
 
 func _unlocked(index: int) -> bool:
-	return index >= 0 and index < levels.size() and index <= cleared
+	return Catalog.unlocked(levels, completed_ids, index)
 
 
 func _open_level(index: int, confirm := false) -> void:
@@ -158,10 +162,13 @@ func _show_home() -> void:
 func _show_levels() -> void:
 	_close_dialog()
 	_set_page(levels_page)
-	PixelLayout.update_levels(pixel_nodes, levels, cleared)
+	PixelLayout.update_levels(pixel_nodes, Catalog.map_nodes(levels, completed_ids,
+		levels[level_index].id if session != null else ""), cleared)
 
 
 func _set_page(page: VBoxContainer) -> void:
+	if page != game_page:
+		pixel_nodes.background.texture = PixelUI.texture("decor/background_tile.png")
 	for column in [home_page, levels_page, game_page]:
 		column.visible = column == page
 	game_audio.set_music(page == game_page)
@@ -176,6 +183,11 @@ func _start_or_continue() -> void:
 
 func _resume_game(confirm := false) -> void:
 	_close_dialog()
+	var art = levels[level_index].art
+	pixel_nodes.background.texture = art.background
+	board.apply_art(art)
+	if game_audio.music.stream != art.music:
+		game_audio.music.stream = art.music
 	_set_page(game_page)
 	paper_tabs[selection].button_pressed = true
 	_cancel()
@@ -219,8 +231,15 @@ func _restart() -> void:
 
 
 func _next() -> void:
-	if session.won() and level_index + 1 < levels.size():
+	if not session.won():
+		return
+	if _unlocked(level_index + 1):
 		_open_level(level_index + 1, true)
+	else:
+		for i in levels.size():
+			if not completed_ids.has(levels[i].id):
+				_open_level(i, true)
+				return
 
 
 func _pause() -> void:
@@ -248,18 +267,18 @@ func _manual_save(return_home: bool) -> void:
 
 
 func _persist() -> bool:
-	save_failed = store.save_progress(cleared, level_index, selection, session) != OK
+	save_failed = store.save_progress(completed_ids, level_index, selection, session) != OK
 	return not save_failed
 
 
 func _show_result(new_completion := false) -> void:
-	var last := level_index == levels.size() - 1
+	var last := level_index == levels.size() - 1 and cleared == levels.size()
 	var actions := []
 	if not last:
 		actions.append(["下一关", _next])
 	actions.append(["重玩", _restart])
 	actions.append(["返回选关", _leave_result])
-	_show_dialog("result", "五关全部完成" if last else "关卡完成", "", actions)
+	_show_dialog("result", "全部关卡完成" if last else "关卡完成", "", actions)
 	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum, last, save_failed)
 	if new_completion:
 		game_audio.play_cue(&"all_clear" if last else &"level_clear")
@@ -330,7 +349,7 @@ func _refresh() -> void:
 
 
 func _tutorial_cell() -> Vector2i:
-	if level_index != 0 or session.state.has("scissors"):
+	if levels[level_index].id != "level_001" or levels[level_index].layout_revision != 1 or session.state.has("scissors"):
 		return Rules.NONE
 	if session.history.is_empty():
 		return Vector2i(2, 2)
@@ -341,7 +360,7 @@ func _tutorial_cell() -> Vector2i:
 
 func _hint() -> String:
 	if session.state.has("scissors"):
-		return "剪刀调试关暂不提供解法提示。"
+		return levels[level_index].hint + "（暂不支持动态提示）"
 	if session.won():
 		return "纸张已盖住目标。"
 	if hint_result.has("undo"):
@@ -356,7 +375,7 @@ func _hint() -> String:
 		return "%s按住标出的%s格，向%s滑动。" % [wording, color, directions[hint_result.direction]]
 	if layout_reset:
 		return "本关布局已更新，已从开局恢复。"
-	if level_index == 0 and not session.history.is_empty():
+	if levels[level_index].id == "level_001" and levels[level_index].layout_revision == 1 and not session.history.is_empty():
 		return "再从箭头标出的格向右滑，把纸折进虚线目标。" if _tutorial_cell() != Rules.NONE else "把青纸折进右边的虚线目标。可撤销后再试。"
 	return levels[level_index].hint
 
@@ -391,7 +410,7 @@ func _sync_hint_display() -> void:
 	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage, selection,
 		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty(),
 		active_paper, not candidate.is_empty() and not candidate.valid)
-	if session.state.has("scissors"):
+	if session.state.has("scissors") or not hint_table.available(level_index):
 		hint_button.disabled = true
 
 
@@ -475,7 +494,12 @@ func _show_gesture() -> void:
 	board.preview = candidate
 	hint_label.text = _hint()
 	if not candidate.is_empty() and not candidate.valid:
-		hint_label.text = "这次翻折会出界。" if candidate.reason == "out_of_bounds" else "折痕两侧都要有这张纸。"
+		hint_label.text = {
+			"out_of_bounds": "这次翻折会出界。",
+			"hole": "纸张不能落在空洞上，也不能跨过空洞。",
+			"wall": "这次翻折会被墙挡住。",
+			"invalid_exit": "传送出口不可用。"
+		}.get(candidate.reason, "折痕两侧都要有这张纸。")
 	_sync_hint_display()
 	board.queue_redraw()
 
@@ -514,7 +538,7 @@ func _play_fold(result: Dictionary) -> void:
 	var completed := session.won()
 	result.clear = completed
 	if completed:
-		cleared = maxi(cleared, level_index + 1)
+		completed_ids[levels[level_index].id] = true
 	_persist()
 	result.buried = FoldRenderer.buried_cells(before, result)
 	result.new_matches = BoardFeedback.new_matches(before, result, session.goals)

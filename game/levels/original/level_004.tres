@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="1_i70x3"]
+
+[resource]
+script = ExtResource("1_i70x3")
+id = "level_004"
+title = "跳到另一边"
+difficulty = "普通"
+hint = "紫色入口会送走一格橙纸。想想怎么把出口的纸也折到目标里。"
+minimum = 3
+orange = Array[Vector2i]([Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(3, 2), Vector2i(4, 2), Vector2i(4, 3)])
+orange_goal = Array[Vector2i]([Vector2i(1, 3), Vector2i(2, 3), Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4)])
+entry = Vector2i(1, 2)
+exit = Vector2i(3, 0)
+portal_owner = -2

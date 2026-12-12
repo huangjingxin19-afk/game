@@ -1,0 +1,13 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="1_qfv3g"]
+
+[resource]
+script = ExtResource("1_qfv3g")
+id = "level_001"
+title = "第一折"
+difficulty = "简单"
+hint = "左边实色格是青纸，右边虚线是目标。跟着箭头向右折。"
+minimum = 2
+cyan = Array[Vector2i]([Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2)])
+cyan_goal = Array[Vector2i]([Vector2i(5, 2), Vector2i(6, 2)])

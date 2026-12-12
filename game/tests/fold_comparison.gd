@@ -39,7 +39,8 @@ func _run() -> void:
 	game = Game.instantiate()
 	game.store = Store.new(Catalog.all(), save_path)
 	root.add_child(game)
-	game.cleared = 4
+	for i in 4:
+		game.completed_ids[game.levels[i].id] = true
 	var overlay := CanvasLayer.new()
 	root.add_child(overlay)
 	var panel := PanelContainer.new()

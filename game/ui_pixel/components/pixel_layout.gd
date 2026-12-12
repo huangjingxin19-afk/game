@@ -27,6 +27,20 @@ static func _h(parent: Container, separation := 8) -> HBoxContainer:
 	return n
 
 static func _progress(parent: Container, count: int) -> Array[PanelContainer]:
+	if count > 6:
+		var track := UI.panel(parent, "PixelTrack")
+		track.custom_minimum_size = Vector2(220, 22)
+		track.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var bar := ProgressBar.new()
+		bar.show_percentage = false
+		bar.max_value = count
+		bar.custom_minimum_size.y = 8
+		bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = UI.GREEN
+		bar.add_theme_stylebox_override("fill", fill)
+		track.add_child(bar)
+		return [track]
 	var row := _h(parent, 5)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	var tiles: Array[PanelContainer] = []
@@ -39,6 +53,9 @@ static func _progress(parent: Container, count: int) -> Array[PanelContainer]:
 	return tiles
 
 static func _fill_progress(tiles: Array, cleared: int) -> void:
+	if tiles.size() == 1 and tiles[0].get_child(0) is ProgressBar:
+		tiles[0].get_child(0).value = cleared
+		return
 	for i in tiles.size():
 		var tile: PanelContainer = tiles[i]
 		_badge_style(tile, "PixelPrimary" if i < cleared else "")
@@ -90,6 +107,7 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	UI.apply(root)
 	var u := {}
 	var bg := TextureRect.new()
+	u.background = bg
 	bg.texture = UI.texture("decor/background_tile.png")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_TILE
@@ -171,7 +189,7 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	var header := _h(UI.panel(g))
 	var title_col := _v(header, 2)
 	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.level_number = UI.label(title_col, "LEVEL 01 / 05", 12, false, true)
+	u.level_number = UI.label(title_col, "LEVEL", 12, false, true)
 	UI.display_font(u.level_number)
 	u.title_label = UI.label(title_col, "", 24)
 	UI.display_font(u.title_label)
@@ -301,20 +319,22 @@ static func update_header(u: Dictionary, index: int, total: int, level: Dictiona
 	else:
 		UI.display_font(u.status_label)
 
-static func update_levels(u: Dictionary, levels: Array, cleared: int) -> void:
-	u.level_progress.text = "折纸手册 · 已完成 %d / %d" % [cleared, levels.size()]
+static func update_levels(u: Dictionary, nodes: Array, cleared: int) -> void:
+	u.level_progress.text = "折纸手册 · 已完成 %d / %d" % [cleared, nodes.size()]
 	_fill_progress(u.level_tiles, cleared)
-	for i in levels.size():
+	for i in nodes.size():
 		var card: Dictionary = u.level_cards[i]
 		var b: Button = card.button
-		b.disabled = i > cleared
-		var status := "未解锁" if b.disabled else ("已完成" if i < cleared else "待挑战")
-		card.title.text = levels[i].title
-		card.status.text = "%s · %s" % [levels[i].difficulty, status]
+		b.disabled = not nodes[i].unlocked
+		var status := "未解锁" if b.disabled else ("已完成" if nodes[i].completed else "待挑战")
+		card.title.text = nodes[i].title
+		card.status.text = "%s · %s" % [nodes[i].difficulty, status]
+		if nodes.size() > 6:
+			card.status.text = nodes[i].chapter_title + " · " + status
 		b.tooltip_text = "%02d %s · %s" % [i + 1, card.title.text, card.status.text]
 		b.accessibility_name = b.tooltip_text
-		card.mark.texture = UI.texture("icons/%s.png" % ("lock" if b.disabled else ("check" if i < cleared else "next")))
-		_badge_style(card.badge, "PixelPrimary" if i < cleared else ("PixelHint" if i == cleared else ""))
+		card.mark.texture = UI.texture("icons/%s.png" % ("lock" if b.disabled else ("check" if nodes[i].completed else "next")))
+		_badge_style(card.badge, "PixelPrimary" if nodes[i].completed else ("PixelHint" if nodes[i].unlocked else ""))
 
 static func update_hint(u: Dictionary, hint: Dictionary, stage: int, selection: int, blocked: bool, won: bool, can_undo: bool, active_paper := -1, invalid_preview := false) -> void:
 	var dead := hint.has("undo")
@@ -366,7 +386,7 @@ static func mark_dialog_warning(u: Dictionary, warning: bool) -> void:
 static func result_stats(u: Dictionary, actual: int, minimum: int, last: bool, save_failed: bool) -> void:
 	# No score or reward system: appearance only. Preserve current-run stats, even on final level.
 	u.overlay_title.text = "全部通关啦！" if last else ("完美折叠！" if actual == minimum else "折叠成功！")
-	u.overlay_note.text = "五次挑战，全部完成！" if last else ("刚刚好的每一折！" if actual == minimum else "又完成了一道折纸谜题！")
+	u.overlay_note.text = "所有关卡，全部完成！" if last else ("刚刚好的每一折！" if actual == minimum else "又完成了一道折纸谜题！")
 	if not save_failed and not last and actual != minimum:
 		_badge_style(u.dialog_ribbon, "PixelPrimary")
 	if save_failed:
@@ -384,5 +404,5 @@ static func result_stats(u: Dictionary, actual: int, minimum: int, last: bool, s
 				u.overlay_actions.move_child(child, 0)
 				UI.style_action(child, "PixelPrimary", "next")
 			elif child.text.contains("重玩"):
-				child.text = "重玩第五关"
+				child.text = "重玩本关"
 				UI.style_action(child, "", "restart")

@@ -2,7 +2,10 @@ extends RefCounted
 
 const Rules = preload("res://board/fold_rules.gd")
 const Session = preload("res://board/session.gd")
-const VERSION := 4
+const Catalog = preload("res://levels/catalog.gd")
+const VERSION := 5
+# Frozen v1-v4 positions, independent of the current chapter order.
+const LEGACY_IDS := ["level_001", "level_002", "level_003", "level_004", "level_005"]
 
 var path: String
 var levels: Array
@@ -20,12 +23,13 @@ func load_progress() -> Dictionary:
 	return progress
 
 
-func save_progress(cleared: int, level: int, paper: int, session: Session) -> Error:
+func save_progress(completed: Dictionary, level: int, paper: int, session: Session) -> Error:
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	var data := {"version": VERSION, "cleared": cleared, "level": level, "paper": paper,
+	var data := {"version": VERSION, "completed_levels": completed.keys(),
+		"current_level_id": levels[level].id, "layout_revision": levels[level].layout_revision, "paper": paper,
 		"moves": session.actions}
 	file.store_string(JSON.stringify(data))
 	file.flush()
@@ -55,36 +59,71 @@ func _read(source: String) -> Dictionary:
 	var version := _integer(decoded.get("version"), 1, VERSION)
 	if version < 1:
 		return {}
-	var cleared := _integer(decoded.get("cleared"), 0, levels.size())
-	var level := _integer(decoded.get("level"), 0, mini(cleared, levels.size() - 1))
+	var completed := {}
+	var id := ""
+	var revision := 1
+	var reset_layout := false
+	if version < VERSION:
+		var cleared := _integer(decoded.get("cleared"), 0, LEGACY_IDS.size())
+		var old_index := _integer(decoded.get("level"), 0, mini(cleared, LEGACY_IDS.size()-1))
+		if old_index < 0 or cleared < 0:
+			return {}
+		id = LEGACY_IDS[old_index]
+		for i in cleared:
+			if Catalog.index_of(levels, LEGACY_IDS[i]) >= 0:
+				completed[LEGACY_IDS[i]] = true
+		reset_layout = (version == 1 and old_index == 0) or (version < 3 and old_index in [1, 2, 3])
+	else:
+		if not decoded.get("completed_levels") is Array or not decoded.get("current_level_id") is String:
+			return {}
+		id = decoded.current_level_id
+		revision = _integer(decoded.get("layout_revision"), 1, 1000000)
+		if revision < 1:
+			return {}
+		for done in decoded.completed_levels:
+			if not done is String:
+				return {}
+			if Catalog.index_of(levels, done) >= 0:
+				completed[done] = true
 	var paper := _integer(decoded.get("paper"), Rules.AUTO, Rules.ORANGE)
-	if cleared < 0 or level < 0 or paper < Rules.AUTO or not decoded.get("moves") is Array:
+	if paper < Rules.AUTO or not decoded.get("moves") is Array or levels.is_empty():
 		return {}
+	var level := Catalog.index_of(levels, id)
+	# A newly inserted prerequisite may now precede the unfinished board.
+	var relocated := not Catalog.unlocked(levels, completed, level)
+	if relocated:
+		level = 0
+		for i in levels.size():
+			if not completed.has(levels[i].id):
+				level = i
+				break
 	var session := Session.new(levels[level])
+	var result := {"completed": completed, "level": level, "paper": paper, "session": session}
+	if relocated or reset_layout or revision != levels[level].layout_revision:
+		result.paper = Rules.AUTO
+		result.layout_reset = relocated or not decoded.moves.is_empty()
+		return result
 	if paper != Rules.AUTO and (session.goals[0].is_empty() or session.goals[1].is_empty()):
 		return {}
-	if (version == 1 and level == 0) or (version < 3 and level in [1, 2, 3]):
-		return {"cleared": cleared, "level": level, "paper": Rules.AUTO, "session": session,
-			"layout_reset": not decoded.moves.is_empty()}
 	for move: Variant in decoded.moves:
 		if not move is Array or move.size() != (6 if session.state.has("scissors") else 5) or session.won():
 			return {}
-		var id := _integer(move[0], Rules.CYAN, Rules.ORANGE)
+		var color := _integer(move[0], Rules.CYAN, Rules.ORANGE)
 		var x := _integer(move[1], 0, session.state.size.x - 1)
 		var y := _integer(move[2], 0, session.state.size.y - 1)
 		var dx := _integer(move[3], -1, 1)
 		var dy := _integer(move[4], -1, 1)
-		if id < 0 or x < 0 or y < 0 or dx < -1 or dy < -1:
+		if color < 0 or x < 0 or y < 0 or dx < -1 or dy < -1:
 			return {}
-		if not session.commit(session.preview(id, Vector2i(x, y), Vector2i(dx, dy))):
+		if not session.commit(session.preview(color, Vector2i(x, y), Vector2i(dx, dy))):
 			return {}
 		if move.size() == 6:
 			var count := _integer(move[5], 0, maxi(session.state.size.x, session.state.size.y))
 			if count < 0 or not session.replay_cut(count):
 				return {}
-	if session.won() and cleared <= level:
+	if session.won() and not completed.has(id):
 		return {}
-	return {"cleared": cleared, "level": level, "paper": paper, "session": session}
+	return result
 
 
 func _integer(value: Variant, minimum: int, maximum: int) -> int:

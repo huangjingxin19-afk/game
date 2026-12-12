@@ -1,0 +1,15 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/chapter_data.gd" id="1"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="2"]
+[ext_resource type="Resource" path="res://levels/original/level_001.tres" id="l1"]
+[ext_resource type="Resource" path="res://levels/original/level_002.tres" id="l2"]
+[ext_resource type="Resource" path="res://levels/original/level_003.tres" id="l3"]
+[ext_resource type="Resource" path="res://levels/original/level_004.tres" id="l4"]
+[ext_resource type="Resource" path="res://levels/original/level_005.tres" id="l5"]
+
+[resource]
+script = ExtResource("1")
+id = "original"
+title = "初识折纸"
+levels = Array[ExtResource("2")]([ExtResource("l1"), ExtResource("l2"), ExtResource("l3"), ExtResource("l4"), ExtResource("l5")])

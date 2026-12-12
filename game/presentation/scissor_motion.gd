@@ -59,7 +59,8 @@ func start(owner) -> bool:
 
 
 func _blocked(at: Vector2i) -> bool:
-	return session.cut_blocker.is_valid() and session.cut_blocker.call(session.state, at, direction)
+	return session.state.has("scissors") and (Links.blocked(session.state, at, direction) \
+		or (session.cut_blocker.is_valid() and session.cut_blocker.call(session.state, at, direction)))
 
 
 func _next_approach() -> void:

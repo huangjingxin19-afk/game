@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Shape = preload("res://board/board_shape.gd")
 const Links = preload("res://board/scissor_links.gd")
 const CYAN := 0
 const ORANGE := 1
@@ -56,10 +57,18 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 			continue
 		var target := cell + direction * (1 - 2 * offset)
 		result.moves.append({"from": cell, "to": target, "final": target})
-		outside = outside or not Rect2i(Vector2i.ZERO, state.size).has_point(target)
+		outside = outside or not Shape.inside(state, target)
 	if outside or not stays:
 		result.reason = "out_of_bounds" if outside else "one_side"
 		return result
+
+	if state.has("holes") or state.has("walls"):
+		for move: Dictionary in result.moves:
+			var hit := Shape.first_obstacle(state, move.from, move.to)
+			if hit != NONE:
+				result.reason = "wall" if Shape.is_valid_cell(state, hit) else "hole"
+				result.blocked_cell = hit
+				return result
 
 	var next := state.duplicate(true)
 	for move: Dictionary in result.moves:
@@ -77,6 +86,9 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 		elif carries_entry:
 			next.entry = move.to
 		elif paper_id != state.portal_owner and state.entry != NONE and move.to == state.entry:
+			if not Shape.can_land(state, state.exit):
+				result.reason = "invalid_exit"
+				return result
 			result.transfer_from = move.to
 			result.transfer_to = state.exit
 			move.final = state.exit
