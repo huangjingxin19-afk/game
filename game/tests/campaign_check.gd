@@ -36,10 +36,8 @@ func fixture() -> Array[Dictionary]:
 		var chapter := Chapter.new()
 		chapter.id = "test_%d" % section
 		chapter.title = ["陆地", "海洋", "天空"][section]
-		chapter.art = chapter.art.duplicate()
-		chapter.art.id = chapter.id
-		chapter.art.light_cell = [Color("#faeed9"),Color("#ddf4ef"),Color("#e5ecff")][section]
-		chapter.art.dark_cell = [Color("#f2e3c9"),Color("#c7e5e0"),Color("#d2def4")][section]
+		chapter.art = [preload("res://themes/forest.tres"), preload("res://themes/ocean.tres"),
+			preload("res://themes/sky.tres")][section]
 		for i in 10:
 			var level := Level.new()
 			level.id = "sample_%02d" % (section * 10 + i + 1)
@@ -48,6 +46,10 @@ func fixture() -> Array[Dictionary]:
 			level.hint = "将青纸向右折一格。"
 			level.minimum = 1
 			level.board_size = SIZES[i % SIZES.size()]
+			if i in [1, 6]:
+				level.board_size = Vector2i(5, 9)
+			if i in [3, 8]:
+				level.board_size = Vector2i(10, 5)
 			var y := level.board_size.y - 2
 			level.cyan.assign([Vector2i(1,y), Vector2i(2,y)])
 			level.cyan_goal.assign([Vector2i(2,y)])
@@ -113,7 +115,8 @@ func check_saves() -> void:
 	file.store_string(JSON.stringify({"version":4,"level":0,"cleared":2,"paper":-1,"moves":[[0,2,2,1,0]]}))
 	file.close()
 	var loaded := store.load_progress()
-	expect(loaded.completed.size() == 2 and loaded.session.history.size() == 1, "v4 migration")
+	expect(loaded.completed.size() == 2 and loaded.layout_reset and loaded.session.history.is_empty(), "v4 migration preserves completion on redesigned board")
+	expect(loaded.session.commit(loaded.session.preview(0,Vector2i(2,2),Vector2i.RIGHT)), "play new layout")
 	expect(store.save_progress(loaded.completed,loaded.level,loaded.paper,loaded.session) == OK, "write v5")
 	var reordered := levels.duplicate()
 	reordered.reverse()
@@ -181,11 +184,16 @@ func run() -> void:
 		expect(game.board.cell_colors[0] == level.art.light_cell and game.hint_button.disabled, "applied chapter art and hints")
 		var nodes := Catalog.map_nodes(game.levels, game.completed_ids, level.id)
 		expect(nodes[i].current and nodes[i].chapter_number == i%10+1 and nodes[i].unlocked, "node %d" % i)
-		if i in [0,1,2,3,4,10,15,19,20,29]:
+		if not capture.is_empty():
 			await snap("level_%02d" % (i+1))
 		var rect: Rect2 = game.board.board_rect()
 		expect(Rect2(Vector2.ZERO,game.board.size).encloses(rect), "board fits")
+		var screen_rect := Rect2(game.board.global_position + rect.position, rect.size)
+		expect(screen_rect.position.y > game.pause_button.get_global_rect().end.y + 16
+			and screen_rect.end.y + 56 < game.hint_button.global_position.y, "platform clears HUD")
 		var point := Vector2i(1, level.state.size.y-2)
+		var center: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(point)
+		expect(Vector2i(game._board_point(center).floor()) == point, "screen and grid agree")
 		var fold: Dictionary = game.session.preview(0,point,Vector2i.RIGHT)
 		fold.paper = 0
 		fold.direction = Vector2i.RIGHT

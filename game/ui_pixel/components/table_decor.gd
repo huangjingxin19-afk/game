@@ -12,6 +12,9 @@ const FAINT_EDGE := Color("#CCA474")
 const CORNER_INK := Color("#82AA9166")
 const VIGNETTE_SIZE := Vector2(92, 54)
 
+const Painter = preload("res://presentation/platform_art.gd")
+var painter := Painter.new()
+var plaques: Array[Control] = []
 var page: Control
 var counter: Control
 var board: Control
@@ -28,11 +31,67 @@ func _init(game_page: Control, step_panel: Control, board_view: Control, action_
 func _ready() -> void:
 	name = "TableDecor"
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for control: Control in [page, counter, board, actions]:
+	for control: Control in [page, board, actions]:
 		control.item_rect_changed.connect(queue_redraw)
 
 
+func bind_plaques(nodes: Array[Control]) -> void:
+	plaques = nodes
+	for c in plaques:
+		c.item_rect_changed.connect(queue_redraw)
+		if c is BaseButton:
+			c.button_down.connect(queue_redraw)
+			c.button_up.connect(queue_redraw)
+
+
+# The two strips with characters scale uniformly. Extend only the outermost
+# background pixels to the sides, leaving characters and landing places intact.
+func _band(tex: Texture2D, src_y: float, rows: float, y: float, height: float,
+		width: float, keep_ratio := false) -> void:
+	if height <= 0:
+		return
+	var span := minf(width, roundf(215.0 * height / rows)) if keep_ratio else width
+	var pad := floorf((width - span) * 0.5)
+	if pad > 0:
+		draw_texture_rect_region(tex, Rect2(0,y,pad,height), Rect2(0,src_y,1,rows))
+		draw_texture_rect_region(tex, Rect2(pad+span,y,width-pad-span,height), Rect2(214,src_y,1,rows))
+	draw_texture_rect_region(tex, Rect2(pad,y,span,height), Rect2(0,src_y,215,rows))
+
+
+func _scene(art: Resource) -> void:
+	var tex: Texture2D = art.background
+	var viewport := get_viewport_rect().size
+	var face: Rect2 = board.board_rect()
+	face.position += board.global_position
+	var header_end := plaques[0].get_global_rect().end.y + 6
+	var controls_y := actions.global_position.y - 6
+	var upper_end := minf(floorf(face.position.y - 8), header_end + 114)
+	var lower_start := ceilf(face.end.y + 16)
+	lower_start += clampf(controls_y - lower_start - 146, 0, 26)
+	var unit := minf(2, viewport.x / 215.0)
+	var upper_start := maxf(header_end, upper_end - 50 * unit)
+	var lower_end := minf(controls_y, lower_start + 73 * unit)
+	draw_set_transform(-global_position, 0)
+	_band(tex, 0, 50, 0, upper_start, viewport.x)
+	_band(tex, 50, 50, upper_start, upper_end-upper_start, viewport.x, art.id == "sky")
+	_band(tex, 100, 177, upper_end, lower_start-upper_end, viewport.x)
+	_band(tex, 277, 73, lower_start, lower_end-lower_start, viewport.x, true)
+	_band(tex, 350, 60, lower_end, viewport.y-lower_end, viewport.x)
+	draw_set_transform(-global_position, 0, Vector2(2,2))
+	painter.setup(self, art)
+	for i in plaques.size():
+		var c := plaques[i]
+		var rect := c.get_global_rect()
+		var pressed := c is BaseButton and (c as BaseButton).button_pressed
+		painter.plaque(roundi(rect.position.x/2), roundi(rect.position.y/2)+int(pressed),
+				roundi(rect.size.x/2), roundi(rect.size.y/2)-int(pressed), i)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw() -> void:
+	if board.uses_scenery():
+		_scene(board.stage_art)
+		return
 	var step_rect := counter.get_rect()
 	var board_top: float = board.position.y + board.board_rect().position.y - 8.0
 	var floor_y := floorf(board_top - 5.0)

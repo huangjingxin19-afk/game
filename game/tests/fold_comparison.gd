@@ -39,6 +39,7 @@ func _run() -> void:
 	game = Game.instantiate()
 	game.store = Store.new(Catalog.all(), save_path)
 	root.add_child(game)
+	game.tutorials.read_ids["fold_goal"] = true
 	for i in 4:
 		game.completed_ids[game.levels[i].id] = true
 	var overlay := CanvasLayer.new()

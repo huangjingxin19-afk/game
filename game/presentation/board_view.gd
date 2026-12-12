@@ -44,6 +44,12 @@ const INVALID_TEX = preload("res://assets/board_pixel/invalid.png")
 const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
 var scissors := preload("res://presentation/scissor_motion.gd").new()
+const Platform = preload("res://presentation/platform_art.gd")
+var platform := Platform.new()
+var stage_art: Resource
+var chosen_layer := Rules.AUTO
+var tutorial_direction := Vector2i.RIGHT
+var layer_lift := 0.0
 var cell_colors := CELL_COLORS
 var frame_style := StyleBoxTexture.new()
 var paper_faces := _make_paper_faces()
@@ -103,9 +109,15 @@ func _portal_flow_visible() -> bool:
 		and pending_fold.is_empty() and animation.is_empty()
 
 
+func uses_scenery() -> bool:
+	return stage_art != null and stage_art.has_scenery() and size.y > 265
+
+
 func tile() -> float:
 	var grid: Vector2i = state.get("size", Vector2i(7, 6))
-	return minf((size.x - 16.0) / grid.x, (size.y - 16.0) / grid.y)
+	# Leave room for the skyline and foreground without changing grid hit testing.
+	var reserve := minf(188.0, size.y * 0.34) if uses_scenery() else 16.0
+	return minf((size.x - 16.0) / grid.x, (size.y - reserve) / grid.y)
 
 
 func board_rect() -> Rect2:
@@ -147,6 +159,16 @@ func _draw() -> void:
 		scissors.draw_seams(self, stacks)
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
+	if chosen_layer != Rules.AUTO and animation.is_empty() and not lifting:
+		for cell: Vector2i in stacks:
+			if stacks[cell].size() < 2:
+				continue
+			var marker := _cell_rect(cell, 3)
+			marker.position.y -= roundf(layer_lift)
+			draw_rect(marker, Color("#fff9e4"), false, 5)
+			draw_rect(marker, PAPER[chosen_layer], false, 3)
+			draw_rect(Rect2(marker.position,Vector2(13,13)),PAPER[chosen_layer])
+			draw_rect(Rect2(marker.position+Vector2(2,2),Vector2(9,9)),PALE[chosen_layer])
 	if not pending_fold.is_empty():
 		_draw_landing_preview(pending_fold)
 	if lifting:
@@ -156,7 +178,7 @@ func _draw() -> void:
 		if help_cell != Rules.NONE:
 			_draw_guide(help_cell, TARGET[help_paper] if help_paper in [0, 1] else INK, help_direction)
 		elif tutorial_cell != Rules.NONE:
-			_draw_guide(tutorial_cell, TARGET[Rules.CYAN], Vector2i.RIGHT)
+			_draw_guide(tutorial_cell, TARGET[Rules.CYAN], tutorial_direction)
 	if selected != Rules.NONE:
 		var invalid: bool = not preview.is_empty() and not preview.valid
 		draw_texture_rect(INVALID_TEX if invalid else SELECT_TEX, _cell_rect(selected), false)
@@ -176,6 +198,7 @@ func _draw() -> void:
 
 
 func apply_art(art: Resource) -> void:
+	stage_art = art
 	frame_style.texture = art.frame
 	cell_colors = [art.light_cell, art.dark_cell]
 	queue_redraw()
@@ -184,10 +207,12 @@ func apply_art(art: Resource) -> void:
 func _draw_shaped_surface() -> void:
 	# Draw the outline behind the cells, so inner cutouts reveal the scene background.
 	var edges := Rules.Shape.get_boundary_edges(state)
+	var outline: Color = stage_art.ink if uses_scenery() else FRAME_DEPTH
+	var edge_fill: Color = stage_art.dark_cell.darkened(0.2) if uses_scenery() else FRAME_WOOD
 	for edge in edges:
 		var box := _cell_rect(Vector2i(edge.x, edge.y))
-		draw_rect(box.grow(6), FRAME_DEPTH)
-		draw_rect(box.grow(4), FRAME_WOOD)
+		draw_rect(box.grow(6), outline)
+		draw_rect(box.grow(4), edge_fill)
 	for y in state.size.y:
 		for x in state.size.x:
 			var cell := Vector2i(x, y)
@@ -204,7 +229,7 @@ func _draw_shaped_surface() -> void:
 		var normal := Vector2(edge.z, edge.w)
 		var center := _center(Vector2i(edge.x, edge.y)) + normal * (tile()/2 + 1)
 		var half := normal.orthogonal() * tile()/2
-		draw_line(center-half, center+half, FRAME_RECESS, 2.0)
+		draw_line(center-half, center+half, outline if uses_scenery() else FRAME_RECESS, 2.0)
 
 
 func _draw_board_surface(board: Rect2, grid: Vector2i) -> void:
@@ -214,18 +239,21 @@ func _draw_board_surface(board: Rect2, grid: Vector2i) -> void:
 	var start := board.position.round()
 	var end := board.end.round()
 	var face := Rect2(start, end - start)
-	draw_style_box(frame_style, board.grow(8))
-	draw_rect(face.grow(5), FRAME_WOOD)
-	draw_rect(Rect2(start - Vector2(5, 6), Vector2(face.size.x + 10, 3)), FRAME_LIGHT)
-	draw_rect(Rect2(start - Vector2(5, 3), Vector2(2, face.size.y + 4)), FRAME_LIGHT)
-	draw_rect(Rect2(Vector2(end.x + 4, start.y - 3), Vector2(1, face.size.y + 5)), FRAME_DEPTH)
-	draw_rect(Rect2(Vector2(start.x - 5, end.y + 2), Vector2(face.size.x + 10, 4)), FRAME_DEPTH)
-	draw_rect(Rect2(Vector2(start.x - 4, end.y + 2), Vector2(face.size.x + 8, 1)), FRAME_WOOD)
-	draw_rect(face.grow(2), FRAME_RECESS)
-	for x in [start.x - 6, end.x + 3]:
-		for y in [start.y - 6, end.y + 3]:
-			draw_rect(Rect2(x, y, 3, 3), FRAME_DEPTH)
-			draw_rect(Rect2(x, y, 2, 1), FRAME_LIGHT)
+	if uses_scenery():
+		platform.draw(self, face, stage_art)
+	else:
+		draw_style_box(frame_style, board.grow(8))
+		draw_rect(face.grow(5), FRAME_WOOD)
+		draw_rect(Rect2(start - Vector2(5, 6), Vector2(face.size.x + 10, 3)), FRAME_LIGHT)
+		draw_rect(Rect2(start - Vector2(5, 3), Vector2(2, face.size.y + 4)), FRAME_LIGHT)
+		draw_rect(Rect2(Vector2(end.x + 4, start.y - 3), Vector2(1, face.size.y + 5)), FRAME_DEPTH)
+		draw_rect(Rect2(Vector2(start.x - 5, end.y + 2), Vector2(face.size.x + 10, 4)), FRAME_DEPTH)
+		draw_rect(Rect2(Vector2(start.x - 4, end.y + 2), Vector2(face.size.x + 8, 1)), FRAME_WOOD)
+		draw_rect(face.grow(2), FRAME_RECESS)
+		for x in [start.x - 6, end.x + 3]:
+			for y in [start.y - 6, end.y + 3]:
+				draw_rect(Rect2(x, y, 3, 3), FRAME_DEPTH)
+				draw_rect(Rect2(x, y, 2, 1), FRAME_LIGHT)
 
 	var cell_size := tile()
 	for y in grid.y:

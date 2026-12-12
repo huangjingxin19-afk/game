@@ -186,75 +186,49 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 
 	var g := _page(pages)
 	u.game_page = g
-	var header := _h(UI.panel(g))
-	var title_col := _v(header, 2)
-	title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.level_number = UI.label(title_col, "LEVEL", 12, false, true)
+	var header := _h(g, 8)
+	u.banner = UI.panel(header)
+	u.banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var title_col := _v(u.banner, 1)
+	u.level_number = UI.label(title_col, "", 14, true)
 	UI.display_font(u.level_number)
-	u.title_label = UI.label(title_col, "", 24)
+	u.title_label = UI.label(title_col, "", 22, true)
 	UI.display_font(u.title_label)
-	u.difficulty = UI.label(header, "", 16, true)
-	u.pause_button = UI.button(header, "", cb.pause, "", "pause", 48)
+	var status_panel := UI.panel(header)
+	u.counter = status_panel
+	status_panel.custom_minimum_size.x = 80
+	var status_col := _v(status_panel, 1)
+	u.steps_caption = UI.label(status_col, "步数", 14, true)
+	UI.display_font(u.steps_caption)
+	u.status_label = UI.label(status_col, "0", 22, true)
+	UI.display_font(u.status_label)
+	u.pause_button = UI.button(header, "", cb.pause, "", "pause", 52)
+	u.pause_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	u.pause_button.tooltip_text = "暂停"
 	u.pause_button.accessibility_name = "暂停"
-	u.pause_button.custom_minimum_size.x = 48
-	u.pause_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var status_panel := UI.panel(g, "PixelTrack")
-	_center_width(status_panel, 150)
-	var status_skin := status_panel.get_theme_stylebox("panel").duplicate() as StyleBox
-	status_skin.content_margin_top = 3
-	status_skin.content_margin_bottom = 7
-	status_panel.add_theme_stylebox_override("panel", status_skin)
-	var status_row := _h(status_panel)
-	var steps_caption := UI.label(status_row, "步数", 14, true, true)
-	steps_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	u.status_label = UI.label(status_row, "0", 24, true)
-	u.status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UI.display_font(u.status_label)
-	# The existing board is the only game area. No frame, sprites, filtering or rules changed.
+	u.pause_button.custom_minimum_size.x = 56
+	u.pause_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	g.add_child(board)
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board.custom_minimum_size.y = 276
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	u.guide_label = UI.label(g, "", 14, true, true)
-	u.guide_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	u.guide_label.custom_minimum_size.y = 26
-	var hint_panel := UI.panel(g)
-	u.hint_panel = hint_panel
-	var hint_row := _h(hint_panel)
-	u.hint_mascot = UI.art(hint_row, "mascots/cyan_idle.png", Vector2(48, 48))
-	# Reserve the same space for every hint so the touch grid stays in place.
-	var hint_slot := Control.new()
-	hint_slot.custom_minimum_size.y = 63
-	hint_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_row.add_child(hint_slot)
-	var hint_col := _page(hint_slot)
-	hint_col.add_theme_constant_override("separation", 2)
-	hint_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	u.hint_heading = UI.label(hint_col, "小纸片提醒", 12, false, true)
-	UI.display_font(u.hint_heading)
-	u.hint_label = UI.label(hint_col, "", 15)
-	u.hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var paper_bar := _h(g, 4)
-	u.paper_bar = paper_bar
-	var paper_group := ButtonGroup.new()
-	var paper_tabs := {}
-	for entry in [["自动", -1, "PixelPrimary", ""], ["青纸", 0, "PixelCyan", "cyan"], ["橙纸", 1, "PixelOrange", "orange"]]:
-		var b := UI.button(paper_bar, entry[0], cb.select_paper.bind(entry[1]), entry[2], entry[3], 48)
-		b.toggle_mode = true
-		b.button_group = paper_group
-		paper_tabs[entry[1]] = b
-	u.paper_tabs = paper_tabs
-	u.paper_buttons = paper_group
+	# An overlay keeps notifications from changing gesture coordinates.
+	u.toast = PanelContainer.new()
+	board.add_child(u.toast)
+	u.toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	u.hint_label = UI.label(u.toast, "", 16, true)
+	u.toast.hide()
+	UI.spacer(g, 36)
 	var actions := _h(g)
 	u.undo_button = UI.button(actions, "撤销", cb.undo, "", "undo", 58)
 	u.restart_button = UI.button(actions, "重来", cb.restart, "", "restart", 58)
 	u.hint_button = UI.button(actions, "提示", cb.hint, "PixelHint", "hint", 58)
 	UI.spacer(g, 26)
 	var decor := TableDecor.new(g, status_panel, board, actions)
+	decor.bind_plaques([u.banner,u.counter,u.pause_button,u.undo_button,u.restart_button,u.hint_button])
 	g.add_child(decor)
 	g.move_child(decor, 0)
+	u.decor = decor
 
 	var overlay := ColorRect.new()
 	overlay.color = Color(0.23, 0.17, 0.14, 0.48)
@@ -306,18 +280,55 @@ static func inset_dialog(u: Dictionary, insets: Vector4) -> void:
 	center.offset_bottom = -insets.w - 12
 
 static func update_header(u: Dictionary, index: int, total: int, level: Dictionary, steps: int, save_failed: bool) -> void:
-	u.level_number.text = "LEVEL %02d / %02d" % [index + 1, total]
+	var art = level.art
+	u.level_number.text = "%s  ·  %02d / %02d" % [art.display_name, index+1, total]
 	u.title_label.text = level.title
-	u.difficulty.text = level.difficulty
-	u.difficulty.add_theme_color_override("font_color", {
-		"简单": UI.GREEN, "普通": Color("#935A38"), "困难": Color("#765399"),
-	}.get(level.difficulty, UI.INK))
-	u.status_label.text = "%d%s" % [steps, "  ·  未能自动保存" if save_failed else ""]
-	u.status_label.add_theme_font_size_override("font_size", 15 if save_failed else 24)
-	if save_failed:
-		u.status_label.remove_theme_font_override("font")
-	else:
-		UI.display_font(u.status_label)
+	u.steps_caption.text = "存档失败" if save_failed else "步数"
+	u.status_label.text = str(steps)
+	if u.get("art") != art:
+		u.art = art
+		u.decor.queue_redraw()
+		for item in [u.banner,u.counter,u.toast]:
+			item.add_theme_stylebox_override("panel", _skin(art,art.panel,false,item != u.toast))
+		for item in [u.title_label,u.level_number,u.status_label,u.steps_caption,u.hint_label]:
+			item.add_theme_color_override("font_color",art.ink)
+		for button in [u.pause_button,u.undo_button,u.restart_button,u.hint_button]:
+			var fill: Color = Color("#ffe078") if button == u.hint_button else art.panel
+			for key in ["normal","hover","pressed","hover_pressed","disabled"]:
+				var tint := fill
+				if key == "disabled":
+					tint = fill.lerp(art.rim,0.21)
+				elif key == "hover":
+					tint = fill.lightened(0.18)
+				button.add_theme_stylebox_override(key, _skin(art,tint,key.contains("pressed")))
+			button.add_theme_color_override("font_color",art.ink)
+			button.add_theme_color_override("font_disabled_color",art.ink.lightened(0.23))
+
+
+static func _skin(art: Resource, fill: Color, pressed := false, plaque := true) -> StyleBox:
+	if plaque and art.has_scenery():
+		var blank := StyleBoxEmpty.new()
+		var margins := [9, 7 if pressed else 5, 9, 7 if pressed else 9]
+		for side in 4:
+			blank.set_content_margin(side, margins[side])
+		return blank
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = art.rim
+	style.set_border_width_all(3)
+	style.border_width_bottom = 2 if pressed else 6
+	style.set_corner_radius_all(10 if art.id == "sky" else 5)
+	style.corner_detail = 2
+	style.anti_aliasing = false
+	style.shadow_color = Color(art.ink,0.55)
+	style.shadow_size = 1
+	style.shadow_offset = Vector2(0,1 if pressed else 3)
+	style.content_margin_left = 9
+	style.content_margin_right = 9
+	style.content_margin_top = 8 if pressed else 5
+	style.content_margin_bottom = 6 if pressed else 9
+	return style
+
 
 static func update_levels(u: Dictionary, nodes: Array, cleared: int) -> void:
 	u.level_progress.text = "折纸手册 · 已完成 %d / %d" % [cleared, nodes.size()]
@@ -336,29 +347,13 @@ static func update_levels(u: Dictionary, nodes: Array, cleared: int) -> void:
 		card.mark.texture = UI.texture("icons/%s.png" % ("lock" if b.disabled else ("check" if nodes[i].completed else "next")))
 		_badge_style(card.badge, "PixelPrimary" if nodes[i].completed else ("PixelHint" if nodes[i].unlocked else ""))
 
-static func update_hint(u: Dictionary, hint: Dictionary, stage: int, selection: int, blocked: bool, won: bool, can_undo: bool, active_paper := -1, invalid_preview := false) -> void:
+static func update_hint(u: Dictionary, hint: Dictionary, stage: int, blocked: bool, won: bool, can_undo: bool) -> void:
 	var dead := hint.has("undo")
-	var valid_hint := hint.has("paper")
-	var complete := valid_hint and stage == 2
-	u.hint_heading.text = "操作提醒" if invalid_preview else ("需要调整一下" if dead else ("提示 · %d/2" % stage if valid_hint else "小纸片提醒"))
-	u.hint_panel.theme_type_variation = &"PixelDeadPanel" if dead or invalid_preview else (&"PixelHintPanel" if valid_hint else &"")
-	var color := "orange" if (valid_hint and hint.paper == 1) else "cyan"
-	u.hint_mascot.texture = UI.texture("mascots/%s_%s.png" % [color, "think" if dead or valid_hint or invalid_preview else "idle"])
-	u.hint_button.text = "显示方向" if valid_hint and stage == 1 else ("已提示" if complete else "提示")
-	UI.style_action(u.hint_button, "PixelHint", "" if stage == 1 else "hint")
+	var complete := hint.has("paper") and stage == 2
+	u.hint_button.text = "方向" if stage == 1 else ("已提示" if complete else "提示")
 	u.hint_button.disabled = blocked or won or dead or complete
-	UI.style_action(u.undo_button, "PixelHint" if dead else "", "undo")
 	u.undo_button.disabled = blocked or not can_undo
-	for id in u.paper_tabs:
-		var variant: String = "PixelPrimary" if id == selection else ""
-		if valid_hint and active_paper != hint.paper and id == hint.paper:
-			variant = "PixelHint"
-		UI.style_action(u.paper_tabs[id], variant, "cyan" if id == 0 else ("orange" if id == 1 else ""))
-		var tab: Button = u.paper_tabs[id]
-		if id == selection:
-			tab.add_theme_stylebox_override("pressed", UI.THEME.get_stylebox("normal", "PixelPrimary"))
-		else:
-			tab.remove_theme_stylebox_override("pressed")
+
 
 static func decorate_dialog(u: Dictionary, kind: String) -> void:
 	u.result_stats.hide()
@@ -368,7 +363,9 @@ static func decorate_dialog(u: Dictionary, kind: String) -> void:
 	for i in u.overlay_actions.get_child_count():
 		var b: Button = u.overlay_actions.get_child(i)
 		var icon_name := "next" if i == 0 else ""
-		if b.text.contains("保存并返回"):
+		if b.text == "查看教学":
+			icon_name = "hint"
+		elif b.text.contains("保存并返回"):
 			icon_name = "home"
 		elif b.text.contains("保存"):
 			icon_name = "save"

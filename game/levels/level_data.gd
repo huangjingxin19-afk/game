@@ -2,6 +2,8 @@ extends Resource
 
 const Rules = preload("res://board/fold_rules.gd")
 
+const Art = preload("res://themes/theme_data.gd")
+@export var theme_override: Art
 @export var id: String
 @export_range(1, 1000000) var layout_revision := 1
 @export var title: String
@@ -21,6 +23,7 @@ const Rules = preload("res://board/fold_rules.gd")
 @export var scissors_start := Rules.NONE
 @export var scissors_direction := Vector2i.RIGHT
 @export var trigger_range := -1
+@export var tutorial_ids: Array[String] = []
 @export var bake_hints := true
 
 
@@ -52,5 +55,5 @@ func to_level() -> Dictionary:
 		if Rules.Links.range_to_edge(state) == 0:
 			return {}
 	return {"id": id, "layout_revision": layout_revision, "title": title, "difficulty": difficulty,
-		"hint": hint, "minimum": minimum, "state": state, "goals": [cyan_goal.duplicate(), orange_goal.duplicate()],
+		"tutorial_ids": tutorial_ids.duplicate(), "hint": hint, "minimum": minimum, "state": state, "goals": [cyan_goal.duplicate(), orange_goal.duplicate()],
 		"bake_hints": bake_hints and not state.has("scissors")}

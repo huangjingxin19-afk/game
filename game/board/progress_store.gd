@@ -23,14 +23,15 @@ func load_progress() -> Dictionary:
 	return progress
 
 
-func save_progress(completed: Dictionary, level: int, paper: int, session: Session) -> Error:
+func save_progress(completed: Dictionary, level: int, paper: int, session: Session,
+		read_guides: Array = []) -> Error:
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
 	var data := {"version": VERSION, "completed_levels": completed.keys(),
 		"current_level_id": levels[level].id, "layout_revision": levels[level].layout_revision, "paper": paper,
-		"moves": session.actions}
+		"moves": session.actions, "read_guides": read_guides}
 	file.store_string(JSON.stringify(data))
 	file.flush()
 	var error := file.get_error()
@@ -98,7 +99,13 @@ func _read(source: String) -> Dictionary:
 				level = i
 				break
 	var session := Session.new(levels[level])
-	var result := {"completed": completed, "level": level, "paper": paper, "session": session}
+	var read_guides := {}
+	if decoded.get("read_guides") is Array:
+		for guide in decoded.read_guides:
+			if guide is String and not guide.is_empty():
+				read_guides[guide] = true
+	var result := {"completed": completed, "level": level, "paper": paper, "session": session,
+		"read_guides": read_guides}
 	if relocated or reset_layout or revision != levels[level].layout_revision:
 		result.paper = Rules.AUTO
 		result.layout_reset = relocated or not decoded.moves.is_empty()

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://themes/theme_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/sky.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "sky"
+display_name = "云端秘境"
+background = ExtResource("2")
+rim = Color(0.45882, 0.41176, 0.62353, 1)
+trim = Color(1.0, 0.88235, 0.60392, 1)
+panel = Color(1.0, 0.97647, 0.93725, 1)
+ink = Color(0.28627, 0.2549, 0.4, 1)
+light_cell = Color(1.0, 0.96078, 0.90588, 1)
+dark_cell = Color(0.9451, 0.90588, 0.89412, 1)

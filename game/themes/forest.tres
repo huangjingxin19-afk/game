@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://themes/theme_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/forest.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "forest"
+display_name = "森林遗迹"
+background = ExtResource("2")
+rim = Color(0.5451, 0.37647, 0.23137, 1)
+trim = Color(1.0, 0.85098, 0.56863, 1)
+panel = Color(1.0, 0.94902, 0.77255, 1)
+ink = Color(0.31373, 0.21961, 0.12549, 1)
+light_cell = Color(0.956863, 0.960784, 0.87451, 1)
+dark_cell = Color(0.878431, 0.917647, 0.792157, 1)

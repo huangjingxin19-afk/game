@@ -31,7 +31,7 @@ static func from_chapters(chapters: Array) -> Array[Dictionary]:
 			seen[resource.id] = true
 			level.chapter_id = chapter.id
 			level.chapter_title = chapter.title
-			level.art = chapter.art
+			level.art = resource.theme_override if resource.theme_override else chapter.art
 			result.append(level)
 	return result
 

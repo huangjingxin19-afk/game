@@ -1,0 +1,16 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://themes/theme_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://themes/ocean.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "ocean"
+display_name = "浅海浮台"
+background = ExtResource("2")
+rim = Color(0.52549, 0.33333, 0.19608, 1)
+trim = Color(1.0, 0.84706, 0.52941, 1)
+panel = Color(1.0, 0.96078, 0.84706, 1)
+ink = Color(0.28235, 0.19608, 0.1451, 1)
+light_cell = Color(0.945098, 0.972549, 0.968627, 1)
+dark_cell = Color(0.85098, 0.917647, 0.941176, 1)

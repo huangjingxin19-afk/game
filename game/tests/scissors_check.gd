@@ -208,6 +208,7 @@ func _game_flow() -> void:
 	var game = preload("res://scenes/game.tscn").instantiate()
 	var level := fixture(6,Vector2i.RIGHT)
 	game.levels[0].merge(level,true)
+	game.levels[0].tutorial_ids = []
 	game.store = Store.new(game.levels,path)
 	root.add_child(game)
 	game._open_level(0)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="1_d37t2"]
+
+[resource]
+script = ExtResource("1_d37t2")
+id = "level_003"
+title = "剪出缺口"
+difficulty = "普通"
+hint = "试着换一个方向折，把多出来的一格送到裁切垫上。"
+minimum = 2
+cyan = Array[Vector2i]([Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)])
+cyan_goal = Array[Vector2i]([Vector2i(3, 2), Vector2i(2, 3), Vector2i(3, 3)])
+cutter = Vector2i(2, 2)

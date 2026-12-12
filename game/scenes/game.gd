@@ -24,16 +24,17 @@ var level_index := 0
 var session: Session
 var gesture := Gesture.new()
 var selection := Rules.AUTO
+var tap_possible := false
+var touch_started := 0
+var toast_generation := 0
+var lift_tween: Tween
 var candidate: Dictionary = {}
 var animating := false
 var board := BoardView.new()
 var game_audio := GameAudio.new()
 var hint_label: Label
-var guide_label: Label
 var pixel_nodes: Dictionary
 var level_tabs: Array[Button] = []
-var paper_tabs: Dictionary = {}
-var paper_bar: HBoxContainer
 var undo_button: Button
 var restart_button: Button
 var pause_button: Button
@@ -53,6 +54,7 @@ var overlay: ColorRect
 var overlay_actions: VBoxContainer
 var overlay_title: Label
 var overlay_note: Label
+var tutorials := preload("res://tutorial/tutorial_manager.gd").new()
 var modal := ""
 var save_failed := false
 
@@ -61,9 +63,13 @@ func _ready() -> void:
 	hint_table = HintTable.new(levels)
 	add_child(game_audio)
 	_create_layout()
+	tutorials.attach(self)
+	tutorials.acknowledged.connect(_persist)
+	tutorials.finished.connect(_finish_tutorial)
 	var loaded := store.load_progress()
 	if not loaded.is_empty():
 		completed_ids = loaded.completed
+		tutorials.read_ids = loaded.read_guides
 		level_index = loaded.level
 		session = loaded.session
 		selection = loaded.paper
@@ -76,7 +82,7 @@ func _ready() -> void:
 func _create_layout() -> void:
 	pixel_nodes = PixelLayout.build(self, board, levels, {
 		"start": _start_or_continue, "levels": _show_levels, "home": _show_home,
-		"select_level": _select_level, "pause": _pause, "select_paper": _select_paper,
+		"select_level": _select_level, "pause": _pause,
 		"undo": _undo, "restart": _restart, "hint": _request_hint,
 	})
 	layout_margin = pixel_nodes.layout_margin
@@ -88,9 +94,6 @@ func _create_layout() -> void:
 	level_back = pixel_nodes.level_back
 	level_tabs = pixel_nodes.level_tabs
 	hint_label = pixel_nodes.hint_label
-	guide_label = pixel_nodes.guide_label
-	paper_bar = pixel_nodes.paper_bar
-	paper_tabs = pixel_nodes.paper_tabs
 	undo_button = pixel_nodes.undo_button
 	restart_button = pixel_nodes.restart_button
 	pause_button = pixel_nodes.pause_button
@@ -114,6 +117,7 @@ func _apply_safe_area() -> void:
 	layout_margin.add_theme_constant_override("margin_right", 18 + int(insets.z))
 	layout_margin.add_theme_constant_override("margin_bottom", 20 + int(insets.w))
 	PixelLayout.inset_dialog(pixel_nodes, insets)
+	tutorials.card.apply_insets(insets)
 
 
 func _select_level(index: int) -> void:
@@ -168,6 +172,8 @@ func _show_levels() -> void:
 
 func _set_page(page: VBoxContainer) -> void:
 	if page != game_page:
+		pixel_nodes.background.show()
+		pixel_nodes.background.stretch_mode = TextureRect.STRETCH_TILE
 		pixel_nodes.background.texture = PixelUI.texture("decor/background_tile.png")
 	for column in [home_page, levels_page, game_page]:
 		column.visible = column == page
@@ -183,35 +189,85 @@ func _start_or_continue() -> void:
 
 func _resume_game(confirm := false) -> void:
 	_close_dialog()
+	pixel_nodes.toast.hide()
 	var art = levels[level_index].art
+	pixel_nodes.background.visible = not art.has_scenery()
+	pixel_nodes.background.stretch_mode = TextureRect.STRETCH_TILE
 	pixel_nodes.background.texture = art.background
 	board.apply_art(art)
+	pixel_nodes.decor.queue_redraw()
 	if game_audio.music.stream != art.music:
 		game_audio.music.stream = art.music
 	_set_page(game_page)
-	paper_tabs[selection].button_pressed = true
 	_cancel()
 	_refresh()
 	if confirm:
 		game_audio.play_cue(&"confirm")
 	if session.won():
 		_show_result()
+	else:
+		_open_tutorial(false)
+
+
+func _open_tutorial(replay: bool) -> void:
+	var players := tutorials.available(levels[level_index], replay)
+	if players.is_empty():
+		return
+	overlay.hide()
+	_cancel()
+	modal = "tutorial"
+	_refresh()
+	tutorials.begin(players, levels[level_index].art, replay)
+
+
+func _finish_tutorial(replay: bool) -> void:
+	_close_dialog()
+	_refresh()
+	if replay:
+		_pause()
 
 
 func _select_paper(paper: int) -> void:
 	if animating or modal != "":
 		return
-	_cancel()
 	selection = paper
-	paper_tabs[paper].button_pressed = true
+	pixel_nodes.toast.hide()
+	if lift_tween and lift_tween.is_valid():
+		lift_tween.kill()
+	board.layer_lift = 0.0
+	if paper != Rules.AUTO:
+		_notify_player("已选青纸" if paper == Rules.CYAN else "已选橙纸")
+		lift_tween = create_tween()
+		lift_tween.tween_method(_lift_marker, 0.0, 4.0, 0.10)
+		lift_tween.tween_method(_lift_marker, 4.0, 0.0, 0.16)
 	_persist()
 	_refresh()
+
+
+func _lift_marker(amount: float) -> void:
+	board.layer_lift = amount
+	board.queue_redraw()
+
+
+func _notify_player(message: String) -> void:
+	toast_generation += 1
+	var token := toast_generation
+	var toast: Control = pixel_nodes.toast
+	hint_label.text = message
+	toast.reset_size()
+	toast.position = Vector2((board.size.x-toast.size.x)/2, minf(board.size.y-toast.size.y-6, board.board_rect().end.y+66)).round()
+	toast.show()
+	await get_tree().create_timer(2.2).timeout
+	if token == toast_generation:
+		toast.hide()
 
 
 func _undo() -> void:
 	if not animating and modal == "":
 		_cancel()
 		if session.undo():
+			pixel_nodes.toast.hide()
+			selection = Rules.AUTO
 			board.scissors.park(session.state)
 			_clear_hint()
 			_persist()
@@ -219,7 +275,7 @@ func _undo() -> void:
 
 
 func _restart() -> void:
-	if animating:
+	if animating or modal == "tutorial":
 		return
 	session.restart()
 	board.scissors.park(session.state)
@@ -247,11 +303,14 @@ func _pause() -> void:
 		return
 	_clear_hint()
 	_cancel()
-	_show_dialog("pause", "已暂停", "已自动记录上一折。" if not save_failed else "自动保存未完成，请重试。", [
+	var actions := [
 		["继续", _resume_game.bind(true)],
 		["保存", _manual_save.bind(false)],
 		["保存并返回主菜单", _manual_save.bind(true)],
-	])
+	]
+	if not tutorials.available(levels[level_index], true).is_empty():
+		actions.insert(1, ["查看教学", _open_tutorial.bind(true)])
+	_show_dialog("pause", "已暂停", "已自动记录上一折。" if not save_failed else "自动保存未完成，请重试。", actions)
 
 
 func _manual_save(return_home: bool) -> void:
@@ -267,7 +326,7 @@ func _manual_save(return_home: bool) -> void:
 
 
 func _persist() -> bool:
-	save_failed = store.save_progress(completed_ids, level_index, selection, session) != OK
+	save_failed = store.save_progress(completed_ids, level_index, selection, session, tutorials.read_ids.keys()) != OK
 	return not save_failed
 
 
@@ -326,22 +385,8 @@ func _refresh() -> void:
 	board.state = session.state
 	board.goals = session.goals
 	PixelLayout.update_header(pixel_nodes, level_index, levels.size(), level, session.history.size(), save_failed)
-	hint_label.text = _hint()
-	var guide := PackedStringArray()
-	if not level.goals[Rules.CYAN].is_empty():
-		guide.append("○ 青纸目标")
-	if not level.goals[Rules.ORANGE].is_empty():
-		guide.append("◇ 橙纸目标")
-	if level.state.cutter != Rules.NONE:
-		guide.append("× 裁切")
-	if level.state.entry != Rules.NONE:
-		guide.append("● 棋盘入口" if level.state.portal_owner == Rules.FIXED_PORTAL else "● 随纸入口")
-		guide.append("◎ 出口")
-	guide_label.text = "   ".join(guide)
-	paper_bar.visible = not level.goals[Rules.CYAN].is_empty() and not level.goals[Rules.ORANGE].is_empty()
+	board.chosen_layer = selection
 	var blocked := animating or modal != ""
-	for tab: Button in paper_tabs.values():
-		tab.disabled = blocked
 	pause_button.disabled = blocked
 	restart_button.disabled = blocked or session.history.is_empty()
 	_sync_hint_display()
@@ -349,34 +394,30 @@ func _refresh() -> void:
 
 
 func _tutorial_cell() -> Vector2i:
-	if levels[level_index].id != "level_001" or levels[level_index].layout_revision != 1 or session.state.has("scissors"):
+	if levels[level_index].id != "level_001" or levels[level_index].layout_revision != 2 or session.state.has("scissors"):
 		return Rules.NONE
 	if session.history.is_empty():
+		board.tutorial_direction = Vector2i.RIGHT
 		return Vector2i(2, 2)
-	if session.actions.size() == 1 and session.actions[0] == [Rules.CYAN, 2, 2, 1, 0]:
-		return Vector2i(4, 2)
+	if session.actions.size() == 1 and session.actions[0][1] == 2 and session.actions[0][3] == 1:
+		board.tutorial_direction = Vector2i.UP
+		return Vector2i(3, 3)
 	return Rules.NONE
 
 
 func _hint() -> String:
-	if session.state.has("scissors"):
-		return levels[level_index].hint + "（暂不支持动态提示）"
-	if session.won():
-		return "纸张已盖住目标。"
 	if hint_result.has("undo"):
-		return "当前棋盘无法通关，撤销 %d 步可以继续。" % hint_result.undo
+		return "请撤销 %d 步再试" % hint_result.undo
 	if hint_result.has("paper"):
 		var color := "青纸" if hint_result.paper == Rules.CYAN else "橙纸"
-		var active_paper := Rules.paper_at(session.state, hint_result.cell, selection)
-		var wording := "先在下方选%s，" % color if active_paper != hint_result.paper else ""
+		var stack: Array = session.state.stacks[hint_result.cell]
+		var active: int = selection if stack.size() > 1 and selection != Rules.AUTO else stack.back()
+		if active != hint_result.paper:
+			return "轻点重叠格切换到" + color
 		if hint_stage == 1:
-			return "%s按住标出的%s格。再点「显示方向」。" % [wording, color]
-		var directions := {Vector2i.UP: "上", Vector2i.DOWN: "下", Vector2i.LEFT: "左", Vector2i.RIGHT: "右"}
-		return "%s按住标出的%s格，向%s滑动。" % [wording, color, directions[hint_result.direction]]
-	if layout_reset:
-		return "本关布局已更新，已从开局恢复。"
-	if levels[level_index].id == "level_001" and levels[level_index].layout_revision == 1 and not session.history.is_empty():
-		return "再从箭头标出的格向右滑，把纸折进虚线目标。" if _tutorial_cell() != Rules.NONE else "把青纸折进右边的虚线目标。可撤销后再试。"
+			return "按住标出的%s格，可再点「方向」" % color
+		var directions := {Vector2i.UP:"上",Vector2i.DOWN:"下",Vector2i.LEFT:"左",Vector2i.RIGHT:"右"}
+		return "按住%s，向%s滑动" % [color,directions[hint_result.direction]]
 	return levels[level_index].hint
 
 
@@ -385,12 +426,14 @@ func _request_hint() -> void:
 		return
 	if hint_stage == 1 and hint_result.has("paper"):
 		hint_stage = 2
+		_notify_player(_hint())
 		_show_gesture()
 		return
 	if not hint_result.is_empty():
 		return
 	hint_result = hint_table.suggest(level_index, session.state, session.history)
 	hint_stage = 1 if hint_result.has("paper") else 0
+	_notify_player(_hint())
 	_show_gesture()
 
 
@@ -404,12 +447,8 @@ func _sync_hint_display() -> void:
 	board.help_cell = hint_result.get("cell", Rules.NONE)
 	board.help_paper = hint_result.get("paper", Rules.AUTO)
 	board.help_direction = hint_result.direction if hint_stage == 2 else Vector2i.ZERO
-	var active_paper := Rules.AUTO
-	if hint_result.has("paper"):
-		active_paper = Rules.paper_at(session.state, hint_result.cell, selection)
-	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage, selection,
-		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty(),
-		active_paper, not candidate.is_empty() and not candidate.valid)
+	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage,
+		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty())
 	if session.state.has("scissors") or not hint_table.available(level_index):
 		hint_button.disabled = true
 
@@ -448,14 +487,25 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			_cancel(true)
 		elif not pressed:
 			_drag(index, position)
+			var cell := gesture.cell
+			var picked := gesture.paper
+			var tap := gesture.active and tap_possible and Time.get_ticks_msec()-touch_started < 400 and Vector2i(point.floor()) == cell
 			var accepted := gesture.release(index, point, bounds)
 			var result := candidate
 			if accepted and result.get("valid", false):
 				_play_fold(result)
+			elif tap and session.state.stacks.get(cell, []).size() > 1:
+				_cancel()
+				_select_paper(Rules.ORANGE if picked == Rules.CYAN else Rules.CYAN)
 			else:
 				_cancel(true)
 	elif pressed and not canceled and not session.won() and bounds.has_point(point):
 		get_viewport().set_input_as_handled()
+		var stack: Array = session.state.stacks.get(Vector2i(point.floor()), [])
+		if stack.size() < 2 and selection != Rules.AUTO:
+			_select_paper(Rules.AUTO)
+		tap_possible = true
+		touch_started = Time.get_ticks_msec()
 		if gesture.begin(index, point, session.state, selection):
 			_show_gesture()
 
@@ -464,8 +514,10 @@ func _drag(index: int, position: Vector2) -> void:
 	if not gesture.active or gesture.finger != index:
 		return
 	get_viewport().set_input_as_handled()
-	var prior := gesture.direction
 	var point := _board_point(position)
+	if point.distance_to(gesture.origin) > Gesture.RESET_DISTANCE:
+		tap_possible = false
+	var prior := gesture.direction
 	gesture.drag(index, point, Rect2(Vector2.ZERO, Vector2(session.state.size)))
 	if not gesture.active:
 		_cancel(true)
@@ -492,14 +544,13 @@ func _show_gesture() -> void:
 	board.direction = gesture.direction
 	board.paper = gesture.paper
 	board.preview = candidate
-	hint_label.text = _hint()
 	if not candidate.is_empty() and not candidate.valid:
-		hint_label.text = {
+		_notify_player({
 			"out_of_bounds": "这次翻折会出界。",
 			"hole": "纸张不能落在空洞上，也不能跨过空洞。",
 			"wall": "这次翻折会被墙挡住。",
 			"invalid_exit": "传送出口不可用。"
-		}.get(candidate.reason, "折痕两侧都要有这张纸。")
+		}.get(candidate.reason, "折痕两侧都要有这张纸。"))
 	_sync_hint_display()
 	board.queue_redraw()
 
@@ -533,6 +584,8 @@ func _play_fold(result: Dictionary) -> void:
 	_cancel()
 	if not session.commit(result):
 		return
+	selection = Rules.AUTO
+	pixel_nodes.toast.hide()
 	_clear_hint()
 	layout_reset = false
 	var completed := session.won()
@@ -588,6 +641,11 @@ func _play_fold(result: Dictionary) -> void:
 	_refresh()
 	if completed:
 		_show_result(true)
+	else:
+		for cell in session.state.stacks:
+			if session.state.stacks[cell].size() > 1 and before.stacks.get(cell, []).size() < 2:
+				_notify_player("轻点重叠格可切换纸层")
+				break
 
 
 func _frame(fraction: float) -> void:
@@ -615,6 +673,8 @@ func _back(quit_from_home := false) -> void:
 	if animating:
 		return
 	match modal:
+		"tutorial":
+			tutorials.close()
 		"result":
 			_leave_result()
 		"pause":

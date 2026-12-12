@@ -1,0 +1,229 @@
+extends SceneTree
+
+const Game = preload("res://scenes/game.tscn")
+const Store = preload("res://board/progress_store.gd")
+const Rules = preload("res://board/fold_rules.gd")
+const Player = preload("res://tutorial/tutorial_player.gd")
+var path := "user://guide-check-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
+var capture := ""
+var checks := 0
+var failures := 0
+var game
+
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture="):
+			capture = arg.trim_prefix("--capture=")
+			DirAccess.make_dir_recursive_absolute(capture)
+	run.call_deferred()
+
+
+func expect(ok: bool, note: String) -> void:
+	checks += 1
+	if not ok:
+		push_error(note)
+		failures += 1
+
+
+func spawn() -> void:
+	game = Game.instantiate()
+	game.store = Store.new(game.levels, path)
+	root.add_child(game)
+	await process_frame
+	await process_frame
+
+
+func click(button: Button) -> void:
+	for down in [true,false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = button.get_global_rect().get_center()
+		event.pressed = down
+		root.push_input(event,true)
+
+
+func touch(point: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = point
+	event.index = 1
+	event.pressed = down
+	root.push_input(event, true)
+
+
+func checkpoint(name: String) -> void:
+	await process_frame
+	if capture.is_empty():
+		return
+	await RenderingServer.frame_post_draw
+	expect(root.get_texture().get_image().save_png(capture.path_join(name+".png")) == OK, name)
+
+
+func record() -> void:
+	for i in 190:
+		if i == 14:
+			click(game.home_start)
+		if i == 108:
+			expect(game.tutorials.card.demo.success, "real-time win")
+		if i == 141:
+			expect(not game.tutorials.card.demo.success and game.tutorials.card.demo.player.elapsed < 0.8, "real-time repeat")
+		if i == 142:
+			click(game.tutorials.card.continue_button)
+		if i == 157:
+			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(2,2)),true)
+		if i >= 158 and i <= 170:
+			var motion := InputEventScreenDrag.new()
+			motion.index = 1
+			motion.position = game.board.get_global_transform_with_canvas() * (game.board._center(Vector2i(2,2)) + Vector2.RIGHT * game.board.tile() * (i-157)/14.0)
+			root.push_input(motion,true)
+		if i == 171:
+			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(3,2)),false)
+		await checkpoint("%03d" % i)
+
+
+func cleanup() -> void:
+	game.queue_free()
+	await process_frame
+	for suffix in ["",".bak",".tmp"]:
+		if FileAccess.file_exists(path+suffix):
+			DirAccess.remove_absolute(path+suffix)
+
+
+func run() -> void:
+	if not capture.is_empty():
+		await spawn()
+		await record()
+		await cleanup()
+	var old_file := FileAccess.open(path, FileAccess.WRITE)
+	old_file.store_string(JSON.stringify({"version":5,"completed_levels":[],"current_level_id":"level_001",
+		"layout_revision":1,"paper":-1,"moves":[]}))
+	old_file.close()
+	await spawn()
+	expect(game.session != null and game.tutorials.read_ids.is_empty(), "existing v5 without guide field")
+	click(game.home_start)
+	await process_frame
+	var card = game.tutorials.card
+	var demo = card.demo
+	expect(game.modal == "tutorial" and card.visible, "first entry")
+	expect(card.get_global_rect().encloses(card.continue_button.get_global_rect()),"visible primary button")
+	expect(card.get_global_rect().encloses(card.close_button.get_global_rect()),"visible close button")
+	expect(game.board.tutorial_cell == Vector2i(2,2), "original arrow retained")
+	expect(game.pause_button.disabled and game.hint_button.disabled, "controls locked")
+	var snapshot: Dictionary = game.session.state.duplicate(true)
+	var saved := FileAccess.get_file_as_string(path)
+	var point: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(2,2))
+	touch(point,true)
+	expect(not game.gesture.active,"touch isolation")
+	game._restart()
+	game._pause()
+	game._request_hint()
+	game._undo()
+	expect(game.modal == "tutorial" and game.hint_result.is_empty(), "commands blocked")
+	touch(point,false)
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = point
+	mouse.pressed = true
+	root.push_input(mouse,true)
+	expect(not game.gesture.active,"mouse isolation")
+	mouse.pressed = false
+	root.push_input(mouse,true)
+	var player = demo.player
+	expect(is_equal_approx(player.duration,4.9),"timeline")
+	demo.set_process(false)
+	player.seek(demo,1.2)
+	expect(demo.pointer_time >= 0 and not demo.success, "press")
+	player.seek(demo,2.1)
+	expect(not demo.animation.is_empty() and demo.animation_time > 0,"drag")
+	player.seek(demo,3.1)
+	expect(Rules.matches(demo.state,demo.goals) and card.check.visible,"real goal")
+	player.seek(demo,5.0)
+	expect(not demo.success and demo.state.stacks.size() == 3,"repeat")
+	expect(game.session.state == snapshot and game.session.history.is_empty() and game.cleared == 0, "isolated")
+	expect(saved == FileAccess.get_file_as_string(path),"automatic playback doesn't write")
+	expect(game.store.load_progress().read_guides.is_empty(),"interrupted guide unread")
+	game.queue_free()
+	await process_frame
+	await spawn()
+	game._start_or_continue()
+	await process_frame
+	expect(game.modal == "tutorial","interrupted tutorial returns")
+	click(game.tutorials.card.close_button)
+	expect(game.modal == "" and not game.pause_button.disabled, "close early")
+	expect(game.store.load_progress().read_guides.has("fold_goal"),"read flag saved")
+	expect(game.session.state == snapshot and game.session.history.is_empty(),"unchanged board")
+	game.queue_free()
+	await process_frame
+	await spawn()
+	game._start_or_continue()
+	await process_frame
+	expect(game.modal == "", "reload read flag")
+	var fold: Dictionary = game.session.preview(0,Vector2i(2,2),Vector2i.RIGHT)
+	fold.paper = 0
+	fold.direction = Vector2i.RIGHT
+	await game._play_fold(fold)
+	expect(game.session.history.size() == 1, "fold after close")
+	var before := FileAccess.get_file_as_string(path)
+	click(game.pause_button)
+	await checkpoint("pause")
+	expect(game.modal == "pause" and game.overlay_actions.get_child(1).text == "查看教学","replay button")
+	click(game.overlay_actions.get_child(1))
+	await process_frame
+	expect(game.modal == "tutorial" and game.tutorials.replay, "manual replay")
+	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	expect(game.modal == "pause" and game.session.history.size() == 1 and before == FileAccess.get_file_as_string(path),"back to pause")
+	game._back()
+	game._undo()
+	game._open_level(0)
+	expect(game.modal == "", "reentry")
+	game._restart()
+	expect(game.modal == "", "restart after acknowledgement")
+	var manager = game.tutorials
+	var sample = manager.guides["fold_goal"]
+	var second = sample.duplicate(true)
+	second.id = "fixture_2"
+	var third = sample.duplicate(true)
+	third.id = "fixture_3"
+	manager.guides[second.id] = second
+	manager.guides[third.id] = third
+	game.levels[0].tutorial_ids.assign(["missing", "fold_goal",second.id,second.id,third.id])
+	game._open_level(0)
+	expect(manager.queue.size()==2 and manager.card.continue_button.text=="下一条","queue order and filters")
+	manager.advance()
+	expect(manager.queue.front().guide.id == third.id and game.store.load_progress().read_guides.has(second.id),"next acknowledged")
+	game._back()
+	expect(manager.queue.is_empty() and game.store.load_progress().read_guides.has(third.id),"skip remaining")
+	game.levels[0].tutorial_ids.assign(["missing"])
+	game._open_level(0)
+	expect(game.modal == "", "missing guide skipped")
+	var invalid = sample.duplicate(true)
+	invalid.steps[0].start = Vector2i.ZERO
+	expect(not Player.new().prepare(invalid),"invalid step rejected")
+	var multi = sample.duplicate(true)
+	multi.example.board_size = Vector2i(7,6)
+	multi.example.cyan.assign(game.levels[0].state.stacks.keys())
+	multi.example.cyan_goal.assign(game.levels[0].goals[0])
+	multi.steps[0].start = Vector2i(2,2)
+	var next = multi.steps[0].duplicate()
+	next.start = Vector2i(3,3)
+	next.direction = Vector2i.UP
+	multi.steps.append(next)
+	var sequence := Player.new()
+	expect(sequence.prepare(multi) and sequence.clips.size()==2 and sequence.clips[1].fold.clear,"multi-step example")
+	await cleanup()
+	await spawn()
+	game._start_or_continue()
+	await process_frame
+	click(game.tutorials.card.continue_button)
+	expect(game.modal == "" and game.store.load_progress().read_guides.has("fold_goal"),"primary action")
+	game.completed_ids["level_001"] = true
+	game._open_level(1)
+	game._pause()
+	expect(game.modal == "pause" and game.overlay_actions.get_child_count()==3,"no empty replay button")
+	await cleanup()
+	# A fixed frame rate can run much faster than the audio thread during recording.
+	var deadline := Time.get_ticks_msec() + 400
+	while Time.get_ticks_msec() < deadline:
+		await process_frame
+	print("Tutorial checks: ",checks," failures: ",failures)
+	quit(int(failures > 0))
