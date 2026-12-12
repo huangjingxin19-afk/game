@@ -6,10 +6,15 @@
 
 使用 Godot 4.7.2 标准版导入 [game/project.godot](game/project.godot)，按 F5 运行。电脑上可用鼠标拖动，手机上使用触屏。
 
-在项目根目录运行自动化测试：
+前三关依次展示森林、浅海和云端。双纸重叠时轻点切换纸层。可从暂停菜单回看已开放的教学。
+
+[吹风机试验台](game/tests/blower_lab.tscn)用 F6 单独运行，能切换潮涌、阵风和原版机身。[演示与接入说明](design-assets/blower.md)包含正式棋盘的调用方式。五关未配置风浪机关。
+
+在项目根目录运行自动化测试
 
 ```sh
 godot --headless --path game --script res://tests/check.gd
+godot --headless --path game --script res://tests/blower_check.gd
 ```
 
 [关卡配置、主题资源与存档迁移](game/levels/README.md)

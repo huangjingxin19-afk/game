@@ -43,6 +43,8 @@ const SELECT_TEX = preload("res://assets/board_pixel/selected.png")
 const INVALID_TEX = preload("res://assets/board_pixel/invalid.png")
 const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
+const PushMotion = preload("res://presentation/blower/push_motion.gd")
+var push: PushMotion
 var scissors := preload("res://presentation/scissor_motion.gd").new()
 const Platform = preload("res://presentation/platform_art.gd")
 var platform := Platform.new()
@@ -91,7 +93,30 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 
 
+func prepare_push(hit: Vector2i, heading: Vector2i, grade: int, color := Rules.AUTO) -> bool:
+	clear_push()
+	if stage_art == null or state.is_empty() or not animation.is_empty():
+		return false
+	var effect := PushMotion.new()
+	if not effect.prepare(state, stage_art.id, hit, heading, grade, color):
+		return false
+	push = effect
+	queue_redraw()
+	return true
+
+
+func clear_push() -> void:
+	if push != null:
+		push = null
+		queue_redraw()
+
+
 func _process(delta: float) -> void:
+	if push != null:
+		if not is_same(state, push.source) or not animation.is_empty():
+			clear_push()
+		elif push.advance(delta):
+			queue_redraw()
 	if motion.advance(delta):
 		queue_redraw()
 	if not is_visible_in_tree() or not _portal_flow_visible() or state.exit == Rules.NONE:
@@ -154,7 +179,10 @@ func _draw() -> void:
 		if not scissors.visible:
 			scissors.park(state)
 		scissors.draw_half(self, false)
-	_draw_papers(stacks)
+	if push != null and is_same(state, push.source) and animation.is_empty() and not lifting:
+		push.draw(self)
+	else:
+		_draw_papers(stacks)
 	if state.has("scissors"):
 		scissors.draw_seams(self, stacks)
 	_draw_goals(stacks, entry)
@@ -198,6 +226,7 @@ func _draw() -> void:
 
 
 func apply_art(art: Resource) -> void:
+	clear_push()
 	stage_art = art
 	frame_style.texture = art.frame
 	cell_colors = [art.light_cell, art.dark_cell]

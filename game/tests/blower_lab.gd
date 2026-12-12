@@ -11,6 +11,9 @@ var status := Label.new()
 var phase := Label.new()
 var paused := false
 var capture := ""
+var art_heading: Label
+var cue_button: Button
+var theme_choice: OptionButton
 var column := VBoxContainer.new()
 
 
@@ -19,7 +22,19 @@ func _ready() -> void:
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
 	column.add_theme_constant_override("separation", 10)
 	_label("纸间折影    /    道具试验台", 16, TEAL)
-	_label("吹风机", 32, BROWN)
+	var skins := _row()
+	theme_choice = OptionButton.new()
+	for label in ["海洋 · 潮涌", "天空 · 阵风", "原版 · 吹风机"]:
+		theme_choice.add_item(label)
+	_style(theme_choice)
+	theme_choice.add_theme_color_override("font_focus_color", BROWN)
+	skins.add_child(theme_choice)
+	theme_choice.item_selected.connect(func(_i): _reset())
+	cue_button = Button.new()
+	cue_button.text = "预告"
+	_style(cue_button, true)
+	skins.add_child(cue_button)
+	cue_button.pressed.connect(_toggle_cue)
 	column.add_child(status)
 	status.add_theme_color_override("font_color", BROWN)
 	board.size_flags_vertical = SIZE_EXPAND_FILL
@@ -34,8 +49,10 @@ func _ready() -> void:
 		label.add_theme_font_size_override("font_size", 15)
 		label.add_theme_color_override("font_color", BROWN)
 		headings.add_child(label)
+		if item == "素材":
+			art_heading = label
 	var row := _row()
-	_choice(row, DIRECTIONS, 0)
+	_choice(row, DIRECTIONS, 1)
 	_choice(row, ["1 档","2 档","3 档"], 1)
 	_choice(row, ["40 px","52 px","60 px"], 1)
 	row = _row()
@@ -105,27 +122,48 @@ func _choice(row: Control, items: Array, initial: int) -> void:
 	choices.append(option)
 
 
+func _toggle_cue() -> void:
+	if not board.themed or board.elapsed >= 0:
+		return
+	board.push.armed = not board.push.armed
+	cue_button.text = "取消预告" if board.push.armed else "预告"
+	_show_phase()
+
+
 func _reset() -> void:
 	paused = false
+	var theme := theme_choice.selected if theme_choice.selected < 2 else -1
+	choices[2].visible = theme < 0
+	art_heading.visible = theme < 0
+	cue_button.visible = theme >= 0
+	cue_button.text = "预告"
 	board.setup(choices[0].selected, choices[1].selected+1, choices[2].selected,
-		choices[3].selected, choices[4].selected)
+		choices[3].selected, choices[4].selected, theme)
+	var cells_along_axis := 7 if board.facing % 2 == 0 else 6
+	var limit: int = cells_along_axis - board.power - board.depth - int(not board.themed)
+	for i in choices[4].item_count:
+		choices[4].set_item_disabled(i, i > limit)
 	choices[4].select(board.gap)
 	board.sample_time(-1)
-	status.text = "%s吹动 %d 格    ·    %s    ·    %d px" % [DIRECTIONS[board.facing], board.power,
-		SHAPES[choices[3].selected], Preview.SIZES[board.artwork]]
+	status.text = "%s吹动 %d 格    ·    %s" % [DIRECTIONS[board.facing], board.power, SHAPES[choices[3].selected]]
+	if not board.themed:
+		status.text += "    ·    %d px" % Preview.SIZES[board.artwork]
 	_show_phase()
 
 
 func _show_phase() -> void:
 	var t := board.elapsed
+	cue_button.disabled = not board.themed or t >= 0
+	if t >= 0:
+		cue_button.text = "预告"
 	if t < 0:
-		phase.text = "待机"
+		phase.text = "预告中" if board.themed and board.push.armed else "待机"
 	elif t < board.contact():
-		phase.text = "送风"
+		phase.text = "起浪" if theme_choice.selected == 0 else "送风"
 	elif board.moving == 0:
 		phase.text = "纸边抬起"
 	elif board.moving < 1:
-		phase.text = "随风移动"
+		phase.text = "随浪移动" if theme_choice.selected == 0 else "随风移动"
 	elif t < board.duration():
 		phase.text = "纸张落下"
 	else:
@@ -141,15 +179,27 @@ func _action(caption: String) -> void:
 			paused = not paused
 		"单帧":
 			paused = true
-			board.sample_time(maxf(board.elapsed, 0) + 1.0/24)
+			if board.themed and board.elapsed < 0:
+				board.push.time += 1.0/24
+				board.push.light = move_toward(board.push.light, float(board.push.armed), 5.0/24)
+				board.queue_redraw()
+			else:
+				board.sample_time(maxf(board.elapsed, 0) + 1.0/24)
 		"重置":
 			_reset()
 	_show_phase()
 
 
 func _process(delta: float) -> void:
-	if capture.is_empty() and not paused and board.elapsed >= 0 and board.elapsed < board.duration():
-		board.sample_time(board.elapsed + delta * [1.0, 0.5, 0.25][choices[5].selected])
+	if not capture.is_empty() or paused or (board.themed and board.push == null):
+		return
+	var step: float = delta * [1.0, 0.5, 0.25][choices[5].selected]
+	if board.themed and board.elapsed < 0.24:
+		board.push.time += step
+		board.push.light = move_toward(board.push.light, float(board.push.armed), step*5)
+		board.queue_redraw()
+	if board.elapsed >= 0 and board.elapsed < board.duration():
+		board.sample_time(board.elapsed + step)
 		_show_phase()
 
 
@@ -162,6 +212,7 @@ func _snap(path: String) -> void:
 
 
 func _record() -> void:
+	theme_choice.select(2)
 	for i in 3:
 		choices[2].select(i)
 		_reset()
