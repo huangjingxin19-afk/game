@@ -43,6 +43,7 @@ const SELECT_TEX = preload("res://assets/board_pixel/selected.png")
 const INVALID_TEX = preload("res://assets/board_pixel/invalid.png")
 const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
+var scissors := preload("res://presentation/scissor_motion.gd").new()
 var frame_style := StyleBoxTexture.new()
 var paper_faces := _make_paper_faces()
 var portal_elapsed := 0.0
@@ -136,7 +137,13 @@ func _draw() -> void:
 		if visible_fold.has("entry_from"):
 			entry = Rules.NONE
 	_draw_goal_fills(stacks)
+	if state.has("scissors"):
+		if not scissors.visible:
+			scissors.park(state)
+		scissors.draw_half(self, false)
 	_draw_papers(stacks)
+	if state.has("scissors"):
+		scissors.draw_seams(self, stacks)
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
 	if not pending_fold.is_empty():
@@ -154,6 +161,9 @@ func _draw() -> void:
 		draw_texture_rect(INVALID_TEX if invalid else SELECT_TEX, _cell_rect(selected), false)
 	_draw_preview()
 	_draw_animation()
+	if state.has("scissors"):
+		scissors.draw_range(self)
+		scissors.draw_half(self, true)
 	if lifting or (not animation.is_empty() and animation_time < animation_landing):
 		for cell: Vector2i in goals[0]:
 			_draw_goal_cell(cell, true, moving_decal_bounds)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Links = preload("res://board/scissor_links.gd")
 const CYAN := 0
 const ORANGE := 1
 const AUTO := -1
@@ -40,10 +41,13 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 	if paper_at(state, start_cell, paper_id) != paper_id:
 		return result
 
+	var piece := {}
+	if state.has("links"):
+		piece = Links.component(state.links[paper_id], start_cell)
 	var stays := false
 	var outside := false
 	for cell: Vector2i in state.stacks:
-		if not state.stacks[cell].has(paper_id):
+		if not state.stacks[cell].has(paper_id) or (not piece.is_empty() and not piece.has(cell)):
 			continue
 		var delta := cell - start_cell
 		var offset := delta.x * direction.x + delta.y * direction.y
@@ -84,6 +88,8 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 		stack.erase(paper_id)
 		stack.append(paper_id)
 		next.stacks[move.final] = stack
+	if next.has("links"):
+		Links.after_fold(state, next, paper_id, result.moves, piece)
 	result.valid = true
 	result.reason = ""
 	result.state = next

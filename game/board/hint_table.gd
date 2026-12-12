@@ -15,7 +15,7 @@ func _init() -> void:
 
 
 func suggest(level: int, state: Dictionary, history: Array) -> Dictionary:
-	if level < 0 or level >= levels.size():
+	if state.has("scissors") or level < 0 or level >= levels.size():
 		return {}
 	var entries: Dictionary = levels[level]
 	var fold: Array = entries.get(state_key(state), [])
@@ -52,4 +52,5 @@ static func state_key(state: Dictionary) -> String:
 		var bit: int = 1 << (cell.y * state.size.x + cell.x)
 		for paper: int in state.stacks[cell]:
 			masks[paper] |= bit
-	return "%d:%d:%d:%d" % [masks[0], masks[1], state.entry.x, state.entry.y]
+	var key := "%d:%d:%d:%d" % [masks[0], masks[1], state.entry.x, state.entry.y]
+	return key + ":" + Rules.Links.key(state) if state.has("scissors") else key

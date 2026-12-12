@@ -138,6 +138,7 @@ func _open_level(index: int, confirm := false) -> void:
 	layout_reset = false
 	level_index = index
 	session = Session.new(levels[index])
+	board.scissors.park(session.state)
 	selection = Rules.AUTO
 	_persist()
 	_resume_game(confirm)
@@ -199,6 +200,7 @@ func _undo() -> void:
 	if not animating and modal == "":
 		_cancel()
 		if session.undo():
+			board.scissors.park(session.state)
 			_clear_hint()
 			_persist()
 		_refresh()
@@ -208,6 +210,7 @@ func _restart() -> void:
 	if animating:
 		return
 	session.restart()
+	board.scissors.park(session.state)
 	_clear_hint()
 	layout_reset = false
 	selection = Rules.AUTO
@@ -327,7 +330,7 @@ func _refresh() -> void:
 
 
 func _tutorial_cell() -> Vector2i:
-	if level_index != 0:
+	if level_index != 0 or session.state.has("scissors"):
 		return Rules.NONE
 	if session.history.is_empty():
 		return Vector2i(2, 2)
@@ -337,6 +340,8 @@ func _tutorial_cell() -> Vector2i:
 
 
 func _hint() -> String:
+	if session.state.has("scissors"):
+		return "剪刀调试关暂不提供解法提示。"
 	if session.won():
 		return "纸张已盖住目标。"
 	if hint_result.has("undo"):
@@ -386,6 +391,8 @@ func _sync_hint_display() -> void:
 	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage, selection,
 		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty(),
 		active_paper, not candidate.is_empty() and not candidate.valid)
+	if session.state.has("scissors"):
+		hint_button.disabled = true
 
 
 func _input(event: InputEvent) -> void:
@@ -542,6 +549,17 @@ func _play_fold(result: Dictionary) -> void:
 	tween.tween_method(_frame, 0.0, 1.0, board.animation_duration)
 	await tween.finished
 	board.animation = {}
+	if session.state.has("scissors"):
+		board.state = session.state
+		if board.scissors.start(session):
+			while board.scissors.active:
+				await get_tree().process_frame
+				var prior_revision := session.revision
+				board.scissors.tick(get_process_delta_time())
+				if session.revision != prior_revision:
+					_persist()
+				board.state = session.state
+				board.queue_redraw()
 	animating = false
 	_refresh()
 	if completed:

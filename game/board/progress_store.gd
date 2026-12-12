@@ -2,7 +2,7 @@ extends RefCounted
 
 const Rules = preload("res://board/fold_rules.gd")
 const Session = preload("res://board/session.gd")
-const VERSION := 3
+const VERSION := 4
 
 var path: String
 var levels: Array
@@ -67,7 +67,7 @@ func _read(source: String) -> Dictionary:
 		return {"cleared": cleared, "level": level, "paper": Rules.AUTO, "session": session,
 			"layout_reset": not decoded.moves.is_empty()}
 	for move: Variant in decoded.moves:
-		if not move is Array or move.size() != 5 or session.won():
+		if not move is Array or move.size() != (6 if session.state.has("scissors") else 5) or session.won():
 			return {}
 		var id := _integer(move[0], Rules.CYAN, Rules.ORANGE)
 		var x := _integer(move[1], 0, session.state.size.x - 1)
@@ -78,6 +78,10 @@ func _read(source: String) -> Dictionary:
 			return {}
 		if not session.commit(session.preview(id, Vector2i(x, y), Vector2i(dx, dy))):
 			return {}
+		if move.size() == 6:
+			var count := _integer(move[5], 0, maxi(session.state.size.x, session.state.size.y))
+			if count < 0 or not session.replay_cut(count):
+				return {}
 	if session.won() and cleared <= level:
 		return {}
 	return {"cleared": cleared, "level": level, "paper": paper, "session": session}

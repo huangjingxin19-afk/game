@@ -18,6 +18,9 @@ func _init(initial: Dictionary, targets: Array) -> void:
 
 
 func solve() -> Dictionary:
+	if _boards[0].has("scissors"):
+		push_warning("Scissor levels have no baked solver support.")
+		return {}
 	var scan := 0
 	while scan < _boards.size():
 		_expand(_boards[scan])
