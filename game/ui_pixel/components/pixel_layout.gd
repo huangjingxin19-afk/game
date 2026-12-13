@@ -62,10 +62,6 @@ static func _fill_progress(tiles: Array, cleared: int) -> void:
 		var mark: TextureRect = tile.get_child(0)
 		mark.visible = i < cleared
 
-static func update_home(u: Dictionary, cleared: int) -> void:
-	_fill_progress(u.home_progress, cleared)
-
-
 static func _badge_style(panel: PanelContainer, variant: String) -> void:
 	if variant.is_empty():
 		panel.remove_theme_stylebox_override("panel")
@@ -100,35 +96,13 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	var pages := Control.new()
 	margin.add_child(pages)
 
-	var home := _page(pages)
-	u.home_page = home
-	UI.spacer(home, 28, true)
-	var logo := UI.panel(home)
-	_center_width(logo, 300)
-	logo.custom_minimum_size.y = 84
-	var logo_text := _v(logo, 0)
-	logo_text.alignment = BoxContainer.ALIGNMENT_CENTER
-	UI.display_font(UI.label(logo_text, "纸间折影", 36, true))
-	UI.display_font(UI.label(logo_text, "PAPER FOLD", 12, true, true))
-	UI.spacer(home, 14, true)
-	UI.art(home, "decor/pair_idle.png", Vector2(258, 156))
-	UI.label(home, "折一折，找到刚刚好的形状", 19, true, true)
-	UI.spacer(home, 12, true)
-	u.home_start = UI.button(home, "开始游戏", cb.start, "PixelPrimary", "next", 60)
-	_center_width(u.home_start, 300)
-	_center_width(UI.button(home, "选择关卡", cb.levels, "", "", 54), 300)
-	UI.spacer(home, 14)
-	u.home_progress = _progress(home, levels.size())
-	u.home_status = UI.label(home, "", 16, true, true)
-	u.home_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UI.spacer(home, 10, true)
-	UI.label(home, "PIXEL PUZZLE  /  GAME JAM", 12, true, true)
-
 	var lp := _page(root)
 	u.levels_page = lp
 	var route := preload("res://level_map/level_map.tscn").instantiate()
 	lp.add_child(route)
-	route.back_requested.connect(cb.home)
+	route.start_requested.connect(cb.start)
+	route.settings_requested.connect(cb.settings)
+	route.sound_requested.connect(cb.sound)
 	route.level_selected.connect(cb.select_level)
 	u.level_map = route
 

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const WORLD_START := -1750.0
-const WORLD_END := 520.0
+const WORLD_END := 490.0
 var offset := 110.0
 var bottom := 110.0
 var top := -1710.0

@@ -47,10 +47,9 @@ var hint_stage := 0
 var layout_reset := false
 var layout_margin: MarginContainer
 var game_page: VBoxContainer
-var home_page: VBoxContainer
+var preferences := preload("res://level_map/home/home_settings.gd").new()
 var levels_page: VBoxContainer
 var home_start: Button
-var home_status: Label
 var overlay: ColorRect
 var overlay_actions: VBoxContainer
 var overlay_title: Label
@@ -75,23 +74,26 @@ func _ready() -> void:
 		session = loaded.session
 		selection = loaded.paper
 		layout_reset = loaded.get("layout_reset", false)
-	_show_home()
+	preferences.restore()
+	pixel_nodes.level_map.motion_enabled = preferences.motion
+	pixel_nodes.level_map.hud.set_muted(preferences.muted)
+	_show_levels()
+	if preferences.motion:
+		pixel_nodes.level_map.play_intro()
 	resized.connect(_apply_safe_area)
 	_apply_safe_area()
 
 
 func _create_layout() -> void:
 	pixel_nodes = PixelLayout.build(self, board, levels, {
-		"start": _start_or_continue, "levels": _show_levels, "home": _show_home,
+		"start": _start_or_continue, "settings": _settings, "sound": _toggle_sound,
 		"select_level": _select_level, "pause": _pause,
 		"undo": _undo, "restart": _restart, "hint": _request_hint,
 	})
 	layout_margin = pixel_nodes.layout_margin
-	home_page = pixel_nodes.home_page
 	levels_page = pixel_nodes.levels_page
 	game_page = pixel_nodes.game_page
-	home_start = pixel_nodes.home_start
-	home_status = pixel_nodes.home_status
+	home_start = pixel_nodes.level_map.hud.action
 	hint_label = pixel_nodes.hint_label
 	undo_button = pixel_nodes.undo_button
 	restart_button = pixel_nodes.restart_button
@@ -153,28 +155,65 @@ func _open_level(index: int, confirm := false) -> void:
 	_resume_game(confirm)
 
 
-func _show_home() -> void:
+func _settings() -> void:
+	_show_dialog("settings", "游戏设置", "地图与开场动画", [
+		["环境动效  " + ("开启" if preferences.motion else "关闭"), _toggle_motion],
+		["重播开场", _replay_intro],
+		["返回地图", _close_dialog],
+	])
+
+
+func _toggle_motion() -> void:
+	preferences.motion = not preferences.motion
+	pixel_nodes.level_map.motion_enabled = preferences.motion
+	_settings()
+	if preferences.save() != OK:
+		overlay_note.text = "设置保存失败，本次仍然有效。"
+
+
+func _toggle_sound() -> void:
+	preferences.muted = not preferences.muted
+	preferences.apply_audio()
+	pixel_nodes.level_map.hud.set_muted(preferences.muted)
+	if preferences.save() != OK:
+		pixel_nodes.level_map.notify("设置保存失败，本次仍有效")
+	else:
+		pixel_nodes.level_map.notify("声音已关闭" if preferences.muted else "声音已开启")
+
+
+func _replay_intro() -> void:
 	_close_dialog()
-	_set_page(home_page)
-	home_start.text = "开始游戏" if session == null else "继续游戏"
-	home_status.text = "已完成 %d / %d 关" % [cleared, levels.size()]
-	if layout_reset:
-		home_status.text += "\n第 %d 关布局更新，从该关开局继续。" % (level_index + 1)
-		home_status.text = home_status.text.strip_edges()
-	PixelLayout.update_home(pixel_nodes, cleared)
+	pixel_nodes.level_map.play_intro()
+
+
+func _home_target() -> int:
+	if session == null:
+		return 0
+	if session.won():
+		if _unlocked(level_index+1) and not completed_ids.has(levels[level_index+1].id):
+			return level_index+1
+		for i in levels.size():
+			if not completed_ids.has(levels[i].id) and _unlocked(i):
+				return i
+	return level_index
 
 
 func _show_levels() -> void:
 	var preserve := modal == "switch"
 	_close_dialog()
 	_set_page(levels_page)
-	var focus := level_index
-	if session != null and session.won() and _unlocked(level_index + 1):
-		if not completed_ids.has(levels[level_index + 1].id):
-			focus += 1
-	var id: String = levels[focus].id if session != null else ""
+	var route = pixel_nodes.level_map
+	route.skip_intro()
+	var focus := _home_target()
+	var id: String = levels[focus].id
 	var nodes := Catalog.map_nodes(levels, completed_ids, id)
-	pixel_nodes.level_map.set_progress(nodes, id, map_unlock and focus != level_index, preserve)
+	route.set_progress(nodes, id, map_unlock and focus == level_index + 1, preserve)
+	var caption := "开始游戏" if session == null else "继续游戏"
+	if session != null and session.won():
+		caption = "重新挑战" if cleared == levels.size() else "挑战下一关"
+	route.hud.action.configure(caption, route.progress.active)
+	if layout_reset:
+		route.notify("第 %d 关布局更新，已重置" % (level_index + 1))
 	map_unlock = false
 
 
@@ -183,16 +222,13 @@ func _set_page(page: VBoxContainer) -> void:
 		pixel_nodes.background.show()
 		pixel_nodes.background.stretch_mode = TextureRect.STRETCH_TILE
 		pixel_nodes.background.texture = PixelUI.texture("decor/background_tile.png")
-	for column in [home_page, levels_page, game_page]:
+	for column in [levels_page, game_page]:
 		column.visible = column == page
 	game_audio.set_music(page == game_page)
 
 
 func _start_or_continue() -> void:
-	if session == null:
-		_open_level(0, true)
-	else:
-		_resume_game(true)
+	_select_level(_home_target())
 
 
 func _resume_game(confirm := false) -> void:
@@ -304,10 +340,9 @@ func _next() -> void:
 	if _unlocked(level_index + 1):
 		_open_level(level_index + 1, true)
 	else:
-		for i in levels.size():
-			if not completed_ids.has(levels[i].id):
-				_open_level(i, true)
-				return
+		var target := _home_target()
+		if target != level_index:
+			_open_level(target, true)
 
 
 func _pause() -> void:
@@ -318,7 +353,7 @@ func _pause() -> void:
 	var actions := [
 		["继续", _resume_game.bind(true)],
 		["保存", _manual_save.bind(false)],
-		["保存并返回主菜单", _manual_save.bind(true)],
+		["保存并返回地图", _manual_save.bind(true)],
 	]
 	if not tutorials.available(levels[level_index], true).is_empty():
 		actions.insert(1, ["查看教学", _open_tutorial.bind(true)])
@@ -328,7 +363,7 @@ func _pause() -> void:
 func _manual_save(return_home: bool) -> void:
 	if _persist():
 		if return_home:
-			_show_home()
+			_show_levels()
 		else:
 			overlay_note.text = "已保存当前棋盘。"
 			PixelLayout.mark_dialog_warning(pixel_nodes, false)
@@ -663,12 +698,14 @@ func _back(quit_from_home := false) -> void:
 			_leave_result()
 		"pause":
 			_resume_game()
+		"settings":
+			_close_dialog()
 		"switch":
 			_show_levels()
 		_:
 			if game_page.visible:
 				_pause()
-			elif levels_page.visible:
-				_show_home()
+			elif pixel_nodes.level_map.intro.visible:
+				pixel_nodes.level_map.skip_intro()
 			elif quit_from_home:
 				get_tree().quit()

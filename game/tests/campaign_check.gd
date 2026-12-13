@@ -176,7 +176,7 @@ func run() -> void:
 	root.add_child(game)
 	await snap("home")
 	expect(game.levels.size() == 30 and game.pixel_nodes.level_map.markers.size() == 30, "30 campaign nodes")
-	expect(game.home_page.size.x <= root.size.x, "home fits")
+	expect(game.levels_page.size.x <= root.size.x, "home fits")
 	game._show_levels()
 	await snap("list")
 	expect(game.levels_page.size.x <= root.size.x and game.pixel_nodes.level_map.markers[29].disabled, "map fits and last locked")

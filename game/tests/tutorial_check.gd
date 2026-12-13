@@ -62,6 +62,7 @@ func checkpoint(name: String) -> void:
 func record() -> void:
 	for i in 190:
 		if i == 14:
+			game.pixel_nodes.level_map.skip_intro()
 			click(game.home_start)
 		if i == 108:
 			expect(game.tutorials.card.demo.success, "real-time win")
@@ -100,6 +101,7 @@ func run() -> void:
 	old_file.close()
 	await spawn()
 	expect(game.session != null and game.tutorials.read_ids.is_empty(), "existing v5 without guide field")
+	game.pixel_nodes.level_map.skip_intro()
 	click(game.home_start)
 	await process_frame
 	var card = game.tutorials.card

@@ -268,12 +268,12 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 	game.game_audio.cue_played.connect(func(cue: StringName) -> void: cues.append(cue))
 	await process_frame
 	_expect(not game.game_audio.music.playing, "Home is silent")
-	_expect(game.home_page.visible and game.session == null, "Fresh launch starts at the main menu")
+	_expect(game.levels_page.visible and game.session == null, "Fresh launch starts at the main menu")
 	game._show_levels()
 	_expect(not game.pixel_nodes.level_map.markers[0].disabled and game.pixel_nodes.level_map.markers[1].disabled and game.pixel_nodes.level_map.markers[4].disabled, "Fresh save only unlocks level 1")
 	game._select_level(4)
 	_expect(game.session == null and cues.is_empty(), "Locked level is rejected silently")
-	game._show_home()
+	game._show_levels()
 	_click_button(game.home_start)
 	_expect(cues == [&"confirm"] and game.game_audio.music.playing and game.game_audio.music.stream.loop,
 		"Starting plays one confirmation and starts looping music")
@@ -340,7 +340,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 		_expect(game.modal == "result" and game.cleared >= index + 1, "Clear shows results and unlocks the next level")
 		if demo:
 			await create_timer(1.05).timeout
-	game._show_home()
+	game._show_levels()
 	_expect(not game.game_audio.music.playing, "Leaving gameplay stops music")
 	game.queue_free()
 	await process_frame
@@ -350,8 +350,8 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 		cues.clear()
 		game.game_audio.cue_played.connect(func(cue: StringName) -> void: cues.append(cue))
 		game._start_or_continue()
-		_expect(game.modal == "result" and game.game_audio.ducked and cues == [&"confirm"],
-			"Loading a completed save opens the result without replaying its fanfare")
+		_expect(game.modal == "" and not game.session.won() and cues == [&"confirm"],
+			"Map starts next challenge without replaying fanfare")
 		game.queue_free()
 		await process_frame
 	_remove_save(path)
@@ -538,7 +538,7 @@ func _save_resume() -> void:
 	game._select_paper(Rules.ORANGE)
 	game._pause()
 	game._manual_save(true)
-	_expect(game.home_page.visible, "Save and return takes the player home")
+	_expect(game.levels_page.visible, "Save and return takes the player home")
 	game._show_levels()
 	game._select_level(0)
 	_expect(game.modal == "switch" and _key(game.session.state) == state, "Changing level asks before overwriting a run")
@@ -635,7 +635,7 @@ func _check_migration() -> void:
 		_write_legacy(path, 4, 4, [[0, 4, 0, -1, 0]], version)
 		var game = _test_game(path)
 		_expect(game.cleared == 0 and game.level_index == 0 and game.session.history.is_empty()
-			and game.home_status.text.contains("布局更新"), "Retired chapter restarts at the forest")
+			and game.pixel_nodes.level_map.message.contains("布局更新"), "Retired chapter restarts at the forest")
 		game.queue_free()
 		await process_frame
 	_remove_save(path)
