@@ -238,7 +238,8 @@ func _release(accept: bool) -> void:
 		var during := board.state.duplicate()
 		during.stacks = Renderer.lift_stacks(board.state.stacks, fold)
 		board.state = during
-		board.animation = fold
+		board.animation = fold.duplicate()
+		board.animation.state = fold.steps[0].state
 		board.configure_fold_timing(fold)
 		board.animation_time = 0.0
 		note.text = "折纸中"
@@ -284,12 +285,13 @@ func tick(delta: float) -> void:
 			board.animation = {}
 			board.state = session.state
 			note.text = "已折叠 · 共 %d 步" % session.actions.size()
-			if board.scissors.start(session):
+			if board.scissors.start(session.take_steps()):
+				board.state = board.scissors.shown_state
 				note.text = "剪刀正在沿格线前进"
 		board.queue_redraw()
 	elif board.scissors.active:
 		board.scissors.tick(delta)
-		board.state = session.state
+		board.state = board.scissors.shown_state if board.scissors.active else session.state
 		if not board.scissors.active:
 			note.text = "剪切停止 · 已剪 %d 段" % session.actions.back()[5]
 		board.queue_redraw()

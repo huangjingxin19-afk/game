@@ -24,7 +24,9 @@ var target := Vector2.ZERO
 var duration := 0.0
 var half_strokes := 0
 var initial_aperture := 1.0
-var session
+var shown_state := {}
+var _clip := {}
+var _index := 0
 # Material touched by this bite, retained while the freed edge settles.
 var lifted_colors := []
 var lip_vertex := Vector2i.ZERO
@@ -35,6 +37,9 @@ const RELAX_TIME := 0.37
 
 
 func park(state: Dictionary) -> void:
+	_clip = {}
+	_index = 0
+	shown_state = state
 	blocked_edge = Vector4i.ZERO
 	active = false
 	lifted_colors = []
@@ -47,30 +52,25 @@ func park(state: Dictionary) -> void:
 		aperture = 1.0
 
 
-func start(owner) -> bool:
-	session = owner
-	park(session.state)
-	var step: Dictionary = session.check_landing()
-	if step.is_empty():
+## Only the disposable visual copy changes while the jaws close.
+func start(steps: Array) -> bool:
+	if steps.is_empty() or steps.back().kind != "scissors":
 		return false
-	vertex = step.vertex
+	var clip: Dictionary = steps.back()
+	park(clip.before)
+	_clip = clip
+	shown_state = clip.before.duplicate()
+	shown_state.links = clip.before.links.duplicate(true)
+	vertex = clip.bites[0].vertex
 	active = true
-	approach = session.state.scissors.start
+	approach = shown_state.scissors.start
 	_next_approach()
 	return true
-
-
-func _blocked(at: Vector2i) -> bool:
-	return session.state.has("scissors") and (Links.blocked(session.state, at, direction) \
-		or (session.cut_blocker.is_valid() and session.cut_blocker.call(session.state, at, direction)))
 
 
 func _next_approach() -> void:
 	if approach == vertex:
 		_begin_feed()
-	elif _blocked(approach):
-		session.finish_cut()
-		active = false
 	else:
 		approach += direction
 		_travel("approach", Vector2(approach) - Vector2(direction) * TIP)
@@ -95,12 +95,7 @@ func _travel(label: String, destination: Vector2) -> void:
 
 
 func _begin_feed() -> void:
-	var step: Dictionary = session.next_cut()
-	if step.is_empty():
-		session.finish_cut()
-		active = false
-		return
-	vertex = step.vertex
+	vertex = _clip.bites[_index].vertex
 	_travel("advance", Vector2(vertex))
 
 
@@ -136,31 +131,31 @@ func tick(delta: float) -> void:
 			"advance":
 				previous_lifted_colors = lifted_colors if lip_vertex + direction == vertex else []
 				lip_vertex = vertex
-				lifted_colors = session.cut_cursor.colors.duplicate()
+				lifted_colors = _clip.bites[_index].colors.duplicate()
 				lip_front = 0.0
 				phase = "close"
 				elapsed = 0.0
 				duration = maxf(0.5 / maxf(0.05, frequency), (1.0 - TIP) / maxf(speed, 0.05))
 			"close":
-				blocked_edge = Links.wall_at(session.state, vertex + direction, direction)
-				if not session.advance_cut():
-					active = false
-				elif blocked_edge != Vector4i.ZERO or (not session.cut_cursor.is_empty() and session.next_cut().is_empty()):
-					session.finish_cut()
+				var bite: Dictionary = _clip.bites[_index]
+				for color in bite.colors:
+					shown_state.links[color].erase(bite.bond)
+				_index += 1
+				if _index < _clip.bites.size():
+					_begin_feed()
+				elif _clip.stop != "edge":
+					blocked_edge = _clip.edge
 					phase = "settle"
 					elapsed = 0.0
 					duration = RELAX_TIME
-				elif session.cut_cursor.is_empty():
-					# Free exit travel includes the projecting blade tip.
-					var extra := 0.98
-					if Links.wall_at(session.state, vertex + 2 * direction, direction) != Vector4i.ZERO:
-						extra = 1.0 - TIP
-					_travel("exit", Vector2(vertex + direction) + Vector2(direction) * extra)
 				else:
-					_begin_feed()
+					var extra := 1.0 - TIP if _clip.short_exit else 0.98
+					_travel("exit", Vector2(vertex + direction) + Vector2(direction) * extra)
 			"settle":
+				_clip = {}
 				active = false
 			"exit":
+				_clip = {}
 				aperture = 1.0
 				active = false
 

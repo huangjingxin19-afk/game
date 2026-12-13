@@ -26,7 +26,7 @@ static func from_chapters(chapters: Array) -> Array[Dictionary]:
 			var level: Dictionary = resource.to_level()
 			if (level.is_empty() or resource.id.is_empty() or not resource.id.is_valid_identifier()
 					or seen.has(resource.id) or resource.layout_revision < 1):
-				push_error("Invalid or duplicate level: " + resource.id)
+				push_error("Invalid or duplicate level: " + resource.id + " " + resource.device_error)
 				return []
 			seen[resource.id] = true
 			level.chapter_id = chapter.id

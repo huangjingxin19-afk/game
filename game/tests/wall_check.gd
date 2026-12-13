@@ -95,7 +95,7 @@ func scissors() -> void:
 	var layout := level.to_level()
 	var session := Session.new(layout)
 	var motion := Motion.new()
-	if not session.commit(session.preview(0, Vector2i(3,3), Vector2i.LEFT)) or not motion.start(session):
+	if not session.commit(session.preview(0, Vector2i(3,3), Vector2i.LEFT)) or not motion.start(session.take_steps()):
 		expect(false, "scissors start after legal fold")
 		return
 	motion.tick(100)

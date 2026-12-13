@@ -1,0 +1,49 @@
+extends RefCounted
+## Normalize both authoring formats before constructing the runtime grid.
+const Rules = preload("res://board/fold_rules.gd")
+const NONE := Vector2i(-1,-1)
+
+
+static func compile(level: Resource, state: Dictionary) -> Dictionary:
+	var spec := {"wall_segments":[], "turn_pivot":NONE, "turn_button":NONE,
+		"turn_clockwise":true, "cutter":NONE, "entry":NONE, "exit":NONE, "portal_owner":Rules.CYAN,
+		"scissors_start":NONE, "scissors_direction":Vector2i.RIGHT, "trigger_range":-1}
+	var ids := {}
+	var kinds := {}
+	for key in spec:
+		if not level.devices.is_empty() and level.get(key) != spec[key]:
+			return {"error":"devices 不能与旧机关字段混用，冲突字段 " + key}
+		if level.devices.is_empty():
+			spec[key] = level.get(key)
+	for device in level.devices:
+		if device == null or str(device.id).strip_edges().is_empty():
+			return {"error":"机关及其 ID 均不能为空"}
+		if ids.has(device.id):
+			return {"error":"机关 ID 重复 " + str(device.id)}
+		var kind: StringName = device.kind()
+		if kind != &"wall" and kinds.has(kind):
+			return {"error":"该机关当前只支持一个实例 " + str(kind)}
+		var issue: String = device.collect(spec)
+		if not issue.is_empty():
+			return {"error":str(device.id) + " " + issue}
+		ids[device.id] = kind
+		kinds[kind] = true
+
+	for cell in [spec.cutter, spec.entry, spec.exit]:
+		if cell != NONE and not Rules.Shape.is_valid_cell(state,cell):
+			return {"error":"机关越界或落入空洞 " + str(cell)}
+	if (spec.entry == NONE) != (spec.exit == NONE):
+		return {"error":"传送入口、出口需要成对配置"}
+	for key in ["cutter","portal_owner","entry","exit"]:
+		state[key] = spec[key]
+	if not Rules.Walls.configure(state, spec.wall_segments):
+		return {"error":"墙段无效或压住初始纸面"}
+	if not Rules.Turntable.configure(state, spec.turn_pivot, spec.turn_button, spec.turn_clockwise):
+		return {"error":"转盘区域或压板位置无效"}
+	if spec.scissors_start != NONE:
+		if spec.scissors_direction not in Rules.DIRECTIONS or spec.trigger_range < -1:
+			return {"error":"剪刀方向或感应距离无效"}
+		state = Rules.Links.configure(state, spec.scissors_start, spec.scissors_direction, spec.trigger_range)
+		if Rules.Links.range_to_edge(state) == 0:
+			return {"error":"剪刀起点或方向超出棋盘"}
+	return {"state":state, "ids":ids}

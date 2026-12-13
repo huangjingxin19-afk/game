@@ -1,0 +1,85 @@
+extends RefCounted
+## Physical bonds and non-local identity links shared by all paper mechanics.
+
+static func edge(a: Vector2i, b: Vector2i) -> Vector4i:
+	if b < a:
+		return Vector4i(b.x, b.y, a.x, a.y)
+	return Vector4i(a.x, a.y, b.x, b.y)
+
+
+static func component(links: Dictionary, start: Vector2i) -> Dictionary:
+	var seen := {start: true}
+	var pending := [start]
+	while not pending.is_empty():
+		var cell: Vector2i = pending.pop_back()
+		for key: Vector4i in links:
+			var a := Vector2i(key.x, key.y)
+			var b := Vector2i(key.z, key.w)
+			if a != cell and b != cell:
+				continue
+			var other := b if cell == a else a
+			if not seen.has(other):
+				seen[other] = true
+				pending.append(other)
+	return seen
+
+
+static func preserve_identity(links: Dictionary, cells: Array) -> void:
+	if cells.is_empty():
+		return
+	cells.sort()
+	var root: Vector2i = cells[0]
+	var seen := component(links, root)
+	for cell: Vector2i in cells:
+		if not seen.has(cell):
+			links[edge(root, cell)] = false
+			seen.merge(component(links, cell))
+
+
+static func initial_links(stacks: Dictionary) -> Array:
+	var links := [{}, {}]
+	for color in 2:
+		var cells := []
+		for cell: Vector2i in stacks:
+			if color not in stacks[cell]:
+				continue
+			cells.append(cell)
+			for d in [Vector2i.RIGHT, Vector2i.DOWN]:
+				if color in stacks.get(cell + d, []):
+					links[color][edge(cell, cell + d)] = true
+		preserve_identity(links[color], cells)
+	return links
+
+
+static func after_fold(before: Dictionary, after: Dictionary, color: int, moves: Array, piece: Dictionary) -> void:
+	var destinations := {}
+	var teleported := {}
+	for move: Dictionary in moves:
+		destinations[move.from] = move.final
+		if move.to != move.final:
+			teleported[move.from] = true
+	var links := {}
+	for key: Vector4i in before.links[color]:
+		var a := Vector2i(key.x, key.y)
+		var b := Vector2i(key.z, key.w)
+		var u: Vector2i = destinations.get(a, a)
+		var v: Vector2i = destinations.get(b, b)
+		if u == v or u.x < 0 or v.x < 0:
+			continue
+		var bond := edge(u, v)
+		var delta := (u - v).abs()
+		var physical: bool = before.links[color][key] and delta.x + delta.y == 1 \
+			and not teleported.has(a) and not teleported.has(b)
+		links[bond] = physical or links.get(bond, false)
+	var survivors := []
+	for cell: Vector2i in piece:
+		var target: Vector2i = destinations.get(cell, cell)
+		if target.x >= 0 and target not in survivors:
+			survivors.append(target)
+	preserve_identity(links, survivors)
+	after.links[color] = links
+
+
+static func crossing(vertex: Vector2i, d: Vector2i) -> Vector4i:
+	var cell := vertex + Vector2i(mini(d.x, 0), mini(d.y, 0))
+	return edge(cell, cell + (Vector2i.UP if d.x else Vector2i.LEFT))

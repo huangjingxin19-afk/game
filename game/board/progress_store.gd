@@ -3,7 +3,7 @@ extends RefCounted
 const Rules = preload("res://board/fold_rules.gd")
 const Session = preload("res://board/session.gd")
 const Catalog = preload("res://levels/catalog.gd")
-const VERSION := 5
+const VERSION := 6
 # Frozen v1-v4 positions, independent of the current chapter order.
 const LEGACY_IDS := ["level_001", "level_002", "level_003", "level_004", "level_005"]
 
@@ -64,7 +64,7 @@ func _read(source: String) -> Dictionary:
 	var id := ""
 	var revision := 1
 	var reset_layout := false
-	if version < VERSION:
+	if version < 5:
 		var cleared := _integer(decoded.get("cleared"), 0, LEGACY_IDS.size())
 		var old_index := _integer(decoded.get("level"), 0, mini(cleared, LEGACY_IDS.size()-1))
 		if old_index < 0 or cleared < 0:
@@ -122,12 +122,15 @@ func _read(source: String) -> Dictionary:
 		var dy := _integer(move[4], -1, 1)
 		if color < 0 or x < 0 or y < 0 or dx < -1 or dy < -1:
 			return {}
-		if not session.commit(session.preview(color, Vector2i(x, y), Vector2i(dx, dy))):
-			return {}
+		# v5 and earlier may contain a stroke interrupted mid-animation.
+		# v6 stores the complete count on commit; imported prefixes stay exact.
+		var count := -1
 		if move.size() == 6:
-			var count := _integer(move[5], 0, maxi(session.state.size.x, session.state.size.y))
-			if count < 0 or not session.replay_cut(count):
+			count = _integer(move[5], 0, maxi(session.state.size.x, session.state.size.y))
+			if count < 0:
 				return {}
+		if not session.replay(color, Vector2i(x,y), Vector2i(dx,dy), count):
+			return {}
 	if session.won() and not completed.has(id):
 		return {}
 	return result

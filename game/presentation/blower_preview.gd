@@ -58,7 +58,7 @@ func setup(way: int, level: int, variant: int, shape: int, space: int, theme := 
 		sample = Rules.Links.configure(Rules.new_state(Vector2i(7,6), cells + [other], []),
 			Vector2i.ZERO, DIRS[way])
 		sample.links[0].erase(Rules.Links.edge(origin, other))
-		cells = Rules.Links.component(sample.links[0], origin).keys()
+		cells = Rules.Paper.component(sample.links[0], origin).keys()
 		still[other] = [0]
 	state = Rules.new_state(Vector2i(7, 6), cells, [])
 	if themed:

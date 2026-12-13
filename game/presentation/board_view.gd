@@ -46,7 +46,7 @@ const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("
 const PushMotion = preload("res://presentation/blower/push_motion.gd")
 var push: PushMotion
 var rotor := preload("res://presentation/turntable_art.gd").new()
-var wall_art := preload("res://presentation/wall_art.gd").new()
+var layers := preload("res://presentation/mechanism_layers.gd").new()
 var wall_edge := Vector4i.ZERO
 var wall_time := -1.0
 var scissors := preload("res://presentation/scissor_motion.gd").new()
@@ -212,21 +212,9 @@ func _draw() -> void:
 		if visible_fold.has("entry_from"):
 			entry = Rules.NONE
 	_draw_goal_fills(stacks)
-	if state.has("scissors"):
-		if not scissors.visible:
-			scissors.park(state)
-		scissors.draw_half(self, false)
-	if rotor.active:
-		rotor.draw_moving()
-		stacks = rotor.turn.rest
-		if rotor.turn.carries:
-			entry = Rules.NONE
-	elif push != null and is_same(state, push.source) and animation.is_empty() and not lifting:
-		push.draw(self)
-	else:
-		_draw_papers(stacks)
-	if state.has("scissors"):
-		scissors.draw_seams(self, stacks)
+	var visible := layers.sheets(self, stacks, entry, lifting)
+	stacks = visible.stacks
+	entry = visible.entry
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
 	if chosen_layer != Rules.AUTO and animation.is_empty() and not lifting:
@@ -256,24 +244,14 @@ func _draw() -> void:
 			draw_rect(_cell_rect(preview.blocked_cell).grow(-3), RED, 2)
 	_draw_preview()
 	_draw_animation()
-	if state.has("turntable"):
-		rotor.foreground(stacks)
-	if state.has("scissors"):
-		scissors.draw_range(self)
-		scissors.draw_half(self, true)
+	layers.foreground(self, stacks)
 	if (lifting and not visible_fold.has("blocked_edge")) or (not animation.is_empty() and animation_time < animation_landing):
 		for cell: Vector2i in goals[0]:
 			_draw_goal_cell(cell, true, moving_decal_bounds)
 		for cell: Vector2i in goals[1]:
 			if not goals[0].has(cell):
 				_draw_goal_cell(cell, true, moving_decal_bounds)
-	if state.has("wall_edges"):
-		if push != null and push.impact_time >= 0.0 and push.impact_time <= 0.4:
-			wall_art.draw(self, push.blocked_edge, push.impact_time)
-		elif scissors.active and scissors.phase == "settle":
-			wall_art.draw(self, scissors.blocked_edge, scissors.elapsed)
-		else:
-			wall_art.draw(self, wall_edge, wall_time)
+	layers.obstacles(self)
 
 
 func apply_art(art: Resource) -> void:

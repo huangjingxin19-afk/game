@@ -170,7 +170,8 @@ func fold(color: int, cell: Vector2i, direction: Vector2i) -> void:
 	result.direction = direction
 	result.buried = Renderer.buried_cells(before,result)
 	board.state = before
-	board.animation = result
+	board.animation = result.duplicate()
+	board.animation.state = result.steps[0].state
 	board.configure_fold_timing(result)
 	board.animation_time = 0.0
 	fold_time = 0.0
@@ -210,10 +211,11 @@ func tick(delta: float) -> void:
 		if board.animation_time >= 1:
 			board.animation = {}
 			board.state = session.state
-			board.scissors.start(session)
+			if board.scissors.start(session.take_steps()):
+				board.state = board.scissors.shown_state
 	elif board.scissors.active:
 		board.scissors.tick(delta)
-		board.state = session.state
+		board.state = board.scissors.shown_state if board.scissors.active else session.state
 	else:
 		return
 	board.queue_redraw()

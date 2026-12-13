@@ -2,6 +2,7 @@ extends RefCounted
 ## Optional presentation for an already chosen paper, direction and distance.
 ## No trigger, move history or puzzle rules are owned by this object.
 const Rules = preload("res://board/fold_rules.gd")
+const Blower = preload("res://board/mechanisms/blower.gd")
 const Flow = preload("res://presentation/blower/flow_base.gd")
 const Tide = preload("res://presentation/blower/tide.gd")
 const Gust = preload("res://presentation/blower/gust.gd")
@@ -29,60 +30,25 @@ var source: Dictionary
 
 func prepare(state: Dictionary, theme: String, hit: Vector2i, direction: Vector2i,
 		grade: int, color: int) -> bool:
-	if color not in [Rules.AUTO, Rules.CYAN, Rules.ORANGE]:
+	if theme not in ["ocean", "sky"]:
 		return false
-	if theme not in ["ocean", "sky"] or direction not in Rules.DIRECTIONS or grade < 1 or grade > 3:
+	var plan := Blower.preview(state, hit, direction, grade, color)
+	if plan.is_empty():
 		return false
-	paper = Rules.paper_at(state, hit, color)
-	if paper not in [Rules.CYAN, Rules.ORANGE]:
-		return false
+	paper = plan.paper
+	cells = plan.cells
+	stationary = plan.stationary
+	distance = plan.distance
+	blocked_edge = plan.blocked_edge
+	var walls: Dictionary = state.get("wall_edges", {})
 	cell = hit
 	axis = Vector2(direction)
 	source = state
-	stationary = state.stacks.duplicate(true)
-	# Teleported cells retain their identity. Only explicit links split a sheet.
-	var linked := state.has("links")
-	var piece := Rules.Links.component(state.links[paper], hit) if linked else {}
-	for pos: Vector2i in state.stacks:
-		if not state.stacks[pos].has(paper) or (linked and not piece.has(pos)):
-			continue
-		cells[pos] = true
-		stationary[pos].erase(paper)
-		if stationary[pos].is_empty():
-			stationary.erase(pos)
-	# Resolve the whole sheet one step at a time. A wall can stop it before
-	# a farther hole or rim. Neither of those is a valid preview on its own.
-	var walls: Dictionary = state.get("wall_edges", {})
-	distance = grade
-	# In a tie, show the impact along the selected line of force.
-	var lanes: Array = cells.keys()
-	if not walls.is_empty():
-		lanes.sort_custom(func(a: Vector2i, b: Vector2i):
-			return a.distance_squared_to(hit) < b.distance_squared_to(hit))
-	for n in range(1, grade + 1):
-		if not walls.is_empty():
-			var moves := []
-			for pos: Vector2i in lanes:
-				moves.append({"from": pos, "to": pos + direction * n})
-			blocked_edge = Rules.Walls.first_hit(state, paper, moves)
-			if blocked_edge != Vector4i.ZERO:
-				distance = n - 1
-				break
-		for pos: Vector2i in cells:
-			if not Rules.Shape.can_land(state, pos + direction * n):
-				return false
 	flow = Tide.new() if theme == "ocean" else Gust.new()
 	flow.power = grade
 	if distance < grade:
 		flow.stop_after = distance
-	var upstream := hit - direction
-	while Rules.Shape.can_cross(state, upstream):
-		if walls.has(Rules.Walls.between(upstream, upstream + direction)):
-			return false
-		if state.stacks.has(upstream):
-			return false
-		flow.gap += 1
-		upstream -= direction
+	flow.gap = plan.gap
 	var tangent := Vector2i(direction.y, -direction.x)
 	# Only the contiguous exposed part of this edge lights up.
 	for sign_x in [-1, 1]:

@@ -40,7 +40,7 @@ func fixture(length: int, direction: Vector2i) -> Dictionary:
 
 func stroke(session: Session) -> void:
 	var motion := Motion.new()
-	if motion.start(session):
+	if motion.start(session.take_steps()):
 		motion.tick(100)
 
 
@@ -74,19 +74,23 @@ func run() -> void:
 			var level := fixture(length,direction)
 			var session := Session.new(level)
 			var turn := Vector2i.RIGHT if direction.x == 0 else Vector2i.DOWN
-			expect(session.commit(session.preview(0,Vector2i(1,1),turn)),"valid fold")
-			var landed := session.state
+			var candidate := session.preview(0,Vector2i(1,1),turn)
+			expect(session.commit(candidate),"valid fold")
+			var landed: Dictionary = candidate.steps.front().state
+			var committed := session.state.duplicate(true)
 			stroke(session)
 			expect(session.actions[0][5] == length,"actual length %s / %d" % [direction,length])
-			expect(session.state.stacks == landed.stacks,"area, color, layer order")
+			expect(session.state == committed and session.state.stacks == landed.stacks,"area, color, layer order")
 			expect(pieces(session.state) == 2,"split")
-			expect(not Motion.new().start(session),"no repeated trigger")
+			expect(not Motion.new().start(session.take_steps()),"no repeated trigger")
 			expect(session.undo() and session.state == level.state,"undo full cut")
 	var level := fixture(6,Vector2i.RIGHT)
 	var session := Session.new(level)
-	session.commit(session.preview(0,Vector2i(1,1),Vector2i.DOWN))
-	var landed := session.state
 	session.cut_blocker = func(_s,v,_d): return v.x == 3
+	var plan := session.preview(0,Vector2i(1,1),Vector2i.DOWN)
+	var landed: Dictionary = plan.steps.front().state
+	session.commit(plan)
+	expect(session.actions[0][5] == 3 and session.state != landed, "cut complete without animation")
 	stroke(session)
 	var partial := session.state
 	expect(partial.stacks == landed.stacks and pieces(partial) == 1,"partial cut remains one sheet")
@@ -110,9 +114,9 @@ func run() -> void:
 	var approach_level := fixture(3,Vector2i.LEFT)
 	approach_level.state.scissors.start.x = 6
 	var approach_session := Session.new(approach_level)
-	approach_session.commit(approach_session.preview(0,Vector2i(1,1),Vector2i.DOWN))
 	approach_session.cut_blocker = func(_s,v,_d): return v.x == 5
-	expect(not Motion.new().start(approach_session) and approach_session.actions.back()[5] == 0,"obstructed approach avoids empty stroke")
+	approach_session.commit(approach_session.preview(0,Vector2i(1,1),Vector2i.DOWN))
+	expect(not Motion.new().start(approach_session.take_steps()) and approach_session.actions.back()[5] == 0,"obstructed approach avoids empty stroke")
 	_sensor_checks()
 	_devices()
 	await _game_flow()
@@ -148,25 +152,25 @@ func _sensor_checks() -> void:
 	var travel := Session.new(level)
 	travel.commit(travel.preview(1, Vector2i.ZERO, Vector2i.RIGHT))
 	var animation := Motion.new()
-	expect(animation.start(travel), "start two-cell approach")
+	expect(animation.start(travel.take_steps()), "start two-cell approach")
 	var before := travel.state.duplicate(true)
 	var start_pos := animation.position
 	animation.tick(animation.duration * 0.5)
 	expect(animation.aperture < 0.8 and animation.position.x > start_pos.x, "close while approaching")
-	expect(travel.state == before and travel.actions[0][5] == 0, "approach cannot cut")
+	expect(travel.state == before and travel.actions[0][5] == 3 and animation.shown_state.links != before.links, "approach cannot cut")
 	animation.tick(animation.duration)
 	expect(animation.aperture > 0.95 and travel.state == before, "reopen in empty space")
 	animation.tick(10)
 	expect(not animation.active and animation.aperture == 1.0 and travel.actions[0][5] == 3, "exit open after real cuts")
 	var owner := Session.new(level)
-	expect(not Motion.new().start(owner), "no startup stroke")
+	expect(not Motion.new().start(owner.take_steps()), "no startup stroke")
 	var move := owner.preview(1, Vector2i.ZERO, Vector2i.RIGHT)
-	expect(not Motion.new().start(owner), "preview is inert")
-	expect(owner.commit(move) and owner.cut_cursor.is_empty(), "arm sensor until landing")
+	expect(not Motion.new().start(owner.take_steps()), "preview is inert")
+	expect(owner.commit(move) and pieces(owner.state) == 2, "commit includes stroke")
 	stroke(owner)
 	expect(owner.actions[0][5] == 3 and pieces(owner.state) == 2, "other color triggers beyond sensor")
 	save_roundtrip(owner, level)
-	expect(owner.undo() and not Motion.new().start(owner), "undo is inert")
+	expect(owner.undo() and not Motion.new().start(owner.take_steps()), "undo is inert")
 	var partial := Links.sever(exact, Links.entry(exact))
 	expect(Links.entry(partial).is_empty(), "intact edge beyond old slit is out of range")
 	partial.scissors.trigger_range = 4
@@ -178,12 +182,10 @@ func _sensor_checks() -> void:
 	stroke(outside)
 	expect(outside.actions[0][5] == 0 and pieces(outside.state) == 1, "outside stays idle")
 	var old := Session.new({"state":near,"goals":[[],[]]})
-	old.commit(old.preview(1,Vector2i.ZERO,Vector2i.RIGHT))
-	expect(old.replay_cut(3) and pieces(old.state) == 2, "replay ignores later sensor shortening")
+	expect(old.replay(1,Vector2i.ZERO,Vector2i.RIGHT,3) and pieces(old.state) == 2, "replay ignores later sensor shortening")
 	save_roundtrip(old, {"state":near,"goals":[[],[]]})
 	var legacy := Session.new(level)
-	legacy.commit(legacy.preview(1,Vector2i.ZERO,Vector2i.RIGHT))
-	expect(legacy.replay_cut(0) and not Motion.new().start(legacy), "legacy zero strokes stay zero")
+	expect(legacy.replay(1,Vector2i.ZERO,Vector2i.RIGHT,0) and not Motion.new().start(legacy.take_steps()), "legacy zero strokes stay zero")
 	save_roundtrip(legacy, level)
 	for device in ["portal","cutter"]:
 		var source := base.duplicate(true)
@@ -195,8 +197,8 @@ func _sensor_checks() -> void:
 			source.cutter = Vector2i(1,0)
 		var device_state := Links.configure(source, start, Vector2i.RIGHT, 3)
 		var test := Session.new({"state":device_state,"goals":[[],[]]})
-		test.commit(test.preview(1,Vector2i.ZERO,Vector2i.RIGHT))
 		test.cut_blocker = func(_s,v,_d): return v.x == 4
+		test.commit(test.preview(1,Vector2i.ZERO,Vector2i.RIGHT))
 		stroke(test)
 		expect(test.actions[0][5] == 1 and pieces(test.state) == 1, device + " then partial cut")
 		if device == "portal":
@@ -218,6 +220,9 @@ func _game_flow() -> void:
 	fold.direction = Vector2i.DOWN
 	game._play_fold(fold)
 	expect(game.animating and game.pause_button.disabled,"lock on release")
+	var immediate: Dictionary = game.store.load_progress()
+	expect(immediate.session.state == game.session.state and immediate.session.actions[0][5] == 3,
+		"quitting before first animation frame restores full blocked stroke")
 	var was_cutting := false
 	var locked := true
 	var deadline := Time.get_ticks_msec() + 10000
@@ -269,7 +274,8 @@ func _devices() -> void:
 	for y in [1,2]:
 		overlap = Links.sever(overlap,Links.segment(overlap,Vector2i(3,y)))
 	fold = Rules.resolve_fold(overlap,0,Vector2i(1,1),Vector2i.RIGHT)
-	expect(fold.valid and pieces(fold.state) == 1 and fold.state.stacks[Vector2i(3,1)] == [0],"same-color overlap joins both pieces")
+	expect(fold.valid and pieces(fold.steps.front().state) == 1 and fold.state.stacks[Vector2i(3,1)] == [0],"same-color overlap joins both pieces before cutting")
+	expect(fold.cut_count == 2 and pieces(fold.state) == 2, "rejoined edge triggers a new cut")
 	var cells := [Vector2i(0,2),Vector2i(0,3),Vector2i(2,2),Vector2i(2,3),Vector2i(1,2)]
 	state = Links.configure(Rules.new_state(Vector2i(7,6),cells,[]),Vector2i(0,3),Vector2i.RIGHT)
 	var first := Links.entry(state)
