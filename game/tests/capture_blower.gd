@@ -37,8 +37,10 @@ func run() -> void:
 	var board = game.board
 	for i in [1, 2]:
 		game.completed_ids[game.levels[i-1].id] = true
+		game.levels[i].art = preload("res://themes/ocean.tres") if i==1 else preload("res://themes/sky.tres")
+		game.levels[i].tutorial_ids = []
 		game._open_level(i)
-		board.state = Rules.new_state(board.state.size, [Vector2i(2,1),Vector2i(3,1),Vector2i(4,1)], [])
+		board.state = Rules.new_state(Vector2i(7,6), [Vector2i(2,1),Vector2i(3,1),Vector2i(4,1)], [])
 		board.goals = [[], []]
 		await process_frame
 		var name := "ocean" if i == 1 else "sky"

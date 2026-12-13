@@ -6,8 +6,8 @@ const Game = preload("res://scenes/game.tscn")
 const Catalog = preload("res://levels/catalog.gd")
 const Store = preload("res://board/progress_store.gd")
 const Renderer = preload("res://presentation/fold_renderer.gd")
-const SAMPLE_LEVELS := [0, 4]
-const START_CELLS := [Vector2i(2, 2), Vector2i(4, 0)]
+const SAMPLE_LEVELS := [5, 6]
+const START_CELLS := [Vector2i(0, 1), Vector2i(3, 1)]
 const DIRECTIONS := [Vector2.RIGHT, Vector2.LEFT]
 const MODES := ["1.0.11", "Slower", "Book page", "Size-aware"]
 const FPS := 60.0
@@ -39,8 +39,9 @@ func _run() -> void:
 	game = Game.instantiate()
 	game.store = Store.new(Catalog.all(), save_path)
 	root.add_child(game)
-	game.tutorials.read_ids["fold_goal"] = true
-	for i in 4:
+	for id in game.tutorials.guides:
+		game.tutorials.read_ids[id] = true
+	for i in 6:
 		game.completed_ids[game.levels[i].id] = true
 	var overlay := CanvasLayer.new()
 	root.add_child(overlay)
@@ -55,8 +56,8 @@ func _run() -> void:
 	controls.add_child(actions)
 	for i in MODES.size():
 		_button(modes, MODES[i], _set_mode.bind(i))
-	_button(actions, "Long strip", _set_sample.bind(0))
-	_button(actions, "Moving portal", _set_sample.bind(1))
+	_button(actions, "Corner", _set_sample.bind(0))
+	_button(actions, "Branches", _set_sample.bind(1))
 	_button(actions, "Replay", _replay.bind(1.0))
 	_button(actions, "Slow", _replay.bind(0.25))
 	var lighting := CheckButton.new()
@@ -259,10 +260,19 @@ func _verify() -> void:
 	for special in [{"cuts": [Vector2i.ZERO], "transfer_from": Rules.NONE},
 			{"cuts": [], "transfer_from": Vector2i.ZERO}]:
 		board.configure_fold_timing(special)
-		if board.animation_duration != Renderer.duration(special) or board.animation_landing != Renderer.FOLD_END:
+		var duration := Renderer.duration(special)
+		var landing := Renderer.FOLD_END
+		if board.themed_cutter() and not special.cuts.is_empty():
+			var travel := duration*landing
+			duration = travel+0.34
+			landing = travel/duration
+		if not is_equal_approx(board.animation_duration,duration) or not is_equal_approx(board.animation_landing,landing):
 			push_error("Special animation timing changed")
 			quit(1)
 			return
+	game.queue_free()
+	await process_frame
+	await create_timer(0.5).timeout
 	print("Verified book-page geometry, both gesture samples and animation timing")
 	quit()
 
@@ -328,17 +338,9 @@ func _verify_gestures() -> bool:
 	await process_frame
 	var board = game.board
 	var cell: Vector2i = START_CELLS[sample]
-	if sample == 0:
-		var setup: Dictionary = game.session.preview(Rules.CYAN, cell, Vector2i.RIGHT)
-		setup.paper = Rules.CYAN
-		setup.direction = Vector2i.RIGHT
-		game._play_fold(setup)
-		while game.animating:
-			await process_frame
-		cell = Vector2i(4, 2)
 	var steps: int = game.session.history.size()
 	var initial: Vector2 = DIRECTIONS[sample]
-	var next := Vector2.LEFT if sample == 0 else Vector2.DOWN
+	var next := Vector2.DOWN
 	game._touch(1, _point(0.0, initial, cell), true, false)
 	for i in range(1, 13):
 		game._drag(1, _point(1.2 * i / 12.0, initial, cell))

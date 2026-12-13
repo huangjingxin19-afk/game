@@ -1,9 +1,5 @@
 extends "res://presentation/board_view.gd"
-## Manual one-shot animation. Coordinates in the lab are local to the nozzle.
-const MeshRenderer = preload("res://presentation/blower/paper_mesh.gd")
 const THEMES := [preload("res://themes/ocean.tres"), preload("res://themes/sky.tres")]
-const ATLAS = preload("res://assets/board_pixel/blower.png")
-const SIZES: Array[int] = [40, 52, 60]
 const DIRS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const ORIGINS: Array[Vector2i] = [Vector2i(0, 3), Vector2i(3, 0), Vector2i(6, 3), Vector2i(3, 5)]
 const SHAPES := [
@@ -14,43 +10,30 @@ const SHAPES := [
 ]
 var facing := 0
 var power := 2
-var artwork := 1
 var gap := 1
 var elapsed := -1.0
-var axis := Vector2.RIGHT
-var across := Vector2.DOWN
-var anchor := Vector2.ZERO
-var still := {}
 var depth := 2
 var lift := 0.0
 var travel := 0.0
 var moving := 0.0
-var themed := false
 
 
 func tile() -> float:
-	if themed:
-		return maxf(1.0, floorf(minf(super.tile(), (size.x-74)/7.0)))
-	return floorf(minf(super.tile(), 46.0) / 2.0) * 2.0
+	return maxf(1.0, floorf(minf(super.tile(), (size.x-74)/7.0)))
 
 
-func setup(way: int, level: int, variant: int, shape: int, space: int, theme := -1) -> void:
-	themed = theme >= 0
-	apply_art(THEMES[theme] if themed else preload("res://themes/default.tres"))
+func setup(way: int, level: int, shape: int, space: int, theme: int) -> void:
+	apply_art(THEMES[theme])
 	facing = way
 	power = level
-	artwork = variant
-	axis = Vector2(DIRS[way])
-	across = axis.orthogonal()
+	var axis := Vector2(DIRS[way])
+	var across := axis.orthogonal()
 	depth = 2 if shape in [0, 2] else 1
-	# The original motor occupies a grid cell. Tide and gust enter from the rim.
-	var occupied := 0 if themed else 1
-	gap = mini(space, (7 if way % 2 == 0 else 6) - occupied - power - depth)
-	var origin := ORIGINS[way] + DIRS[way] * (occupied + gap)
+	gap = mini(space, (7 if way % 2 == 0 else 6) - power - depth)
+	var origin := ORIGINS[way] + DIRS[way] * gap
 	var cells := []
 	for offset: Vector2i in SHAPES[shape]:
 		cells.append(origin + Vector2i(axis * offset.x + across * offset.y))
-	still.clear()
 	var sample := {}
 	if shape == 3:
 		# Two adjacent pieces of the same color with their shared bond removed.
@@ -58,48 +41,31 @@ func setup(way: int, level: int, variant: int, shape: int, space: int, theme := 
 		sample = Rules.Links.configure(Rules.new_state(Vector2i(7,6), cells + [other], []),
 			Vector2i.ZERO, DIRS[way])
 		sample.links[0].erase(Rules.Links.edge(origin, other))
-		cells = Rules.Paper.component(sample.links[0], origin).keys()
-		still[other] = [0]
-	state = Rules.new_state(Vector2i(7, 6), cells, [])
-	if themed:
-		goals = [{}, {}]
-		if shape == 3:
-			state = sample
-			state.erase("scissors")
-		var ready_to_play := prepare_push(origin, DIRS[way], level)
-		assert(ready_to_play)
-		# Lab playback and frame capture supply their own clock.
-		push.paused = true
+		state = sample
+		state.erase("scissors")
+	else:
+		state = Rules.new_state(Vector2i(7,6), cells, [])
+	goals = [[], []]
+	var ready_to_play := prepare_push(origin, DIRS[way], level)
+	assert(ready_to_play)
+	push.paused = true
 	sample_time(-1)
 
 
 func contact() -> float:
-	if themed:
-		return push.flow.contact()
-	return 0.14 + gap * 0.11
+	return push.flow.contact()
 
 
 func duration() -> float:
-	if themed:
-		return push.flow.duration()
-	return contact() + 0.64 + 0.11 * power
+	return push.flow.duration()
 
 
 func sample_time(t: float) -> void:
-	if themed:
-		push.flow.sample_time(t)
-		elapsed = push.flow.elapsed
-		moving = push.flow.moving
-		travel = push.flow.travel
-		lift = push.flow.lift
-		queue_redraw()
-		return
-	elapsed = minf(t, duration())
-	var local := elapsed - contact()
-	var flight := 0.23 + 0.11 * power
-	moving = clampf((local - 0.11) / flight, 0.0, 1.0)
-	travel = smoothstep(0.0, 1.0, moving) * power
-	lift = smoothstep(0.0, 0.12, local) * (1.0 - smoothstep(flight + 0.11, flight + 0.29, local))
+	push.flow.sample_time(t)
+	elapsed = push.flow.elapsed
+	moving = push.flow.moving
+	travel = push.flow.travel
+	lift = push.flow.lift
 	queue_redraw()
 
 
@@ -118,90 +84,10 @@ func _landscape(y: float, height: float, first: int, rows: int) -> void:
 func _draw() -> void:
 	if state.is_empty() or tile() <= 0:
 		return
-	if themed:
-		# Preserve the skyline above the rim instead of hiding it behind the playfield.
-		var top := floorf(board_rect().position.y - 8)
-		var bottom := ceilf(board_rect().end.y + (36 if stage_art.id=="sky" else 18))
-		_landscape(0,top,48,52)
-		draw_texture_rect_region(stage_art.background, Rect2(0,top,size.x,bottom-top), Rect2(0,100,215,177))
-		_landscape(bottom, size.y-bottom, 277, 59)
-		super._draw()
-		return
-	_draw_board_surface(board_rect(), state.size)
-	anchor = _center(ORIGINS[facing]).round()
-	if not still.is_empty():
-		_draw_papers(still)
-	var offset := axis * roundf(travel * tile())
-	var intensity := smoothstep(0.0, 0.15, elapsed) * (1.0 - smoothstep(duration()-0.32, duration(), elapsed))
-	MeshRenderer.shadows(self, state.stacks, offset, lift, _surface)
-	_wind(intensity)
-	MeshRenderer.draw(self, state.stacks, offset, lift, _surface, 0, axis, anchor + axis * (gap+1) * tile(), moving)
-	_motor()
-
-
-func _motor() -> void:
-	var side: int = SIZES[artwork]
-	var recoil := roundf(1.5 * sin(PI * clampf(elapsed / 0.22, 0, 1)))
-	var pos := anchor - axis * recoil - Vector2.ONE * (side * 0.5)
-	# Align the barrel with the tile centre; grip hangs to one side.
-	pos += (Vector2.DOWN if facing % 2 == 0 else Vector2.RIGHT) * roundf(side * 0.115)
-	var t := maxf(0, elapsed)
-	var turns := (t - minf(t, 0.15) + pow(minf(t, 0.15), 2)/0.30
-		- pow(maxf(0, t-duration()+0.32), 2)/0.64) * (9 + power * 4)
-	var frame := int(turns) % 8
-	var src := Rect2(frame * 60, (artwork * 12 + facing * 3 + power - 1) * 60, side, side)
-	draw_texture_rect_region(ATLAS, Rect2(pos + Vector2(2,3), Vector2.ONE * side), src, Color("#62422d40"))
-	draw_texture_rect_region(ATLAS, Rect2(pos, Vector2.ONE * side), src)
-
-
-func _wind(strength: float) -> void:
-	var origin := anchor + axis * (SIZES[artwork] * 0.5 - 2)
-	var reach := (gap + travel + 0.5) * tile() - SIZES[artwork] * 0.5 + 2
-	if gap + travel > 0 and strength < 1.0:
-		_streak(origin, 0, 16, 0, 1, 0.48*(1.0-strength))
-	if strength <= 0.0:
-		return
-	var front := (reach + 14 * lift) * smoothstep(0.08, contact(), elapsed)
-	if front < 2:
-		return
-	for i in range(power + 1):
-		var phase := fposmod(elapsed * (2.1 + power * 0.45) + i * 0.37, 1.0)
-		var lane := (i - power * 0.5) * (18.0 / power)
-		var length := 28.0 + power * 5.0 + (i % 2) * 13.0
-		var period := length + 16.0
-		var head := phase * period
-		while head - length < front:
-			var start := maxf(0, head - length)
-			var end := minf(front, head)
-			if end > start + 2:
-				_streak(origin, start, end, lane, signf(lane) if head <= front else 0.0, strength)
-			head += period
-	_streak(origin, 0, minf(front, 18.0 + 4.0*sin(18*elapsed)), 0, 0, strength)
-
-
-func _streak(origin: Vector2, start: float, end: float, lane: float, curl: float, alpha: float) -> void:
-	var points := PackedVector2Array()
-	var base := origin + across * lane * 0.64
-	var radius := minf(5, (end - start) * 0.24) if curl else 0.0
-	for x in range(int(start), int(end-radius)+1):
-		points.append((base + axis*x + across * (1.65*sin(x*0.081-elapsed*11) + lane * 0.58 * smoothstep(0, 30, x))).round())
-	if radius > 0:
-		var center := points[-1] + across * curl * radius
-		for i in range(1, 17):
-			var a := i * 0.31
-			points.append((center + (axis*sin(a) - across*curl*cos(a))*radius*(1-i*0.025)).round())
-	for p in points:
-		draw_rect(Rect2(p-Vector2.ONE, Vector2(4,4)), Color(1,1,0.96,alpha*0.46))
-	for p in points:
-		draw_rect(Rect2(p, Vector2(2,2)), Color(0.13,0.68,0.66,alpha*0.76))
-
-
-# A continuous displacement field across the entire piece, including concave edges.
-func _surface(point: Vector2) -> Vector2:
-	var delta := point - anchor
-	var u := delta.dot(axis) / tile() - gap - 0.5
-	var v := delta.dot(across) / tile()
-	var lip := exp(-3.8*u) * (1.0 + 0.14*cos(3*v + elapsed*9))
-	var wave := sin(PI*moving) * sin(4.2*u - moving*7.0 + 0.45*v)
-	var height := (5 + 2*power)*lip + 2.5*wave + 3*sin(PI*moving)
-	return (point + lift * (axis * (7*lip + wave) + Vector2(0,-0.63+0.35*absf(axis.y))*height)).round()
+	# Preserve the skyline above the rim instead of hiding it behind the playfield.
+	var top := floorf(board_rect().position.y - 8)
+	var bottom := ceilf(board_rect().end.y + (36 if stage_art.id=="sky" else 18))
+	_landscape(0,top,48,52)
+	draw_texture_rect_region(stage_art.background, Rect2(0,top,size.x,bottom-top), Rect2(0,100,215,177))
+	_landscape(bottom, size.y-bottom, 277, 59)
+	super._draw()

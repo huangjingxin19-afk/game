@@ -6,27 +6,9 @@ const Gesture = preload("res://input/fold_gesture.gd")
 const Catalog = preload("res://levels/catalog.gd")
 const Store = preload("res://board/progress_store.gd")
 const HintTable = preload("res://board/hint_table.gd")
-const HintSolver = preload("res://tests/hint_solver.gd")
 const FoldRenderer = preload("res://presentation/fold_renderer.gd")
 const BoardFeedback = preload("res://presentation/board_feedback.gd")
 const Game = preload("res://scenes/game.tscn")
-const ROUTES := [
-	[[0, 3, 3, Vector2i.RIGHT], [0, 4, 4, Vector2i.UP]],
-	[[0, 2, 2, Vector2i.RIGHT], [1, 4, 5, Vector2i.LEFT]],
-	[[0, 2, 3, Vector2i.RIGHT], [0, 3, 4, Vector2i.DOWN], [0, 4, 4, Vector2i.RIGHT]],
-	[[1, 2, 4, Vector2i.LEFT], [1, 3, 3, Vector2i.DOWN], [1, 6, 4, Vector2i.UP]],
-	[[0, 1, 5, Vector2i.LEFT], [1, 2, 2, Vector2i.RIGHT],
-		[0, 1, 3, Vector2i.RIGHT], [1, 2, 3, Vector2i.RIGHT]],
-]
-const ALTERNATIVES := [
-	[[0, 4, 2, Vector2i.UP], [0, 3, 3, Vector2i.RIGHT]],
-	[[1, 4, 5, Vector2i.LEFT], [0, 2, 2, Vector2i.RIGHT]],
-	[[0, 3, 2, Vector2i.DOWN], [0, 4, 3, Vector2i.RIGHT], [0, 4, 4, Vector2i.RIGHT]],
-	[[1, 2, 4, Vector2i.LEFT], [1, 1, 4, Vector2i.DOWN], [1, 3, 3, Vector2i.DOWN]],
-	[[0, 1, 5, Vector2i.LEFT], [1, 2, 2, Vector2i.RIGHT], [1, 4, 3, Vector2i.UP],
-		[0, 1, 3, Vector2i.RIGHT], [1, 2, 3, Vector2i.RIGHT]],
-]
-
 var failures := 0
 var assertions := 0
 
@@ -45,7 +27,7 @@ func _run() -> void:
 		_book_landing_geometry()
 		_animation_turns()
 		_level_routes()
-		await _screen_routes([0, 1, 2, 3, 4], false)
+		await _screen_routes(range(Catalog.all().size()), false)
 		await _layer_selection()
 		await _screen_turn()
 		await _screen_cancel()
@@ -247,118 +229,25 @@ func _animation_turns() -> void:
 
 
 func _level_routes() -> void:
-	var levels := preload("res://tests/fixtures/original/legacy.gd").levels()
-	for i in ROUTES.size():
-		var index := Catalog.index_of(levels, Store.LEGACY_IDS[i])
-		_expect(index >= 0, "Original fixture exists")
-		if index < 0:
-			continue
-		var level := levels[index]
+	var levels := Catalog.all()
+	var table := HintTable.new(levels)
+	for i in levels.size():
+		var level: Dictionary = levels[i]
 		var session := Session.new(level)
-		var initial := _key(session.state)
-		var transfers := 0
-		var outlet_shifted := false
-		_check_opening(level, i)
-		for step: Array in ROUTES[i]:
-			var cell := _at(step[1], step[2])
-			_expect(Rules.paper_at(session.state, cell) == step[0], "Route is playable in auto mode")
-			var preview := session.preview(step[0], cell, step[3])
-			var before := _key(session.state)
-			_expect(session.commit(preview), "Route commits")
-			_expect(_key(session.state) == _key(preview.state), "Commit uses previewed result")
-			_expect(session.undo() and _key(session.state) == before, "Undo restores all state")
-			_expect(not session.commit(preview), "Stale previews cannot commit")
-			session.commit(session.preview(step[0], cell, step[3]))
-			if preview.transfer_from != Rules.NONE:
-				transfers += 1
-			elif transfers == 1 and i == 3:
-				for move: Dictionary in preview.moves:
-					outlet_shifted = outlet_shifted or move.from == level.state.exit
-		_expect(session.won(), "Level %d clears" % (i + 1))
-		if i == 2:
-			var legacy: Dictionary = load("res://tests/fixtures/cutter.tres").to_level()
-			_expect(_shortest(legacy) == 2, "Legacy cutter puzzle still clears")
-			legacy.state.cutter = Rules.NONE
-			_expect(_shortest(legacy) == -1, "Legacy puzzle requires cutter")
-		if i == 3:
-			_expect(transfers == 1 and session.state.entry == level.state.entry
-				and session.state.portal_owner == Rules.FIXED_PORTAL, "Fixed portal transfers without moving")
-			_expect(outlet_shifted, "The fourth level folds the transported cell away from the outlet")
-			_expect(_shortest(level, 0) == -1, "Level 4 requires its portal")
-		if i in [2, 3]:
-			_expect(_shortest(level, -1, [Vector2i.LEFT, Vector2i.RIGHT]) == -1
-				and _shortest(level, -1, [Vector2i.UP, Vector2i.DOWN]) == -1,
-				"Level %d requires switching fold axes" % (i + 1))
-		if i == 4:
-			_expect(transfers == 2, "The finale route uses two transfers")
-			var without_cut := level.duplicate(true)
-			without_cut.state.cutter = Rules.NONE
-			_expect(_shortest(without_cut) == 5, "Finale without cutter takes five")
-			_expect(_shortest(level, 1) == -1, "Finale cannot reach goal with at most one transfer")
-		var shortest := _shortest(level)
-		_expect(shortest == level.minimum, "Level %d minimum is %d" % [i + 1, level.minimum])
-		_check_alternative(level, i)
-		print("Level %d minimum: %d" % [i + 1, shortest])
+		for step in level.minimum:
+			var h := table.suggest(i,session.state,session.history)
+			_expect(h.has("cell"),level.id+" missing hint")
+			if not h.has("cell"):
+				break
+			var before := session.state
+			var preview := session.preview(h.paper,h.cell,h.direction)
+			_expect(session.commit(preview) and preview.state==session.state, "Preview matches committed state")
+			_expect(session.undo() and before==session.state,"Undo restores all state")
+			_expect(not session.commit(preview),"Stale previews cannot commit")
+			session.commit(session.preview(h.paper,h.cell,h.direction))
+		_expect(session.won(),level.id+" route")
 		session.restart()
-		_expect(_key(session.state) == initial and session.history.is_empty(), "Restart resets state and step count")
-
-
-func _check_alternative(level: Dictionary, index: int) -> void:
-	var alternative: Array = ALTERNATIVES[index]
-	var session := Session.new(level)
-	var visited := {HintTable.state_key(session.state): true}
-	for step: Array in alternative:
-		var result := session.preview(step[0], _at(step[1], step[2]), step[3])
-		_expect(session.commit(result), "Alternative fold is legal")
-		var key := HintTable.state_key(session.state)
-		_expect(not visited.has(key), "Alternative does not revisit a board")
-		visited[key] = true
-	_expect(session.won() and alternative.size() <= level.minimum + 2, "Alternative clears within two extra folds")
-	_expect(_creases(alternative) != _creases(ROUTES[index]), "Alternative changes crease sequence")
-	var table := HintTable.new([level])
-	var expected := HintSolver.new(level.state, level.goals).solve()
-	_expect(table.available(0)
-		and table.levels[0] == JSON.parse_string(JSON.stringify(expected)),
-		"Packaged hints for level %d match the current rules and layout" % (index + 1))
-	session.restart()
-	for remaining in range(level.minimum, 0, -1):
-		var suggestion := table.suggest(0, session.state, session.history)
-		_expect(suggestion.get("remaining") == remaining, "Hints report the shortest remaining route")
-		if not suggestion.has("paper"):
-			break
-		_expect(session.commit(session.preview(suggestion.paper, suggestion.cell, suggestion.direction)),
-			"Hint is an executable fold from the current board")
-	_expect(session.won(), "Following hints reaches the goal")
-
-
-func _creases(route: Array) -> Array[String]:
-	var creases: Array[String] = []
-	for step: Array in route:
-		var direction: Vector2i = step[3]
-		creases.append("%s:%s:%s" % [step[0], direction, step[2] if direction.x != 0 else step[1]])
-	return creases
-
-
-func _check_opening(level: Dictionary, index: int) -> void:
-	var clean_targets := true
-	var exposed := false
-	for targets in level.goals:
-		for cell in targets:
-			exposed = exposed or not level.state.stacks.has(cell)
-	var separate := true
-	for cell: Vector2i in level.state.stacks:
-		var stack: Array = level.state.stacks[cell]
-		separate = separate and stack.size() == 1
-		if index != 1 and stack.has(Rules.CYAN):
-			for direction: Vector2i in Rules.DIRECTIONS:
-				separate = separate and Rules.paper_at(level.state, cell + direction, Rules.ORANGE) == Rules.AUTO
-		if level.goals[Rules.CYAN].has(cell) or level.goals[Rules.ORANGE].has(cell):
-			clean_targets = false
-	_expect(separate, "Opening paper is unstacked and separated outside the tidal puzzle")
-	if index in [0, 2]:
-		_expect(exposed, "Single sheet opens with a visible empty target")
-	if index == 3:
-		_expect(clean_targets, "Opening leaves every target clear")
+		_expect(session.state==level.state and session.history.is_empty(),"Restart")
 
 
 func _key(state: Dictionary) -> String:
@@ -368,36 +257,6 @@ func _key(state: Dictionary) -> String:
 	for cell: Vector2i in cells:
 		fields.append("%d,%d:%s" % [cell.x, cell.y, str(state.stacks[cell])])
 	return "|".join(fields)
-
-
-func _shortest(level: Dictionary, transfer_limit: int = -1, directions := Rules.DIRECTIONS) -> int:
-	var frontier := [[level.state, 0]]
-	var seen := {_key(level.state) + ":0": true}
-	var depth := 0
-	while not frontier.is_empty():
-		var following := []
-		for item: Array in frontier:
-			var state: Dictionary = item[0]
-			if Rules.matches(state, level.goals):
-				return depth
-			for cell: Vector2i in state.stacks:
-				for paper: int in state.stacks[cell]:
-					for direction: Vector2i in directions:
-						var move := Rules.resolve_fold(state, paper, cell, direction)
-						if not move.valid:
-							continue
-						var count: int = item[1]
-						if transfer_limit >= 0 and move.transfer_from != Rules.NONE:
-							count += 1
-						if transfer_limit >= 0 and count > transfer_limit:
-							continue
-						var key := _key(move.state) + ":" + str(count)
-						if not seen.has(key):
-							seen[key] = true
-							following.append([move.state, count])
-		frontier = following
-		depth += 1
-	return -1
 
 
 func _screen_routes(indices: Array, demo: bool) -> void:
@@ -429,18 +288,19 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 					"Next-level confirmation preserves the active music stream")
 		await process_frame
 		_expect(game.level_index == index and game.game_page.visible, "Next unlocked level opens")
-		_expect(game.board.uses_scenery() == (index < 3)
-			and game.pixel_nodes.background.visible == (index >= 3), "Scene and default background switch together")
-		_expect((game.hint_button.get_theme_stylebox("normal") is StyleBoxEmpty) == (index < 3),
-			"Scene plaques reset when returning to a default chapter")
-		if index == 3:
-			_expect(not game.pixel_nodes.has("paper_bar") and not game.pixel_nodes.has("guide_label"), "Orange-only level hides the paper selector")
-		if demo:
-			await create_timer(0.85).timeout
-		for step: Array in ROUTES[index]:
-			var point: Vector2 = game.board.board_rect().position + (Vector2(_at(step[1], step[2])) + Vector2(0.5, 0.5)) * game.board.tile()
-			var start: Vector2 = game.board.get_global_transform_with_canvas() * point
-			var end: Vector2 = start + Vector2(step[3]) * game.board.tile() * 0.4
+		_expect(game.board.uses_scenery() and not game.pixel_nodes.background.visible and game.board.stage_art.id=="forest", "Forest theme")
+		_expect(game.hint_button.get_theme_stylebox("normal") is StyleBoxEmpty,"Forest plaques")
+		_expect(not game.pixel_nodes.has("paper_bar") and not game.pixel_nodes.has("guide_label"),"No obsolete selector")
+		for step in game.levels[index].minimum:
+			var h: Dictionary = game.hint_table.suggest(index,game.session.state,game.session.history)
+			var start: Vector2 = game.board.get_global_transform_with_canvas()*game.board._center(h.cell)
+			var end: Vector2 = start + Vector2(h.direction) * game.board.tile() * 0.4
+			var stack: Array = game.session.state.stacks[h.cell]
+			for tap in stack.size():
+				if (game.selection if game.selection in stack else stack.back())==h.paper:
+					break
+				_send_touch(start,true)
+				_send_touch(start,false)
 			_send_touch(start, true)
 			await process_frame
 			var motion := InputEventScreenDrag.new()
@@ -458,11 +318,18 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 				_expect(is_equal_approx(game.board.animation_duration, 0.329)
 					and is_equal_approx(game.board.animation_duration * game.board.animation_landing, 0.245),
 					"Ordinary fold uses the book timing in the game scene")
+			elif game.board.themed_cutter() and fold.transfer_from == Rules.NONE:
+				var travel := FoldRenderer.duration(fold)*FoldRenderer.FOLD_END
+				_expect(is_equal_approx(game.board.animation_duration,travel+0.34)
+					and is_equal_approx(game.board.animation_landing,travel/(travel+0.34)), "Forest clip timing")
 			else:
 				_expect(is_equal_approx(game.board.animation_duration, FoldRenderer.duration(fold))
 					and game.board.animation_landing == FoldRenderer.FOLD_END,
 					"Device fold keeps its original timing")
-			await create_timer(0.50).timeout
+			while game.animating:
+				await process_frame
+			await process_frame
+			await process_frame
 			if game.session.won():
 				var reward := &"all_clear" if index == game.levels.size() - 1 else &"level_clear"
 				_expect(cues.count(reward) == 1 and cues.count(&"goal") == 0 and cues.back() == reward,
@@ -491,30 +358,27 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 func _layer_selection() -> void:
 	var path := _test_save_path()
 	var game = _test_game(path)
-	_clear_first(game, 1)
-	game._open_level(1)
+	_clear_first(game, 6)
+	game._open_level(6)
 	await process_frame
-	_expect(game.session.commit(game.session.preview(0, Vector2i(1, 1), Vector2i.RIGHT)), "Create tidal overlap")
-	game._refresh()
-	var point: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(3, 2))
+	var point: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(2,1))
 	var before := _key(game.session.state)
 	_send_touch(point, true)
-	_expect(game.gesture.paper == Rules.CYAN, "Top sheet starts the drag")
+	_expect(game.gesture.paper == Rules.ORANGE, "Top sheet starts the drag")
 	_send_touch(point, false)
-	_expect(game.selection == Rules.ORANGE and game.store.load_progress().paper == Rules.ORANGE, "Tap selects and saves lower sheet")
+	_expect(game.selection == Rules.CYAN and game.store.load_progress().paper == Rules.CYAN, "Tap selects and saves lower sheet")
 	_send_touch(point, true)
-	_expect(game.gesture.paper == Rules.ORANGE, "Next drag uses lower sheet")
+	_expect(game.gesture.paper == Rules.CYAN, "Next drag uses lower sheet")
 	_send_touch(point, false, true)
-	_expect(game.selection == Rules.ORANGE, "Cancel does not toggle")
+	_expect(game.selection == Rules.CYAN, "Cancel does not toggle")
 	_send_touch(point, true)
 	_send_touch(point, false)
-	_expect(game.selection == Rules.CYAN and before == _key(game.session.state) and game.session.history.size() == 1, "Tap again without changing board or moves")
-	point = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(5, 3))
+	_expect(game.selection == Rules.ORANGE and before == _key(game.session.state) and game.session.history.is_empty(), "Tap again without changing board or moves")
+	point = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(1, 1))
 	_send_touch(point, true)
-	_expect(game.selection == Rules.AUTO and game.gesture.paper == Rules.ORANGE, "Single sheet resets selection")
+	_expect(game.selection == Rules.AUTO and game.gesture.paper == Rules.CYAN, "Single sheet resets selection")
 	_send_touch(point, false)
-	game._undo()
-	_expect(game.session.history.is_empty(), "One undo restores the opening")
+
 	game.queue_free()
 	await process_frame
 	_remove_save(path)
@@ -523,10 +387,10 @@ func _layer_selection() -> void:
 func _screen_turn() -> void:
 	var path := _test_save_path()
 	var game = _test_game(path)
-	_clear_first(game, 2)
-	game._open_level(2)
+	_clear_first(game, 5)
+	game._open_level(5)
 	await process_frame
-	var center: Vector2 = game.board.board_rect().position + Vector2(1.5, 1.5) * game.board.tile()
+	var center: Vector2 = game.board.board_rect().position + Vector2(0.5, 1.5) * game.board.tile()
 	var point: Vector2 = game.board.get_global_transform_with_canvas() * center
 	var offset: float = game.board.tile() * 0.45
 	var drag := InputEventScreenDrag.new()
@@ -582,7 +446,7 @@ func _screen_cancel() -> void:
 	var game = _test_game(path)
 	game._start_or_continue()
 	await process_frame
-	var center: Vector2 = game.board.board_rect().position + Vector2(2.5, 2.5) * game.board.tile()
+	var center: Vector2 = game.board.board_rect().position + Vector2(1.5, 1.5) * game.board.tile()
 	var point: Vector2 = game.board.get_global_transform_with_canvas() * center
 	var end: Vector2 = point + Vector2.RIGHT * game.board.tile() * 0.40
 	for cancellation in ["touch", "background", "back"]:
@@ -640,10 +504,11 @@ func _audio_feedback() -> void:
 func _save_resume() -> void:
 	var path := _test_save_path()
 	var game = _test_game(path)
-	_clear_first(game, 4)
-	game._open_level(4)
-	for step: Array in ROUTES[4].slice(0, 2):
-		game.session.commit(game.session.preview(step[0], _at(step[1], step[2]), step[3]))
+	_clear_first(game, 8)
+	game._open_level(8)
+	for step in 2:
+		var h: Dictionary = game.hint_table.suggest(8,game.session.state,game.session.history)
+		game.session.commit(game.session.preview(h.paper,h.cell,h.direction))
 	var state := _key(game.session.state)
 	var prior := _key(game.session.history.back())
 	game._select_paper(Rules.ORANGE)
@@ -661,10 +526,10 @@ func _save_resume() -> void:
 	corrupt.close()
 	game = _test_game(path)
 	game._start_or_continue()
-	_expect(game.level_index == 4 and game.cleared == 4 and game.selection == Rules.ORANGE,
+	_expect(game.level_index == 8 and game.cleared == 8 and game.selection == Rules.ORANGE,
 		"Reload restores unlock progress and selection from backup")
 	_expect(_key(game.session.state) == state and game.session.history.size() == 2,
-		"Backup restores layer order, portal, and move history")
+		"Backup restores layer order, gates, and move history")
 	game._undo()
 	_expect(_key(game.session.state) == prior, "Undo still works after reopening")
 	game.store.path = path + "/missing/invalid"
@@ -697,7 +562,9 @@ func _check_hints() -> void:
 	_expect(FileAccess.get_file_as_string(path) == saved and _key(game.session.state) == opening
 		and game.session.history.is_empty(), "Hints do not move the board, count steps, or save")
 
-	var step: Array = ALTERNATIVES[0][0]
+	_clear_first(game,1)
+	game._open_level(1)
+	var step := [0,3,3,Vector2i.LEFT]
 	var fold: Dictionary = game.session.preview(step[0], _at(step[1], step[2]), step[3])
 	fold.paper = step[0]
 	fold.direction = step[3]
@@ -715,12 +582,12 @@ func _check_hints() -> void:
 	for cell: Vector2i in game.session.state.stacks:
 		for direction: Vector2i in Rules.DIRECTIONS:
 			var result: Dictionary = game.session.preview(Rules.CYAN, cell, direction)
-			if result.valid and not game.hint_table.levels[0].has(HintTable.state_key(result.state)):
+			if result.valid and not game.hint_table.levels[1].has(HintTable.state_key(result.state)):
 				dead = result
 				break
 		if not dead.is_empty():
 			break
-	_expect(not dead.is_empty(), "Level one has an unreachable-goal example")
+	_expect(not dead.is_empty(), "Level two has an unreachable-goal example")
 	if not dead.is_empty():
 		game.session.commit(dead)
 		game._refresh()
@@ -740,33 +607,13 @@ func _check_hints() -> void:
 
 func _check_migration() -> void:
 	var path := _test_save_path()
-	_write_legacy(path, 0, 3, [[0, 2, 2, 1, 0]])
-	var game = _test_game(path)
-	_expect(game.cleared == 3 and game.level_index == 0 and game.session.history.is_empty()
-		and game.home_status.text.contains("布局更新"), "Legacy saves on changed boards retain progress and show the reset notice")
-	game.queue_free()
-	await process_frame
-	_write_legacy(path, 1, 4, [[0, 1, 1, 1, 0]], 2)
-	game = _test_game(path)
-	_expect(game.cleared == 4 and game.level_index == 1 and game.session.history.is_empty()
-		and game.home_status.text.contains("布局更新"), "Version 2 saves on redesigned boards reset only the board")
-	game.queue_free()
-	await process_frame
-	_write_legacy(path, 0, 4, [[0, 2, 2, 1, 0]], 2)
-	game = _test_game(path)
-	_expect(game.cleared == 4 and game.level_index == 0 and game.session.history.is_empty() and game.home_status.text.contains("布局更新"),
-		"Version 2 first-level progress survives the layout reset")
-	game.queue_free()
-	await process_frame
-	_write_legacy(path, 4, 4, [[0, 4, 0, -1, 0], [1, 1, 1, 1, 0]])
-	game = _test_game(path)
-	_expect(game.cleared == 4 and game.level_index == 4 and game.session.history.size() == 2
-		and game.session.state.entry == _at(2, 3), "Fifth level restores the legacy board and history")
-	game._start_or_continue()
-	game._undo()
-	_expect(game.session.history.size() == 1, "Legacy fifth-level undo remains usable")
-	game.queue_free()
-	await process_frame
+	for version in [1,2,3,4]:
+		_write_legacy(path, 4, 4, [[0, 4, 0, -1, 0]], version)
+		var game = _test_game(path)
+		_expect(game.cleared == 0 and game.level_index == 0 and game.session.history.is_empty()
+			and game.home_status.text.contains("布局更新"), "Retired chapter restarts at the forest")
+		game.queue_free()
+		await process_frame
 	_remove_save(path)
 
 
@@ -784,12 +631,11 @@ func _clear_first(game, count: int) -> void:
 
 func _test_game(path: String) -> Control:
 	var game = Game.instantiate()
-	var original := preload("res://tests/fixtures/original/legacy.gd").levels()
-	game.levels = original
-	game.store = Store.new(original, path)
+	game.store = Store.new(game.levels, path)
 	root.add_child(game)
 	# The route suite exercises returning players. tutorial_check.gd covers first launch.
-	game.tutorials.read_ids["fold_goal"] = true
+	for id in game.tutorials.guides:
+		game.tutorials.read_ids[id] = true
 	return game
 
 

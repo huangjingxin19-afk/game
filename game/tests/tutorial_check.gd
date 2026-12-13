@@ -28,7 +28,6 @@ func expect(ok: bool, note: String) -> void:
 
 func spawn() -> void:
 	game = Game.instantiate()
-	game.levels = preload("res://tests/fixtures/original/legacy.gd").levels()
 	game.store = Store.new(game.levels, path)
 	root.add_child(game)
 	await process_frame
@@ -71,11 +70,11 @@ func record() -> void:
 		if i == 142:
 			click(game.tutorials.card.continue_button)
 		if i == 157:
-			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(2,2)),true)
+			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(1,1)),true)
 		if i >= 158 and i <= 170:
 			var motion := InputEventScreenDrag.new()
 			motion.index = 1
-			motion.position = game.board.get_global_transform_with_canvas() * (game.board._center(Vector2i(2,2)) + Vector2.RIGHT * game.board.tile() * (i-157)/14.0)
+			motion.position = game.board.get_global_transform_with_canvas() * (game.board._center(Vector2i(1,1)) + Vector2.RIGHT * game.board.tile() * (i-157)/14.0)
 			root.push_input(motion,true)
 		if i == 171:
 			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(3,2)),false)
@@ -108,11 +107,11 @@ func run() -> void:
 	expect(game.modal == "tutorial" and card.visible, "first entry")
 	expect(card.get_global_rect().encloses(card.continue_button.get_global_rect()),"visible primary button")
 	expect(card.get_global_rect().encloses(card.close_button.get_global_rect()),"visible close button")
-	expect(game.board.tutorial_cell == Vector2i(2,2), "original arrow retained")
+	expect(game.board.tutorial_cell == Vector2i(1,1), "forest arrow retained")
 	expect(game.pause_button.disabled and game.hint_button.disabled, "controls locked")
 	var snapshot: Dictionary = game.session.state.duplicate(true)
 	var saved := FileAccess.get_file_as_string(path)
-	var point: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(2,2))
+	var point: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(1,1))
 	touch(point,true)
 	expect(not game.gesture.active,"touch isolation")
 	game._restart()
@@ -159,7 +158,7 @@ func run() -> void:
 	game._start_or_continue()
 	await process_frame
 	expect(game.modal == "", "reload read flag")
-	var fold: Dictionary = game.session.preview(0,Vector2i(2,2),Vector2i.RIGHT)
+	var fold: Dictionary = game.session.preview(0,Vector2i(0,1),Vector2i.RIGHT)
 	fold.paper = 0
 	fold.direction = Vector2i.RIGHT
 	await game._play_fold(fold)
@@ -201,13 +200,12 @@ func run() -> void:
 	invalid.steps[0].start = Vector2i.ZERO
 	expect(not Player.new().prepare(invalid),"invalid step rejected")
 	var multi = sample.duplicate(true)
-	multi.example.board_size = Vector2i(7,6)
-	multi.example.cyan.assign(game.levels[0].state.stacks.keys())
-	multi.example.cyan_goal.assign(game.levels[0].goals[0])
+	multi.example = preload("res://levels/forest/forest_002.tres")
 	multi.steps[0].start = Vector2i(2,2)
+	multi.steps[0].direction = Vector2i.LEFT
 	var next = multi.steps[0].duplicate()
-	next.start = Vector2i(3,3)
-	next.direction = Vector2i.UP
+	next.start = Vector2i(1,0)
+	next.direction = Vector2i.DOWN
 	multi.steps.append(next)
 	var sequence := Player.new()
 	expect(sequence.prepare(multi) and sequence.clips.size()==2 and sequence.clips[1].fold.clear,"multi-step example")
@@ -217,7 +215,7 @@ func run() -> void:
 	await process_frame
 	click(game.tutorials.card.continue_button)
 	expect(game.modal == "" and game.store.load_progress().read_guides.has("fold_goal"),"primary action")
-	game.completed_ids["level_001"] = true
+	game.completed_ids[game.levels[0].id] = true
 	game._open_level(1)
 	game._pause()
 	expect(game.modal == "pause" and game.overlay_actions.get_child_count()==3,"no empty replay button")

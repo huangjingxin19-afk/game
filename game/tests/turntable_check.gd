@@ -100,11 +100,12 @@ func check_sky() -> void:
 
 func capture() -> void:
 	var game = Game.instantiate()
-	game.levels = preload("res://tests/fixtures/original/legacy.gd").levels()
 	game.store = Store.new(game.levels,path)
 	root.add_child(game)
 	for i in [1,2]:
 		game.completed_ids[game.levels[i-1].id] = true
+		game.levels[i].art = preload("res://themes/ocean.tres") if i==1 else preload("res://themes/sky.tres")
+		game.levels[i].tutorial_ids = []
 		var level := fixture(i==2)
 		var scene: Dictionary = game.levels[i]
 		var art = scene.art

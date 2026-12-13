@@ -1,6 +1,6 @@
 # 关卡与章节配置
 
-正式关卡顺序由 catalog.gd 的 CHAPTERS 和各章资源内的 levels 数组决定。正式目录只登记 forest 章节，十关统一使用森林背景与棋盘。旧五关与旧提示已移入 tests/fixtures/original，供独立回归测试使用，导出排除 tests。关卡编号随顺序生成，永久 ID 不随编号、标题或目录改变。
+正式关卡顺序由 catalog.gd 的 CHAPTERS 和各章资源内的 levels 数组决定。正式目录只登记 forest 章节，十关统一使用森林背景与棋盘。旧五关和提示已[归档至 GitHub](https://github.com/huangjingxin19-afk/game/tree/archive/original-five)，不再放入本地关卡或测试目录。关卡编号随顺序生成，永久 ID 不随编号、标题或目录改变。
 
 ## 增加一关
 
@@ -52,4 +52,4 @@ godot --path game --audio-driver Dummy --fixed-fps 30 --resolution 430x820 --scr
 
 - v6 延用 v5 的 current_level_id、layout_revision、completed_levels、paper、moves 和教学已读记录。剪刀关每步第六项是本步实际剪切段数。v5 可能只完成部分演出，v6 在动画前已写入最终段数。两者只重放记录的段数，包括零段，旧档另存后也不补剪。v1 至 v4 的下标按原五关对应表转换。布局变化只重置当前局的动作，保留完成记录。新增前置关后，若原来未完成的当前关被锁定，继续游戏会切到第一道未完成的关卡。
 - 地图调用 Catalog.map_nodes(levels, completed_ids, current_id) 获取有序节点。每个节点提供永久 ID、全局下标、章节 ID、章节内序号、主题 ID、标题、难度和完成、解锁、当前状态。玩家可重玩已完成的关和进入第一道未完成的关。地图布点和路线绘制留给后续页面。
-- tests/forest_check.gd 验证森林十关和机关对照。tests/check.gd 验证旧五关的固定路线和备选解法。tests/campaign_check.gd 先检查正式资源，再在内存构建三章共 30 个一步关，演练章节切换、进度与棋盘形状。调试关卡不会写入正式目录或使用玩家存档。带窗口运行并追加 -- --capture=绝对目录 可在 430×820 下保存截图。
+- tests/forest_check.gd 验证森林十关和机关对照。tests/check.gd 验证森林十关的操作、动画与存档恢复。tests/campaign_check.gd 先检查正式资源，再在内存构建三章共 30 个一步关，演练章节切换、进度与棋盘形状。调试关卡不会写入正式目录或使用玩家存档。带窗口运行并追加 -- --capture=绝对目录 可在 430×820 下保存截图。

@@ -401,14 +401,6 @@ func _tutorial_cell() -> Vector2i:
 	if levels[level_index].id == "forest_001" and session.history.is_empty():
 		board.tutorial_direction = Vector2i.RIGHT
 		return Vector2i(1,1)
-	if levels[level_index].id != "level_001" or levels[level_index].layout_revision != 2 or session.state.has("scissors"):
-		return Rules.NONE
-	if session.history.is_empty():
-		board.tutorial_direction = Vector2i.RIGHT
-		return Vector2i(2, 2)
-	if session.actions.size() == 1 and session.actions[0][1] == 2 and session.actions[0][3] == 1:
-		board.tutorial_direction = Vector2i.UP
-		return Vector2i(3, 3)
 	return Rules.NONE
 
 

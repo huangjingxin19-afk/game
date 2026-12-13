@@ -8,7 +8,7 @@ var levels: Array = []
 
 
 static func path_for(level: Dictionary) -> String:
-	return level.get("hint_directory",DIRECTORY) + level.id + ".json"
+	return DIRECTORY + level.id + ".json"
 
 
 func _init(catalog: Array = Catalog.all()) -> void:

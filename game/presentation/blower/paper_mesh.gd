@@ -1,5 +1,5 @@
 extends RefCounted
-## Both the classic motor and themed gusts use the same deformed paper mesh.
+## Tides and gusts use the same deformed paper mesh.
 
 
 static func shadows(board, cells: Dictionary, offset: Vector2, lift: float, surface: Callable) -> void:
