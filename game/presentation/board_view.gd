@@ -179,7 +179,9 @@ func tile() -> float:
 	var grid: Vector2i = state.get("size", Vector2i(7, 6))
 	# Leave room for the skyline and foreground without changing grid hit testing.
 	var reserve := minf(188.0, size.y * 0.34) if uses_scenery() else 16.0
-	return minf((size.x - 16.0) / grid.x, (size.y - reserve) / grid.y)
+	# Keep short forest puzzles at the five-column scale without adding cells.
+	var columns := maxi(5, grid.x) if uses_scenery() and stage_art.id == "forest" else grid.x
+	return minf((size.x - 16.0) / columns, (size.y - reserve) / grid.y)
 
 
 func board_rect() -> Rect2:

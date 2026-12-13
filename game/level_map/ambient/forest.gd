@@ -1,5 +1,18 @@
 extends RefCounted
 
+# Small stepped silhouettes sit in the clearings beside the trail.
+static func hills(c) -> void:
+	for p: Vector2 in [Vector2(9,176),Vector2(207,355),Vector2(26,493)]:
+		if not c.in_view(p.y,28):
+			continue
+		for i in range(-34,35,2):
+			var h := maxi(0,22 - 2*floori(absf(i)*0.34))
+			if h > 0:
+				c.bar(p.x+i,p.y-h,2,h,"a5bf8c")
+			var ridge := maxi(0,15 - 2*floori(absf(i-10)*0.28))
+			if ridge > 0:
+				c.bar(p.x+i,p.y-ridge,2,ridge,"9bb680")
+
 static func paint(c, t: float) -> void:
 	for p: Vector2 in [Vector2(8,10),Vector2(177,41),Vector2(38,-90),Vector2(156,-49),
 			Vector2(14,310),Vector2(197,340),Vector2(9,390),Vector2(182,310)]:

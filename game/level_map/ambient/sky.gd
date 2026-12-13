@@ -1,6 +1,8 @@
 extends RefCounted
 
 static func paint(c, phase: float) -> void:
+	c.prop(10, 74 + 9*sin(phase), -1675)
+	c.prop(4, 135 + 5*sin(phase+1), -1619)
 	for x in [3,35,71,100,142,177,213]:
 		c.prop(4, x+6*sin(phase+x/34.0), -891+5*sin(x/22.0)+2*sin(phase+x/18.0))
 	for p: Vector2 in [Vector2(17,-963),Vector2(205,-1093),Vector2(8,-1244),

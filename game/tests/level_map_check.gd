@@ -74,6 +74,9 @@ func run() -> void:
 	touch(first,false)
 	expect(game.game_page.visible and game.level_index == 0 and not route.is_processing(),"open by touch")
 	if game.session != null:
+		await process_frame
+		await process_frame
+		expect(game.board.board_rect().size.x <= (game.board.size.x-16)*0.801, "first board cell cap")
 		if game.modal == "tutorial":
 			game.tutorials.close()
 		var hint = game.hint_table.suggest(0,game.session.state,game.session.history)
@@ -87,6 +90,8 @@ func run() -> void:
 		await snap("unlocked")
 		click(route.markers[1].get_global_rect().get_center())
 		expect(game.level_index == 1 and game.game_page.visible,"open by mouse")
+		await process_frame
+		expect(game.board.board_rect().size.x <= (game.board.size.x-16)*0.801, "second board cell cap")
 		for i in range(1,10):
 			if game.modal == "tutorial":
 				game.tutorials.close()
@@ -119,6 +124,16 @@ func run() -> void:
 		expect(saved.completed.size() == 10 and saved.level == 9, "save references real levels only")
 		root.size = Vector2i(430,960)
 		await snap("tall")
+		route.apply_insets(Vector4(0,42,0,20))
+		expect(route.size.is_equal_approx(game.size), "insets leave full map area")
+		expect(route.stage.clip_contents and route.stage.position.y >= 42, "route clipped below HUD")
+		expect(is_equal_approx(route.stage.get_global_rect().end.y,route.size.y), "route fills tall window")
+		expect(route.view_height > 410 and route.back.global_position.y >= 42, "more map on tall screens")
+		route.camera.move_to(10000)
+		route._place()
+		expect(route.markers[0].visible and route.camera.offset < 110, "dynamic bottom")
+		click(route.locate.get_global_rect().get_center())
+		expect(route.markers[9].visible, "locate with inset")
 		expect(root.get_visible_rect().encloses(route.markers[9].get_global_rect()), "tall window")
 	game.queue_free()
 	await process_frame

@@ -115,10 +115,7 @@ func _apply_safe_area() -> void:
 	layout_margin.add_theme_constant_override("margin_top", 16 + int(insets.y))
 	layout_margin.add_theme_constant_override("margin_right", 18 + int(insets.z))
 	layout_margin.add_theme_constant_override("margin_bottom", 20 + int(insets.w))
-	levels_page.offset_left = insets.x
-	levels_page.offset_top = insets.y
-	levels_page.offset_right = -insets.z
-	levels_page.offset_bottom = -insets.w
+	pixel_nodes.level_map.apply_insets(insets)
 	PixelLayout.inset_dialog(pixel_nodes, insets)
 	tutorials.card.apply_insets(insets)
 
