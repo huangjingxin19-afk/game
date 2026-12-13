@@ -19,7 +19,7 @@ func cancel(board: Control, final_state: Dictionary) -> void:
 
 
 func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, frame: Callable,
-		release := {}, on_lock := Callable()) -> bool:
+		release := {}, on_lock := Callable(), on_cue := Callable()) -> bool:
 	_generation += 1
 	var token := _generation
 	playing = true
@@ -62,11 +62,19 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 			"vine":
 				board.vine.active = step.indices
 				board.vine.phase = 0.0
+				if on_cue.is_valid():
+					on_cue.call(&"plate_press")
 				while board.vine.phase < 1.0:
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
 						return false
+					var previous: float = board.vine.phase
 					board.vine.phase += board.get_process_delta_time()/0.86
+					if on_cue.is_valid():
+						if previous < board.vine.TRAVEL_START and board.vine.phase >= board.vine.TRAVEL_START:
+							on_cue.call(&"vine_travel")
+						if previous < board.vine.SINK_START and board.vine.phase >= board.vine.SINK_START:
+							on_cue.call(&"log_sink")
 					board.queue_redraw()
 				board.vine.reset()
 			"turn":

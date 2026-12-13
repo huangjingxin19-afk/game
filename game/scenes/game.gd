@@ -232,6 +232,8 @@ func _finish_tutorial(replay: bool) -> void:
 func _select_paper(paper: int) -> void:
 	if animating or modal != "":
 		return
+	if paper != Rules.AUTO and selection != paper:
+		game_audio.play_cue(&"paper_layer")
 	selection = paper
 	pixel_nodes.toast.hide()
 	if lift_tween and lift_tween.is_valid():
@@ -268,6 +270,7 @@ func _undo() -> void:
 	if not animating and modal == "":
 		_cancel()
 		if session.undo():
+			game_audio.play_cue(&"paper_undo")
 			pixel_nodes.toast.hide()
 			selection = Rules.AUTO
 			board.scissors.park(session.state)
@@ -493,6 +496,9 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			var result := candidate
 			if accepted and result.get("valid", false):
 				_play_fold(result)
+			elif accepted and result.get("reason","") == "wall":
+				game_audio.play_cue(&"wood_block")
+				_cancel(true)
 			elif tap and session.state.stacks.get(cell, []).size() > 1:
 				_cancel()
 				var layers: Array = session.state.stacks[cell]
@@ -603,7 +609,7 @@ func _play_fold(result: Dictionary) -> void:
 	during.stacks = FoldRenderer.lift_stacks(before.stacks, result)
 	if result.has("entry_from"):
 		during.entry = Rules.NONE
-	if not await playback.play(board, steps, during, result, _frame, release, _refresh):
+	if not await playback.play(board, steps, during, result, _frame, release, _refresh, game_audio.play_cue):
 		if not playback.playing and is_inside_tree():
 			_refresh()
 		return
@@ -619,7 +625,8 @@ func _play_fold(result: Dictionary) -> void:
 
 func _frame(fraction: float) -> void:
 	if not board.animation.is_empty() and fraction > 0.0:
-		BoardFeedback.play_feedback(game_audio, board.animation, board.animation_time, fraction, board.animation_landing)
+		BoardFeedback.play_feedback(game_audio, board.animation, board.animation_time, fraction, board.animation_landing,
+			str(board.stage_art.id) if board.stage_art != null else "")
 	board.animation_time = fraction
 	board.queue_redraw()
 

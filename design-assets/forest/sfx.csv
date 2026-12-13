@@ -1,10 +1,10 @@
 ﻿批次,音效,建议文件名,时长（ms）,场景,建议触发点,声音设计,播放限制,状态,作者及授权,备注
-优先,倒木碰撞,wood_block.wav,90–150,第 4 关起,松手时被倒木阻挡,木块轻叩，带一点纸边回弹,替代普通无效声,已制作待试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 140 ms，−11.5 dBFS；接入见 sfx-integration.md
-优先,切换纸层,paper_layer.wav,60–100,第 7 关重点,轻点重叠格，实际切换成功,两张薄纸错开，轻而清晰,自动恢复选纸时静音,已制作待试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 95 ms，−11.5 dBFS；接入见 sfx-integration.md
-优先,压板下沉,plate_press.wav,100–160,第 8–10 关,压板首次激活，演出起点,苔藓石板轻扣，短而沉,持续压住或移开不重播,已制作待试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 155 ms，−13.5 dBFS；接入见 sfx-integration.md
-优先,藤蔓传导,vine_travel.wav,340–400,第 8–10 关,演出约 140 ms，光点出发,两三片叶子依次拂过，亮度微升,避免旋律抢占目标提示声,已制作待试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 392 ms，−12.5 dBFS；接入见 sfx-integration.md
-优先,倒木沉降,log_sink.wav,280–340,第 8–10 关,演出约 520 ms，倒木开始下沉,木质摩擦，收尾轻扣,多段墙同时开启只响一次,已制作待试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 327 ms，−11.5 dBFS；接入见 sfx-integration.md
-优先,撤销,paper_undo.wav,90–150,全章,成功恢复上一步,纸边弹回，尾端微微上扬,无可撤销动作时静音,已制作待试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 140 ms，−11.5 dBFS；接入见 sfx-integration.md
+优先,倒木碰撞,wood_block.wav,90–150,第 4 关起,松手时被倒木阻挡,木块轻叩，带一点纸边回弹,替代普通无效声,已接入待真机试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 140 ms，−11.5 dBFS；接入见 sfx-integration.md
+优先,切换纸层,paper_layer.wav,60–100,第 7 关重点,轻点重叠格，实际切换成功,两张薄纸错开，轻而清晰,自动恢复选纸时静音,已接入待真机试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 95 ms，−11.5 dBFS；接入见 sfx-integration.md
+优先,压板下沉,plate_press.wav,100–160,第 8–10 关,压板首次激活，演出起点,苔藓石板轻扣，短而沉,持续压住或移开不重播,已接入待真机试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 155 ms，−13.5 dBFS；接入见 sfx-integration.md
+优先,藤蔓传导,vine_travel.wav,340–400,第 8–10 关,演出约 140 ms，光点出发,两三片叶子依次拂过，亮度微升,避免旋律抢占目标提示声,已接入待真机试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 392 ms，−12.5 dBFS；接入见 sfx-integration.md
+优先,倒木沉降,log_sink.wav,280–340,第 8–10 关,演出约 520 ms，倒木开始下沉,木质摩擦，收尾轻扣,多段墙同时开启只响一次,已接入待真机试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 327 ms，−11.5 dBFS；接入见 sfx-integration.md
+优先,撤销,paper_undo.wav,90–150,全章,成功恢复上一步,纸边弹回，尾端微微上扬,无可撤销动作时静音,已接入待真机试听,本项目程序化合成，game/tools/forest_sfx.py,单次 WAV；实测 140 ms，−11.5 dBFS；接入见 sfx-integration.md
 试听后补,起折摩擦,paper_lift.wav,60–100,全章,手势首次形成有效折叠预览,指腹带起纸角的轻擦声,同一手势转向或抖动不重复,待制作,,
 试听后补,无效折叠,fold_invalid.wav,50–90,全章，重点第 5 关,有明确折叠方向，松手因缺口或越界等被拒绝,闷而短的软弹，避免警报音,撞墙、轻点、主动取消及拖出棋盘时静音,待制作,,
 试听后补,请求提示,ui_hint.wav,80–140,全章,显示起手格、方向或建议撤销时,柔和的木琴单音，短于目标提示,两段提示共用，无响应时静音,待制作,,
@@ -15,9 +15,9 @@
 界面与教学,保存成功,ui_save_ok.wav,160–240,暂停菜单,手动保存成功，含保存并返回,纸页压平后一点清亮尾音,自动保存成功静音，切到主页仍能听完,待制作,,单次 WAV
 界面与教学,保存失败,ui_save_fail.wav,180–300,手动或自动保存,写入失败且显示警告,柔和双音下行，避免刺耳,连续失败只提醒一次，成功后重置,待制作,,单次 WAV
 界面与教学,教学卡片翻页,ui_guide_page.wav,100–180,多卡教学,点击下一条并切换到另一张卡片,薄纸掀页带短尾,卡内动画循环、跳过和末页关闭不播,待制作,,单次 WAV
-三主题裁刀,咔嚓夹,cut_forest.wav,100–160,森林,夹口合拢,干脆的木夹弹扣，叠一层纸纤维断裂声,以现有裁切声作对照，突出夹子的咬合感,已制作待试听,本项目程序化合成，game/tools/theme_cutter_sfx.py,单次 WAV；实测 150 ms，−10.0 dBFS；接入见 theme-cutter-sfx-integration.md
-三主题裁刀,吞纸贝,cut_ocean.wav,140–220,浅海,贝壳闭合,圆润的贝壳轻碰，跟一颗水泡,短尾，避免与海浪推进混淆,已制作待试听,本项目程序化合成，game/tools/theme_cutter_sfx.py,单次 WAV；实测 185 ms，−11.5 dBFS；接入见 theme-cutter-sfx-integration.md
-三主题裁刀,碎纸雷云,cut_sky.wav,130–210,天空,闪电击中纸角,细小电火花加纸片脆裂声,控制高频和低频，不使用长雷鸣,已制作待试听,本项目程序化合成，game/tools/theme_cutter_sfx.py,单次 WAV；实测 170 ms，−10.0 dBFS；接入见 theme-cutter-sfx-integration.md
+三主题裁刀,咔嚓夹,cut_forest.wav,100–160,森林,夹口合拢,干脆的木夹弹扣，叠一层纸纤维断裂声,以现有裁切声作对照，突出夹子的咬合感,已接入待真机试听,本项目程序化合成，game/tools/theme_cutter_sfx.py,单次 WAV；实测 150 ms，−10.0 dBFS；接入见 theme-cutter-sfx-integration.md
+三主题裁刀,吞纸贝,cut_ocean.wav,140–220,浅海,贝壳闭合,圆润的贝壳轻碰，跟一颗水泡,短尾，避免与海浪推进混淆,已接入待真机试听,本项目程序化合成，game/tools/theme_cutter_sfx.py,单次 WAV；实测 185 ms，−11.5 dBFS；接入见 theme-cutter-sfx-integration.md
+三主题裁刀,碎纸雷云,cut_sky.wav,130–210,天空,闪电击中纸角,细小电火花加纸片脆裂声,控制高频和低频，不使用长雷鸣,已接入待真机试听,本项目程序化合成，game/tools/theme_cutter_sfx.py,单次 WAV；实测 170 ms，−10.0 dBFS；接入见 theme-cutter-sfx-integration.md
 三主题独立 BGM,森林遗迹,bgm_forest.ogg,75000–100000,森林,进入森林棋局,木琴、尼龙弦和稀疏拨奏，温暖平稳,避免与木墙、压板使用相同节奏重音,待制作,,循环 OGG
 三主题独立 BGM,浅海浮台,bgm_ocean.ogg,80000–110000,海洋,进入海洋棋局,柔和电钢琴、流动分解和弦与缓慢起伏的低音,给海浪和气泡留空间，不铺持续浪声,待制作,,循环 OGG
 三主题独立 BGM,云端秘境,bgm_sky.ogg,75000–105000,天空,进入天空棋局,气声木管、轻弦和少量钟琴，旋律留白,避开风声频段，勿与目标提示音撞音,待制作,,循环 OGG

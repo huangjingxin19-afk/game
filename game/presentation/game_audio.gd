@@ -7,6 +7,12 @@ const MUSIC_VOLUME := -18.0
 const RESULT_MUSIC_VOLUME := -27.0
 const SFX_POOL_SIZE := 8
 const EFFECTS := {
+	&"wood_block": [preload("res://assets/fold_audio/wood_block.wav"), -11.0],
+	&"paper_layer": [preload("res://assets/fold_audio/paper_layer.wav"), -11.0],
+	&"plate_press": [preload("res://assets/fold_audio/plate_press.wav"), -11.0],
+	&"vine_travel": [preload("res://assets/fold_audio/vine_travel.wav"), -11.0],
+	&"log_sink": [preload("res://assets/fold_audio/log_sink.wav"), -11.0],
+	&"paper_undo": [preload("res://assets/fold_audio/paper_undo.wav"), -11.0],
 	&"settle": [preload("res://assets/fold_audio/paper_settle.wav"), -11.0],
 	&"cut": [preload("res://assets/fold_audio/paper_cut.wav"), -11.0],
 	&"portal": [preload("res://assets/fold_audio/portal.wav"), -11.0],
@@ -16,6 +22,8 @@ const EFFECTS := {
 	&"all_clear": [preload("res://assets/fold_audio/ui_all_clear.wav"), -9.0],
 }
 
+# Optional variants are loaded once. The generic cut remains available in partial builds.
+var cutter_streams := {}
 var music := AudioStreamPlayer.new()
 var effects: Array[AudioStreamPlayer] = []
 var next_effect := 0
@@ -24,6 +32,12 @@ var music_fade: Tween
 
 
 func _ready() -> void:
+	for cue in [&"cut_forest", &"cut_ocean", &"cut_sky"]:
+		var path := "res://assets/fold_audio/%s.wav" % cue
+		if ResourceLoader.exists(path):
+			var stream := load(path) as AudioStream
+			if stream != null:
+				cutter_streams[cue] = stream
 	music.bus = &"Music"
 	music.stream = MUSIC
 	music.volume_db = MUSIC_VOLUME
@@ -67,6 +81,12 @@ func duck_music(enabled: bool) -> void:
 
 
 func play_cue(cue: StringName) -> void:
+	if cue not in EFFECTS and cue not in cutter_streams:
+		if not String(cue).begins_with("cut_"):
+			push_error("Unknown sound: " + str(cue))
+			return
+		cue = &"cut"
+	var settings: Array = EFFECTS[&"cut" if cue in cutter_streams else cue]
 	var slot := next_effect
 	for offset in effects.size():
 		var index := (next_effect + offset) % effects.size()
@@ -75,9 +95,8 @@ func play_cue(cue: StringName) -> void:
 			break
 	var player := effects[slot]
 	next_effect = (slot + 1) % effects.size()
-	var settings: Array = EFFECTS[cue]
 	player.stop()
-	player.stream = settings[0]
+	player.stream = cutter_streams.get(cue, settings[0])
 	player.volume_db = settings[1]
 	player.play()
 	cue_played.emit(cue)

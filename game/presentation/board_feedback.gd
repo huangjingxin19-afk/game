@@ -3,12 +3,21 @@ extends RefCounted
 const Rules = preload("res://board/fold_rules.gd")
 const PORTAL := Color("#765399")
 const FLASH := [Color("#408b64"), Color("#b9662f"), Color("#8967aa"), Color("#b58931")]
+const CUT_CUES := {
+	"default": &"cut_forest", "forest": &"cut_forest",
+	"ocean": &"cut_ocean", "sky": &"cut_sky",
+}
+const BITE_PHASE := 0.30 # First fully closed frame in ThemeCutter.draw.
 const EXIT_MATCH_PHASE := 0.84
 
 
-static func play_feedback(audio: Node, fold: Dictionary, previous: float, current: float, landing: float) -> void:
-	if previous < landing and current >= landing:
-		audio.play_cue(&"settle" if fold.cuts.is_empty() else &"cut")
+static func play_feedback(audio: Node, fold: Dictionary, previous: float, current: float, landing: float, theme_id := "") -> void:
+	var cue: StringName = &"settle" if fold.cuts.is_empty() else CUT_CUES.get(theme_id, &"cut")
+	var impact := landing
+	if not fold.cuts.is_empty() and theme_id in CUT_CUES:
+		impact = lerpf(landing, 1.0, BITE_PHASE)
+	if previous < impact and current >= impact:
+		audio.play_cue(cue)
 	if fold.transfer_from != Rules.NONE and previous < 0.77 and current >= 0.77:
 		audio.play_cue(&"portal")
 

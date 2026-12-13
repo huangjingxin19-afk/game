@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TRAVEL_START := 0.16
+const SINK_START := 0.60
 const INK := Color("615339")
 const GOLD := Color("ffdf7c")
 const MOSS := Color("769352")
@@ -15,7 +17,7 @@ func reset() -> void:
 func depth(state: Dictionary, edge: Vector4i) -> float:
 	for i in active:
 		if edge in state.plates[i].edges:
-			return smoothstep(0.60,1.0,phase)
+			return smoothstep(SINK_START,1.0,phase)
 	return 0.0
 
 
@@ -54,7 +56,7 @@ func draw(board: Control) -> void:
 				var bend := Vector2(end.x,p.y)
 				var at := p.lerp(bend,f).lerp(bend.lerp(end,f),f)
 				at = (at+Vector2(sin(f*TAU)*u,cos(f*TAU)*u)).snapped(Vector2.ONE*u)
-				var lit := absf(f-clampf((t-0.16)/0.46,0,1))<0.12 and t>0.15
+				var lit := absf(f-clampf((t-TRAVEL_START)/0.46,0,1))<0.12 and t>0.15
 				board.draw_rect(Rect2(at-Vector2.ONE*u,Vector2.ONE*2*u),GOLD if lit else MOSS)
 				if j%12==0:
 					var dir := 1 if j%24==0 else -1
