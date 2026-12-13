@@ -10,11 +10,14 @@
 
 [吹风机试验台](game/tests/blower_lab.tscn)用 F6 单独运行，能切换潮涌、阵风和原版机身。[演示与接入说明](design-assets/blower.md)包含正式棋盘的调用方式。五关未配置风浪机关。
 
-在项目根目录运行自动化测试
+[格线墙试验台](game/tests/wall_lab.tscn)用 F6 单独运行，能切换森林倒木、浅海礁脊和天空断崖，试折纸张或演示剪刀与风浪受阻。[实机动图与墙段配置](design-assets/walls.md)。五个正式关卡保持原布局。
+
+在项目根目录按功能选择测试
 
 ```sh
 godot --headless --path game --script res://tests/check.gd
 godot --headless --path game --script res://tests/blower_check.gd
+godot --headless --path game --script res://tests/wall_check.gd
 ```
 
 [关卡配置、主题资源与存档迁移](game/levels/README.md)

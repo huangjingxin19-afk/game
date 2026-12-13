@@ -18,8 +18,8 @@ func sample_time(t: float) -> void:
 	var a = elapsed-contact()
 	var flight = 0.34+power*0.06
 	moving = clampf((a-0.12)/flight, 0, 1)
-	travel = smoothstep(0, 1, moving)*power
 	lift = smoothstep(0, 0.12, a)*(1-smoothstep(flight+0.12, flight+0.34, a))
+	set_travel(smoothstep(0, 1, moving)*power)
 
 
 func surface(p: Vector2) -> Vector2:

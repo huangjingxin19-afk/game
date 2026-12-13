@@ -33,8 +33,8 @@ func sample_time(t: float) -> void:
 	var m = clampf((local_time-0.035)/flight, 0, 1)
 	# Short acceleration, long glide. Only the paper covers the exact integer distance.
 	moving = 1.0-pow(1.0-m, 2.6)*(1.0+2.6*m)
-	travel = moving*power
 	lift = smoothstep(0.0, 0.12, local_time)*(1.0-smoothstep(flight*0.39, flight+0.09, local_time))
+	set_travel(moving*power)
 	surge = smoothstep(-0.035, 0.21, t)*(1.0-smoothstep(0.54, 1.38, local_time))
 	impact = smoothstep(-0.01, 0.14, local_time)*(1.0-smoothstep(0.22, 0.68, local_time))
 	release = smoothstep(0.25, 1.31, local_time)

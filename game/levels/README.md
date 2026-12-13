@@ -5,7 +5,7 @@
 ## 增加一关
 
 1. 在 Godot 文件系统中复制 original/level_003.tres，设置全局唯一的 id（如 level_006）。同一关的后续修改沿用 ID，调整棋盘、初始位置、目标或机关规则时递增 layout_revision。
-2. 在检查器中填写 board_size、cyan、orange、cyan_goal、orange_goal、holes 和机关位置。坐标统一为从零开始的 (列, 行)，左上格为 (0, 0)，未放置的机关为 (-1, -1)。holes 留空表示完整矩形。空洞不能放纸、目标或机关，折叠不能落入或跨过空洞。board_shape.gd 中的 walls 是逻辑预留字段，尚无正式道具。
+2. 在检查器中填写 board_size、cyan、orange、cyan_goal、orange_goal、holes 和机关位置。坐标统一为从零开始的 (列, 行)，左上格为 (0, 0)，未放置的机关为 (-1, -1)。holes 留空表示完整矩形。空洞不能放纸、目标或机关，折叠不能落入或跨过空洞。墙使用 wall_segments，坐标表示格线顶点。[格线墙说明](../../design-assets/walls.md)包含示例和限制。
 3. 将关卡资源拖入章节的 levels 数组。新建章节时复制 original/chapter.tres，修改 id、title、levels 和 art，在 CHAPTERS 中按顺序登记。复制 themes/default.tres 后可以单独调整背景贴图、棋盘框、双色格和音乐。异形棋盘沿有效格描边。前三关使用正式主题资源 forest、ocean、sky。关卡的 theme_override 优先于章节 art，从第三关复制后需清空该项才能继承章节主题。
 4. 填写最少步数与文字提示。默认使用离线求解器。剪刀关自动跳过动态提示，复杂关也可手动关闭 bake_hints。剪刀位置是格线顶点，trigger_range 为 -1 时感应至外接矩形边缘，空洞会阻断检测。
 5. 从仓库根目录执行下面的命令。单关生成时只传该关永久 ID，生成全部时省略末尾的双横线及其后参数。关卡规则改变后要同步更新提示数据。

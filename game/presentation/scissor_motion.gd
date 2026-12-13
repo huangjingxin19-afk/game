@@ -12,6 +12,7 @@ var position := Vector2.ZERO
 var aperture := 1.0
 var phase := ""
 var active := false
+var blocked_edge := Vector4i.ZERO
 var visible := false
 var show_range := true
 var approach := Vector2i.ZERO
@@ -34,6 +35,7 @@ const RELAX_TIME := 0.37
 
 
 func park(state: Dictionary) -> void:
+	blocked_edge = Vector4i.ZERO
 	active = false
 	lifted_colors = []
 	previous_lifted_colors = []
@@ -140,15 +142,20 @@ func tick(delta: float) -> void:
 				elapsed = 0.0
 				duration = maxf(0.5 / maxf(0.05, frequency), (1.0 - TIP) / maxf(speed, 0.05))
 			"close":
+				blocked_edge = Links.wall_at(session.state, vertex + direction, direction)
 				if not session.advance_cut():
 					active = false
-				elif session.cut_cursor.is_empty():
-					_travel("exit", Vector2(vertex + direction) + Vector2(direction) * 0.98)
-				elif session.next_cut().is_empty():
+				elif blocked_edge != Vector4i.ZERO or (not session.cut_cursor.is_empty() and session.next_cut().is_empty()):
 					session.finish_cut()
 					phase = "settle"
 					elapsed = 0.0
 					duration = RELAX_TIME
+				elif session.cut_cursor.is_empty():
+					# Free exit travel includes the projecting blade tip.
+					var extra := 0.98
+					if Links.wall_at(session.state, vertex + 2 * direction, direction) != Vector4i.ZERO:
+						extra = 1.0 - TIP
+					_travel("exit", Vector2(vertex + direction) + Vector2(direction) * extra)
 				else:
 					_begin_feed()
 			"settle":
@@ -162,6 +169,11 @@ func draw_range(board: Control) -> void:
 	if active or not show_range:
 		return
 	var length := Links.sensor_length(board.state)
+	var d: Vector2i = board.state.scissors.direction
+	for i in length:
+		if Links.wall_at(board.state, board.state.scissors.start + d*i, d) != Vector4i.ZERO:
+			length = i
+			break
 	if length == 0:
 		return
 	var axis := Vector2(board.state.scissors.direction)
@@ -218,7 +230,7 @@ func _draw_cut_edges(board: Control, stacks: Dictionary, cell: Vector2i,
 	for side in [-1, 1]:
 		var bank: Vector2i = cell if side < 0 else cell + d
 		var layers: Array = stacks[bank]
-		var exposed: Color = board.CELL_COLORS[(bank.x + bank.y) % 2]
+		var exposed: Color = board.cell_colors[(bank.x + bank.y) % 2]
 		if layers.size() > 1:
 			exposed = board.PALE[layers.front()]
 		var outward := normal * float(side)

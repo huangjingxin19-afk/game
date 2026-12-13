@@ -12,6 +12,7 @@ const Art = preload("res://themes/theme_data.gd")
 @export var minimum: int
 @export var board_size := Vector2i(7, 6)
 @export var holes: Array[Vector2i] = []
+@export var wall_segments: Array[Vector4i] = []
 @export var cyan: Array[Vector2i] = []
 @export var orange: Array[Vector2i] = []
 @export var cyan_goal: Array[Vector2i] = []
@@ -47,6 +48,8 @@ func to_level() -> Dictionary:
 		if device != Rules.NONE and not Rules.Shape.is_valid_cell(state, device):
 			return {}
 	if (entry == Rules.NONE) != (exit == Rules.NONE):
+		return {}
+	if not Rules.Walls.configure(state, wall_segments):
 		return {}
 	if scissors_start != Rules.NONE:
 		if scissors_direction not in Rules.DIRECTIONS or trigger_range < -1:

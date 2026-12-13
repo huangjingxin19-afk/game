@@ -32,6 +32,9 @@ func advance(delta: float) -> bool:
 	var period := TRACK_TIME
 	if switching:
 		period = CANCEL_TIME if wanted.is_empty() else TURN_TIME
+	if shown.has("blocked_edge"):
+		# The rejected lift uses a small fraction of the normal range.
+		period = 0.47 if switching else 0.26
 	if period_override > 0.0:
 		period = period_override
 	var previous := angle

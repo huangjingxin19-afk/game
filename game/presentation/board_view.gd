@@ -45,6 +45,9 @@ const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
 const PushMotion = preload("res://presentation/blower/push_motion.gd")
 var push: PushMotion
+var wall_art := preload("res://presentation/wall_art.gd").new()
+var wall_edge := Vector4i.ZERO
+var wall_time := -1.0
 var scissors := preload("res://presentation/scissor_motion.gd").new()
 const Platform = preload("res://presentation/platform_art.gd")
 var platform := Platform.new()
@@ -57,7 +60,12 @@ var frame_style := StyleBoxTexture.new()
 var paper_faces := _make_paper_faces()
 var portal_elapsed := 0.0
 var portal_step := 0
-var state: Dictionary = {}
+var state: Dictionary = {}:
+	set(value):
+		if not is_same(value, state):
+			wall_edge = Vector4i.ZERO
+			wall_time = -1.0
+		state = value
 var goals: Array = []
 var selected := Rules.NONE
 var direction := Vector2i.ZERO
@@ -111,7 +119,28 @@ func clear_push() -> void:
 		queue_redraw()
 
 
+## A blocked flap lifts briefly on the near side and springs back, even
+## while the player keeps dragging in the same direction.
+func track_drag(fold: Dictionary, lift: float) -> void:
+	drag_lift = lift if fold.get("valid", false) else 0.0
+	if fold.has("blocked_edge"):
+		if not is_same(preview, fold):
+			wall_edge = fold.blocked_edge
+			wall_time = 0.0
+			motion.request(fold, 0.34)
+		return
+	motion.request(fold if drag_lift > 0.0 else {}, drag_lift)
+
+
 func _process(delta: float) -> void:
+	if wall_edge != Vector4i.ZERO:
+		wall_time += delta
+		if wall_time >= 0.12 and motion.wanted.has("blocked_edge"):
+			motion.request({})
+		if wall_time > 0.4 and not preview.has("blocked_edge"):
+			wall_edge = Vector4i.ZERO
+		if wall_time <= 0.4 + delta or wall_edge == Vector4i.ZERO:
+			queue_redraw()
 	if push != null:
 		if not is_same(state, push.source) or not animation.is_empty():
 			clear_push()
@@ -191,7 +220,7 @@ func _draw() -> void:
 		for cell: Vector2i in stacks:
 			if stacks[cell].size() < 2:
 				continue
-			var marker := _cell_rect(cell, 3)
+			var marker := _marker_rect(cell).grow(-3)
 			marker.position.y -= roundf(layer_lift)
 			draw_rect(marker, Color("#fff9e4"), false, 5)
 			draw_rect(marker, PAPER[chosen_layer], false, 3)
@@ -208,7 +237,7 @@ func _draw() -> void:
 		elif tutorial_cell != Rules.NONE:
 			_draw_guide(tutorial_cell, TARGET[Rules.CYAN], tutorial_direction)
 	if selected != Rules.NONE:
-		var invalid: bool = not preview.is_empty() and not preview.valid
+		var invalid: bool = not preview.is_empty() and not preview.valid and not preview.has("blocked_edge")
 		draw_texture_rect(INVALID_TEX if invalid else SELECT_TEX, _cell_rect(selected), false)
 		if invalid and preview.has("blocked_cell"):
 			draw_rect(_cell_rect(preview.blocked_cell).grow(-3), RED, 2)
@@ -217,12 +246,19 @@ func _draw() -> void:
 	if state.has("scissors"):
 		scissors.draw_range(self)
 		scissors.draw_half(self, true)
-	if lifting or (not animation.is_empty() and animation_time < animation_landing):
+	if (lifting and not visible_fold.has("blocked_edge")) or (not animation.is_empty() and animation_time < animation_landing):
 		for cell: Vector2i in goals[0]:
 			_draw_goal_cell(cell, true, moving_decal_bounds)
 		for cell: Vector2i in goals[1]:
 			if not goals[0].has(cell):
 				_draw_goal_cell(cell, true, moving_decal_bounds)
+	if state.has("wall_edges"):
+		if push != null and push.impact_time >= 0.0 and push.impact_time <= 0.4:
+			wall_art.draw(self, push.blocked_edge, push.impact_time)
+		elif scissors.active and scissors.phase == "settle":
+			wall_art.draw(self, scissors.blocked_edge, scissors.elapsed)
+		else:
+			wall_art.draw(self, wall_edge, wall_time)
 
 
 func apply_art(art: Resource) -> void:
@@ -401,6 +437,17 @@ func _draw_layer_contact(stacks: Dictionary, cell: Vector2i, lower: int) -> void
 		draw_rect(_paper_edge(rect, edge, 3.0), PAPER_CONTACT)
 
 
+func _marker_rect(cell: Vector2i) -> Rect2:
+	var rect := _cell_rect(cell)
+	if state.has("wall_edges"):
+		var margin := roundf(tile() * 0.14)
+		for side in 4:
+			var edge := Rules.Walls.between(cell, cell + EDGE_DIRECTIONS[side])
+			if state.wall_edges.has(edge):
+				rect = rect.grow_side(side, -margin)
+	return rect
+
+
 func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 	for y in state.size.y:
 		for x in state.size.x:
@@ -412,8 +459,8 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 	for cell: Vector2i in stacks:
 		var stack: Array = stacks[cell]
 		if stack.size() == 2:
-			var r := _cell_rect(cell)
-			var t := tile()
+			var r := _marker_rect(cell)
+			var t := minf(r.size.x, r.size.y)
 			var tab := Rect2(r.end - Vector2(t * 0.42, t * 0.38), Vector2(t * 0.38, t * 0.34))
 			draw_texture_rect_region(LAYER_TEX[int(stack.front())], tab, Rect2(0, 0, 9, 8))
 
@@ -429,7 +476,7 @@ func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2()) -> void:
 	else:
 		var id := 0 if cyan else 1
 		texture = GOAL_OVER[id] if covered else GOAL_TEX[id]
-	var rect := _cell_rect(cell)
+	var rect := _marker_rect(cell)
 	var blocked := rect.intersection(avoid)
 	if not blocked.has_area():
 		draw_texture_rect(texture, rect, false)
@@ -491,7 +538,7 @@ func _draw_exit(cell: Vector2i) -> void:
 
 
 func _draw_preview() -> void:
-	if preview.is_empty():
+	if preview.is_empty() or preview.has("blocked_edge"):
 		return
 	var stroke := VIOLET if preview.valid else RED
 	var center := _center(selected)

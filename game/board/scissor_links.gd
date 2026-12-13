@@ -45,18 +45,24 @@ static func configure(source: Dictionary, start: Vector2i, direction: Vector2i, 
 	state.scissors = {"start": start, "direction": direction}
 	if trigger_range >= 0:
 		state.scissors.trigger_range = trigger_range
-	state.links = [{}, {}]
+	if not state.has("links"):
+		state.links = initial_links(state.stacks)
+	return state
+
+
+static func initial_links(stacks: Dictionary) -> Array:
+	var links := [{}, {}]
 	for color in 2:
 		var cells := []
-		for cell: Vector2i in state.stacks:
-			if color not in state.stacks[cell]:
+		for cell: Vector2i in stacks:
+			if color not in stacks[cell]:
 				continue
 			cells.append(cell)
 			for d in [Vector2i.RIGHT, Vector2i.DOWN]:
-				if color in state.stacks.get(cell + d, []):
-					state.links[color][edge(cell, cell + d)] = true
-		preserve_identity(state.links[color], cells)
-	return state
+				if color in stacks.get(cell + d, []):
+					links[color][edge(cell, cell + d)] = true
+		preserve_identity(links[color], cells)
+	return links
 
 
 static func after_fold(before: Dictionary, after: Dictionary, color: int, moves: Array, piece: Dictionary) -> void:
@@ -122,7 +128,20 @@ static func sensor_length(state: Dictionary) -> int:
 	return clampi(state.scissors.get("trigger_range", limit), 0, limit)
 
 
+static func wall_at(state: Dictionary, vertex: Vector2i, direction: Vector2i) -> Vector4i:
+	if state.has("wall_edges"):
+		# Reaching a wall tip keeps the completed segment. Never start the next one.
+		var side := Vector2i(-direction.y, direction.x)
+		for d: Vector2i in [direction, side, -side]:
+			var segment_key := edge(vertex, vertex + d)
+			if state.wall_edges.has(segment_key):
+				return segment_key
+	return Vector4i.ZERO
+
+
 static func blocked(state: Dictionary, vertex: Vector2i, direction: Vector2i) -> bool:
+	if wall_at(state, vertex, direction) != Vector4i.ZERO:
+		return true
 	var edge_cells := crossing(vertex, direction)
 	for cell in [Vector2i(edge_cells.x, edge_cells.y), Vector2i(edge_cells.z, edge_cells.w)]:
 		if Shape.inside(state, cell) and not Shape.can_cross(state, cell):
@@ -161,7 +180,9 @@ static func sever(state: Dictionary, step: Dictionary) -> Dictionary:
 
 
 static func key(state: Dictionary) -> String:
-	var parts := [str(state.scissors.start), str(state.scissors.direction), str(sensor_length(state))]
+	var parts := []
+	if state.has("scissors"):
+		parts.append_array([str(state.scissors.start), str(state.scissors.direction), str(sensor_length(state))])
 	for links: Dictionary in state.links:
 		var keys := links.keys()
 		keys.sort()

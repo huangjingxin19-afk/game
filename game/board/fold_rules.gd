@@ -2,6 +2,7 @@ extends RefCounted
 
 const Shape = preload("res://board/board_shape.gd")
 const Links = preload("res://board/scissor_links.gd")
+const Walls = preload("res://board/wall_edges.gd")
 const CYAN := 0
 const ORANGE := 1
 const AUTO := -1
@@ -62,6 +63,12 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 		result.reason = "out_of_bounds" if outside else "one_side"
 		return result
 
+	if state.has("wall_edges"):
+		var edge := Walls.first_hit(state, paper_id, result.moves)
+		if edge != Vector4i.ZERO:
+			result.reason = "wall"
+			result.blocked_edge = edge
+			return result
 	if state.has("holes") or state.has("walls"):
 		for move: Dictionary in result.moves:
 			var hit := Shape.first_obstacle(state, move.from, move.to)

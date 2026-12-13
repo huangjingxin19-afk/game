@@ -527,11 +527,10 @@ func _drag(index: int, position: Vector2) -> void:
 		if not candidate.is_empty():
 			candidate.direction = gesture.direction
 			candidate.paper = gesture.paper
-			if candidate.valid:
+			if candidate.valid or candidate.has("blocked_edge"):
 				candidate.buried = FoldRenderer.buried_cells(session.state, candidate)
 				_mark_moving_entry(session.state, candidate)
-	board.drag_lift = gesture.lift_ratio(point) if candidate.get("valid", false) else 0.0
-	board.motion.request(candidate if board.drag_lift > 0.0 else {}, board.drag_lift)
+	board.track_drag(candidate, gesture.lift_ratio(point))
 	_show_gesture()
 
 
