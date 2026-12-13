@@ -18,7 +18,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	if "--demo" in OS.get_cmdline_user_args():
+	if "--audio-only" in OS.get_cmdline_user_args():
+		await _audio_feedback()
+	elif "--demo" in OS.get_cmdline_user_args():
 		await _screen_routes([0, 3, 4], true)
 	else:
 		_rule_edges()
@@ -492,7 +494,29 @@ func _audio_feedback() -> void:
 	_expect(cues == [&"cut", &"portal"], "Portal goal stays quiet until the exit arrival")
 	BoardFeedback.play_feedback(game.game_audio, fold, 0.90, 1.0, 0.70)
 	_expect(cues == [&"cut", &"portal", &"goal"], "Mixed matches sound once at the portal arrival")
-	_expect(game.game_audio.effects.size() == 4, "SFX player pool stays bounded")
+	# Stress the real pool with existing clips, without waiting for a frame.
+	var audio = game.game_audio
+	for player in audio.effects:
+		player.stop()
+	var first: int = audio.next_effect
+	audio.play_cue(&"goal")
+	var original: AudioStreamPlayback = audio.effects[first].get_stream_playback()
+	for cue in [&"settle",&"cut",&"portal",&"confirm"]:
+		audio.play_cue(cue)
+	var playing := func(player: AudioStreamPlayer): return player.playing
+	_expect(audio.effects.filter(playing).size()==5 and audio.effects[first].get_stream_playback()==original,
+		"Five simultaneous cues preserve the first playback")
+	for cue in [&"confirm",&"level_clear",&"all_clear"]:
+		audio.play_cue(cue)
+	_expect(audio.effects.filter(playing).size()==8 and audio.effects[first].get_stream_playback()==original,
+		"Eight simultaneous cues remain active")
+	var free_slot: int = (first+2)%audio.effects.size()
+	audio.effects[free_slot].stop()
+	audio.play_cue(&"goal")
+	_expect(audio.effects[free_slot].playing and audio.effects[first].get_stream_playback()==original,
+		"Reuse idle slot before interrupting another cue")
+	audio.play_cue(&"confirm")
+	_expect(audio.effects.size()==8 and audio.effects.filter(playing).size()==8, "SFX pool stays bounded on overflow")
 	game.game_audio.suspend_playback(true)
 	_expect(game.game_audio.effects[0].stream_paused, "Playback pauses when the app suspends")
 	game.game_audio.suspend_playback(false)

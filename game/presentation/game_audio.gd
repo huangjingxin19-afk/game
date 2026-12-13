@@ -5,6 +5,7 @@ signal cue_played(cue: StringName)
 const MUSIC = preload("res://assets/fold_audio/bgm_loop_v2.ogg")
 const MUSIC_VOLUME := -18.0
 const RESULT_MUSIC_VOLUME := -27.0
+const SFX_POOL_SIZE := 8
 const EFFECTS := {
 	&"settle": [preload("res://assets/fold_audio/paper_settle.wav"), -11.0],
 	&"cut": [preload("res://assets/fold_audio/paper_cut.wav"), -11.0],
@@ -27,7 +28,7 @@ func _ready() -> void:
 	music.stream = MUSIC
 	music.volume_db = MUSIC_VOLUME
 	add_child(music)
-	for i in 4:
+	for i in SFX_POOL_SIZE:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"SFX"
 		add_child(player)
