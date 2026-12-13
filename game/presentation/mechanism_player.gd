@@ -1,5 +1,6 @@
 extends RefCounted
 ## Presentation only. No Session, persistence or rule callbacks.
+const Renderer = preload("res://presentation/fold_renderer.gd")
 var playing := false
 var _generation := 0
 
@@ -16,11 +17,32 @@ func cancel(board: Control, final_state: Dictionary) -> void:
 	board.queue_redraw()
 
 
-func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, frame: Callable) -> void:
+func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, frame: Callable,
+		release := {}, on_lock := Callable()) -> bool:
 	_generation += 1
 	var token := _generation
 	playing = true
 	var tree := board.get_tree()
+	if on_lock.is_valid():
+		on_lock.call()
+	if not release.is_empty():
+		board.animation_start_angle = release.angle if release.matching else 0.0
+		board.animation_start_velocity = release.velocity if release.matching else 0.0
+		if not release.matching and release.angle > 0.0:
+			# Let the previously lifted flap return before showing the committed one.
+			board.state = release.before
+			board.pending_fold = fold
+			board.motion.shown = release.shown
+			board.motion.angle = release.angle
+			board.motion.period_override = board.motion.TURN_TIME
+			var remaining: float = release.angle / Renderer.DRAG_ANGLE * board.motion.TURN_TIME
+			while remaining > 0:
+				await tree.process_frame
+				if not is_instance_valid(board) or token != _generation:
+					return false
+				remaining -= board.get_process_delta_time()
+			board.pending_fold = {}
+			board.motion.reset()
 	for step: Dictionary in steps:
 		match step.kind:
 			"fold":
@@ -32,7 +54,7 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				while elapsed < board.animation_duration:
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
-						return
+						return false
 					elapsed += board.get_process_delta_time()
 					frame.call(minf(1.0, elapsed/board.animation_duration))
 				board.animation = {}
@@ -41,7 +63,7 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				while board.rotor.t < board.rotor.duration():
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
-						return
+						return false
 				board.rotor.finish()
 			"scissors":
 				board.scissors.start([step])
@@ -49,9 +71,10 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				while board.scissors.active:
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
-						return
+						return false
 					board.scissors.tick(board.get_process_delta_time())
 					board.queue_redraw()
 		board.state = step.state
 		board.queue_redraw()
 	playing = false
+	return true

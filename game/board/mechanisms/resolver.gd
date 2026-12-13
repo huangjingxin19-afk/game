@@ -55,6 +55,7 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 			steps.append(cut)
 	result.valid = true
 	result.reason = ""
+	result.landed = steps[0].state
 	result.state = next
 	result.steps = steps
 	return result

@@ -701,8 +701,7 @@ func _check_hints() -> void:
 	var fold: Dictionary = game.session.preview(step[0], _at(step[1], step[2]), step[3])
 	fold.paper = step[0]
 	fold.direction = step[3]
-	game._play_fold(fold)
-	await create_timer(0.35).timeout
+	await game._play_fold(fold)
 	_expect(game.hint_result.is_empty(), "A fold clears the previous hint")
 	_click_button(game.hint_button)
 	_expect(game.hint_result.get("remaining") == 1 and game.hint_stage == 1

@@ -80,6 +80,18 @@ static func after_fold(before: Dictionary, after: Dictionary, color: int, moves:
 	after.links[color] = links
 
 
+## Keep the original sorted encoding so existing solver tables remain usable.
+static func link_key(layers: Array) -> String:
+	var parts := PackedStringArray()
+	for links: Dictionary in layers:
+		var keys := links.keys()
+		keys.sort()
+		for bond: Vector4i in keys:
+			parts.append(str(bond) + str(links[bond]))
+		parts.append("/")
+	return "|".join(parts)
+
+
 static func crossing(vertex: Vector2i, d: Vector2i) -> Vector4i:
 	var cell := vertex + Vector2i(mini(d.x, 0), mini(d.y, 0))
 	return edge(cell, cell + (Vector2i.UP if d.x else Vector2i.LEFT))

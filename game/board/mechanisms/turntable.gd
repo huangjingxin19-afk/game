@@ -48,32 +48,41 @@ static func _blocked() -> Dictionary:
 	return {"valid": false, "reason": "turn_blocked"}
 
 
+static func _vortex(area: Rect2i, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
+	if _touches(area, piece):
+		return {}
+	var moving := [{}, {}]
+	moving[color] = _landed_piece(piece, moves, landed.links[color])
+	return {"moving": moving} if _touches(area, moving[color]) else {}
+
+
+static func _pinwheel(area: Rect2i, before: Dictionary, landed: Dictionary, button: Vector2i) -> Dictionary:
+	if before.stacks.has(button) == landed.stacks.has(button):
+		return {}
+	var moving := [{}, {}]
+	for cell: Vector2i in landed.stacks:
+		if not area.has_point(cell):
+			continue
+		for layer: int in landed.stacks[cell]:
+			if moving[layer].has(cell):
+				continue
+			var part := Links.component(landed.links[layer], cell)
+			for other: Vector2i in part:
+				if not area.has_point(other):
+					return _blocked()
+			moving[layer].merge(part)
+	return {"moving": moving}
+
+
 static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
 	var device: Dictionary = landed.turntable
 	var pivot: Vector2i = device.pivot
 	var area := Rect2i(pivot - Vector2i.ONE, Vector2i(3,3))
-	var button: Vector2i = device.button
-	var moving := [{}, {}]
-	if button == NONE:
-		if _touches(area, piece):
-			return {}
-		moving[color] = _landed_piece(piece, moves, landed.links[color])
-		if not _touches(area, moving[color]):
-			return {}
-	else:
-		if before.stacks.has(button) == landed.stacks.has(button):
-			return {}
-		for cell: Vector2i in landed.stacks:
-			if not area.has_point(cell):
-				continue
-			for layer: int in landed.stacks[cell]:
-				if moving[layer].has(cell):
-					continue
-				var part := Links.component(landed.links[layer], cell)
-				for other: Vector2i in part:
-					if not area.has_point(other):
-						return _blocked()
-				moving[layer].merge(part)
+	var trigger := _vortex(area, landed, color, piece, moves) if device.button == NONE \
+		else _pinwheel(area, before, landed, device.button)
+	if not trigger.has("moving"):
+		return trigger
+	var moving: Array = trigger.moving
 
 	var after := landed.duplicate(true)
 	var stationary: Dictionary = after.stacks

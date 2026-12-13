@@ -82,4 +82,6 @@ static func state_key(state: Dictionary) -> String:
 		var edges: Array = state.wall_edges.keys()
 		edges.sort()
 		key += ":W" + str(edges)
-	return key + ":" + Rules.Links.key(state) if state.has("links") else key
+	if state.has("scissors"):
+		return key + ":" + Rules.Scissors.key(state)
+	return key + ":" + Rules.Paper.link_key(state.links) if state.has("links") else key

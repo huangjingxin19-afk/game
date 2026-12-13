@@ -11,6 +11,17 @@ static func between(a: Vector2i, b: Vector2i) -> Vector4i:
 	return Vector4i(start.x, start.y, end.x, end.y)
 
 
+## A blade travels on grid lines. A tip blocks the next segment, not the last one.
+static func at_vertex(state: Dictionary, vertex: Vector2i, direction: Vector2i) -> Vector4i:
+	if state.has("wall_edges"):
+		var side := Vector2i(-direction.y, direction.x)
+		for d: Vector2i in [direction, side, -side]:
+			var key := Links.edge(vertex, vertex + d)
+			if state.wall_edges.has(key):
+				return key
+	return Vector4i.ZERO
+
+
 static func configure(state: Dictionary, segments: Array) -> bool:
 	if segments.is_empty():
 		return true

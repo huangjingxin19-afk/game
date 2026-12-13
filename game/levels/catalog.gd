@@ -32,11 +32,6 @@ static func from_chapters(chapters: Array) -> Array[Dictionary]:
 			level.chapter_id = chapter.id
 			level.chapter_title = chapter.title
 			level.art = resource.theme_override if resource.theme_override else chapter.art
-			if level.state.has("turntable"):
-				var required := "ocean" if level.state.turntable.button == Vector2i(-1,-1) else "sky"
-				if level.art.id != required:
-					push_error("Turntable theme mismatch: " + resource.id)
-					return []
 			result.append(level)
 	return result
 

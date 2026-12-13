@@ -1,5 +1,6 @@
 extends "res://board/paper_links.gd"
 const Shape = preload("res://board/board_shape.gd")
+const Walls = preload("walls.gd")
 
 
 static func configure(source: Dictionary, start: Vector2i, direction: Vector2i, trigger_range := -1) -> Dictionary:
@@ -43,14 +44,7 @@ static func sensor_length(state: Dictionary) -> int:
 
 
 static func wall_at(state: Dictionary, vertex: Vector2i, direction: Vector2i) -> Vector4i:
-	if state.has("wall_edges"):
-		# Reaching a wall tip keeps the completed segment. Never start the next one.
-		var side := Vector2i(-direction.y, direction.x)
-		for d: Vector2i in [direction, side, -side]:
-			var segment_key := edge(vertex, vertex + d)
-			if state.wall_edges.has(segment_key):
-				return segment_key
-	return Vector4i.ZERO
+	return Walls.at_vertex(state, vertex, direction)
 
 
 static func blocked(state: Dictionary, vertex: Vector2i, direction: Vector2i) -> bool:
@@ -94,16 +88,10 @@ static func sever(state: Dictionary, step: Dictionary) -> Dictionary:
 
 
 static func key(state: Dictionary) -> String:
-	var parts := []
-	if state.has("scissors"):
-		parts.append_array([str(state.scissors.start), str(state.scissors.direction), str(sensor_length(state))])
-	for links: Dictionary in state.links:
-		var keys := links.keys()
-		keys.sort()
-		for bond: Vector4i in keys:
-			parts.append(str(bond) + str(links[bond]))
-		parts.append("/")
-	return "|".join(parts)
+	var bonds := link_key(state.links)
+	if not state.has("scissors"):
+		return bonds
+	return "|".join([str(state.scissors.start), str(state.scissors.direction), str(sensor_length(state)), bonds])
 
 
 ## Only the rule layer samples blockers. Store bite descriptors, never a
@@ -111,7 +99,16 @@ static func key(state: Dictionary) -> String:
 static func plan(landed: Dictionary, blocker: Callable, recorded: int) -> Dictionary:
 	if recorded == 0:
 		return {}
-	var step := entry(landed, blocker, recorded >= 0)
+	# A saved prefix already includes simulated blockers. Only static obstacles
+	# are checked on replay. The sensor and blade share one sample per vertex.
+	var sample := Callable()
+	if recorded < 0 and blocker.is_valid():
+		var samples := {}
+		sample = func(grid: Dictionary, point: Vector2i, axis: Vector2i) -> bool:
+			if not samples.has(point):
+				samples[point] = blocker.call(grid, point, axis)
+			return samples[point]
+	var step := entry(landed, sample, recorded >= 0)
 	if step.is_empty():
 		return {}
 	var next := landed.duplicate()
@@ -131,12 +128,13 @@ static func plan(landed: Dictionary, blocker: Callable, recorded: int) -> Dictio
 			stop = "wall"
 			break
 		if bites.size() == recorded:
+			stop = "recorded"
 			break
 		step = segment(next, vertex)
 		if not step.covered:
 			short_exit = wall_at(next,vertex+d,d) != Vector4i.ZERO
 			break
-		if blocked(next,vertex,d) or (blocker.is_valid() and blocker.call(next,vertex,d)):
+		if blocked(next,vertex,d) or (sample.is_valid() and sample.call(next,vertex,d)):
 			stop = "blocked"
 			break
 	return {"kind":"scissors", "before":landed, "state":next, "bites":bites,

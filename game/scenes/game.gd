@@ -148,7 +148,7 @@ func _open_level(index: int, confirm := false) -> void:
 	layout_reset = false
 	level_index = index
 	session = Session.new(levels[index])
-	board.scissors.park(session.state)
+	playback.cancel(board, session.state)
 	selection = Rules.AUTO
 	_persist()
 	_resume_game(confirm)
@@ -578,11 +578,11 @@ func _mark_moving_entry(before: Dictionary, result: Dictionary) -> void:
 
 
 func _play_fold(result: Dictionary) -> void:
+	if animating:
+		return
 	var before := session.state
-	var matching: bool = board.motion.same_fold(result)
-	var old_angle: float = board.motion.angle
-	var old_velocity: float = board.motion.velocity
-	var old_fold: Dictionary = board.motion.shown
+	var release := {"before": before, "matching": board.motion.same_fold(result),
+		"angle": board.motion.angle, "velocity": board.motion.velocity, "shown": board.motion.shown}
 	_cancel()
 	if not session.commit(result):
 		return
@@ -598,33 +598,17 @@ func _play_fold(result: Dictionary) -> void:
 	result.buried = FoldRenderer.buried_cells(before, result)
 	var steps := session.take_steps()
 	result = result.duplicate()
-	result.state = steps.front().state
+	result.state = result.landed
 	result.new_matches = [] if result.has("turn") else BoardFeedback.new_matches(before, result, session.goals)
 	_mark_moving_entry(before, result)
 	var during := before.duplicate()
 	during.stacks = FoldRenderer.lift_stacks(before.stacks, result)
 	if result.has("entry_from"):
 		during.entry = Rules.NONE
-	animating = true
-	_refresh()
-	board.animation_start_angle = old_angle if matching else 0.0
-	board.animation_start_velocity = old_velocity if matching else 0.0
-	if not matching and old_angle > 0.0:
-		# The release commits once, while the renderer finishes putting down the old flap.
-		board.state = before
-		board.pending_fold = result
-		board.motion.shown = old_fold
-		board.motion.angle = old_angle
-		var settle_time: float = old_angle / FoldRenderer.DRAG_ANGLE * board.motion.TURN_TIME
-		var settle := create_tween()
-		settle.tween_interval(settle_time)
-		# Advance and finish the visual return at the same rate as a held turn.
-		board.motion.period_override = board.motion.TURN_TIME
-		await settle.finished
-		board.pending_fold = {}
-		board.motion.reset()
-	await playback.play(board, steps, during, result, _frame)
-	animating = false
+	if not await playback.play(board, steps, during, result, _frame, release, _refresh):
+		if not playback.playing and is_inside_tree():
+			_refresh()
+		return
 	_refresh()
 	if completed:
 		_show_result(true)

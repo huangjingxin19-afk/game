@@ -20,7 +20,9 @@ godot --headless --path game --script res://tests/blower_check.gd
 godot --headless --path game --script res://tests/wall_check.gd
 ```
 
-[关卡配置、主题资源与存档迁移](game/levels/README.md)
+[关卡配置、主题资源与存档迁移](game/levels/README.md) · [机关结构、开发规范与接入示例](game/board/mechanisms/README.md)
+
+一次折叠由 `board/fold_rules.gd` 检查合法性，由 `board/mechanisms/resolver.gd` 计算全部结果。单局只提交一次。画面按 `presentation/mechanism_player.gd` 顺序播放，各层绘制由 `presentation/mechanism_layers.gd` 调度。可编辑的机关资源位于 `levels/devices/`。路径均相对 `game/`。
 
 ## 设计文档
 

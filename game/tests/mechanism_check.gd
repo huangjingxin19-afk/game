@@ -9,6 +9,8 @@ const Gate = preload("res://levels/devices/portal.gd")
 const Mat = preload("res://levels/devices/cutter.gd")
 const Wall = preload("res://levels/devices/wall.gd")
 const Rotor = preload("res://levels/devices/turntable.gd")
+const Chapter = preload("res://levels/chapter_data.gd")
+const Catalog = preload("res://levels/catalog.gd")
 var failures := 0
 var checks := 0
 
@@ -23,6 +25,7 @@ func expect(ok: bool, message: String) -> void:
 func _initialize() -> void:
 	configs()
 	combo()
+	sampling()
 	legacy()
 	print("Mechanism checks: %d, failures: %d" % [checks, failures])
 	quit(int(failures != 0 or checks < 15))
@@ -79,6 +82,19 @@ func configs() -> void:
 	second.id = &"second"
 	level.devices.append(second)
 	expect(level.to_level().is_empty() and level.device_error.contains("scissors"), "duplicate singleton")
+	level.devices.assign([wheel])
+	level.id = "rotor_fixture"
+	var chapter := Chapter.new()
+	chapter.id = "test_chapter"
+	chapter.art = preload("res://themes/forest.tres")
+	chapter.levels.assign([level])
+	for button in [Rules.NONE, Vector2i.ZERO]:
+		wheel.button = button
+		var entries := Catalog.from_chapters([chapter])
+		expect(entries.size() == 1 and entries[0].state.turntable.button == button
+			and entries[0].art.id == "forest", "trigger independent of theme")
+	legacy_level.portal_owner = 42
+	expect(legacy_level.to_level().is_empty() and not legacy_level.device_error.is_empty(), "invalid legacy owner")
 
 
 func combo() -> void:
@@ -89,6 +105,7 @@ func combo() -> void:
 	var s := Session.new(level.to_level())
 	var result := s.preview(0,Vector2i(1,4),Vector2i.UP)
 	expect(result.valid and result.steps.size()==3, "fold, turn and cut in one preview")
+	expect(result.landed == result.steps[0].state and result.landed == result.turn.landed, "fold checkpoint")
 	expect(s.history.is_empty() and s.state == s.initial, "preview has no effects")
 	expect(s.commit(result) and s.actions[0][5]==1, "single commit cuts the rotated edge")
 	expect(not s.commit(result) and s.history.size()==1, "reject duplicate commit")
@@ -96,6 +113,33 @@ func combo() -> void:
 	expect(steps[0].state.stacks != steps[1].state.stacks and steps[1].state.links != s.state.links,
 		"independent presentation checkpoints")
 	expect(s.take_steps().is_empty() and s.undo() and s.state == s.initial, "consume once and undo")
+
+
+func sampling() -> void:
+	var level := Level.new()
+	level.scissors_start = Vector2i(0,3)
+	for x in 4:
+		level.cyan.append(Vector2i(x,2))
+		level.cyan.append(Vector2i(x,3))
+	level.orange = [Vector2i.ZERO, Vector2i.RIGHT]
+	var layout := level.to_level()
+	var s := Session.new(layout)
+	# The sensor must traverse an old slit before finding a new bond.
+	s.state.links[0].erase(Rules.Paper.crossing(Vector2i(0,3), Vector2i.RIGHT))
+	var samples := []
+	s.cut_blocker = func(_grid, point, _axis):
+		samples.append(point.x)
+		return point.x == 3
+	var result := s.preview(1, Vector2i.ZERO, Vector2i.RIGHT)
+	expect(samples == [0,1,2,3] and result.cut_count == 3, "sample each vertex once")
+	expect(result.steps.back().stop == "blocked" and s.commit(result), "blocker terminates the stroke")
+	var replay := Session.new(layout)
+	replay.cut_blocker = func(_grid, _point, _axis): return true
+	expect(replay.replay(1, Vector2i.ZERO, Vector2i.RIGHT, 3) and replay.state == s.state,
+		"recording is independent of live blocker")
+	replay.restart()
+	expect(not replay.replay(1, Vector2i.ZERO, Vector2i.RIGHT, 5) and replay.history.is_empty(),
+		"reject impossible prefix without committing")
 
 
 func legacy() -> void:

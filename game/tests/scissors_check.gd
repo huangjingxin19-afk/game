@@ -122,6 +122,9 @@ func run() -> void:
 	await _game_flow()
 	if DisplayServer.get_name() != "headless":
 		await _occlusion()
+	else:
+		# Let the audio driver release the game's stopped background track.
+		await create_timer(0.35).timeout
 	print("Scissor checks: %d, failures: %d" % [checks,failures])
 	quit(1 if failures else 0)
 
@@ -238,6 +241,27 @@ func _game_flow() -> void:
 	expect(game.hint_button.disabled and game.board.tutorial_cell == Rules.NONE,"no misleading guides")
 	game._undo()
 	expect(game.session.state == level.state and not game.pause_button.disabled,"undo and unlock")
+	# Interrupt after the blade starts, before the visual copy has finished.
+	game.session.cut_blocker = Callable()
+	var full: Dictionary = game.session.preview(0,Vector2i(1,1),Vector2i.DOWN)
+	full.paper = 0
+	full.direction = Vector2i.DOWN
+	game._play_fold(full)
+	for i in 240:
+		await process_frame
+		if game.board.scissors.active:
+			break
+	expect(game.board.scissors.active and game.board.state.links != game.session.state.links,
+		"blade displays an intermediate copy")
+	var saved: Dictionary = game.store.load_progress()
+	expect(saved.session.state == full.state and saved.session.history.size() == 1, "mid-cut load is complete")
+	game.playback.cancel(game.board, game.session.state)
+	await process_frame
+	await process_frame
+	expect(not game.animating and not game.pause_button.disabled and not game.board.scissors.active
+		and game.board.state == full.state and game.modal == "", "cancel leaves committed idle board")
+	game._undo()
+	expect(game.session.state == level.state and game.session.history.is_empty(), "undo cancelled playback")
 	game.queue_free()
 	await process_frame
 	for suffix in ["",".bak"]:

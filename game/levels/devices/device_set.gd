@@ -34,6 +34,8 @@ static func compile(level: Resource, state: Dictionary) -> Dictionary:
 			return {"error":"机关越界或落入空洞 " + str(cell)}
 	if (spec.entry == NONE) != (spec.exit == NONE):
 		return {"error":"传送入口、出口需要成对配置"}
+	if spec.entry != NONE and spec.portal_owner not in [Rules.FIXED_PORTAL, Rules.CYAN, Rules.ORANGE]:
+		return {"error":"传送入口归属无效"}
 	for key in ["cutter","portal_owner","entry","exit"]:
 		state[key] = spec[key]
 	if not Rules.Walls.configure(state, spec.wall_segments):
@@ -43,7 +45,7 @@ static func compile(level: Resource, state: Dictionary) -> Dictionary:
 	if spec.scissors_start != NONE:
 		if spec.scissors_direction not in Rules.DIRECTIONS or spec.trigger_range < -1:
 			return {"error":"剪刀方向或感应距离无效"}
-		state = Rules.Links.configure(state, spec.scissors_start, spec.scissors_direction, spec.trigger_range)
-		if Rules.Links.range_to_edge(state) == 0:
+		state = Rules.Scissors.configure(state, spec.scissors_start, spec.scissors_direction, spec.trigger_range)
+		if Rules.Scissors.range_to_edge(state) == 0:
 			return {"error":"剪刀起点或方向超出棋盘"}
 	return {"state":state, "ids":ids}

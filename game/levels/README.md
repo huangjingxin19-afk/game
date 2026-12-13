@@ -16,11 +16,17 @@ godot --headless --path game --script res://tests/check.gd
 godot --headless --path game --script res://tests/campaign_check.gd
 ~~~
 
+## 机关资源
+
+新关卡优先在 `devices` 数组中新建 PaperDevice 的具体子资源，填写关内唯一的 ID。多个墙段分别使用 PaperWall。旧关卡的独立字段仍可使用，使用数组时必须将所有旧字段恢复默认值。详细参数及示例见[机关开发说明](../board/mechanisms/README.md)。
+
 ## 海洋漩涡与天空纸轮
 
 每关可配置一台转盘。turn_pivot 填中心格的零起点坐标，默认为 (-1, -1)，即关闭。turn_clockwise 默认开启，关闭则每次逆时针旋转 90°。中心周围 3×3 格必须有效，内部不能布置格线墙。修改布局后递增 layout_revision 并重建该关提示。
 
-| 主题 | turn_button | 触发条件 |
+机关由按钮配置决定，与关卡美术独立。表中主题为推荐搭配。新资源使用 pivot、button、clockwise 对应下列旧字段。
+
+| 建议主题 | turn_button | 触发条件 |
 | --- | --- | --- |
 | ocean | 保持 (-1, -1) | 折叠的独立纸片从完全在水域外变为至少一格进入，整片随漩涡转动。吸入和甩出只影响画面 |
 | sky | 填写 3×3 区域外的有效格 | 按钮从空到有纸、从有纸到空各转一次。换层或继续压住不重复触发。区域内完整纸片同时旋转 |
@@ -36,6 +42,6 @@ godot --path game --audio-driver Dummy --fixed-fps 30 --resolution 430x820 --scr
 
 ## 存档与地图
 
-- v5 存档用 current_level_id、layout_revision、completed_levels、paper 和 moves 保存单局及进度。v1 至 v4 的下标按原五关对应表转换。布局变化只重置当前局的动作，保留完成记录。新增前置关后，若原来未完成的当前关被锁定，继续游戏会切到第一道未完成的关卡。
+- v6 延用 v5 的 current_level_id、layout_revision、completed_levels、paper、moves 和教学已读记录。剪刀关每步第六项是本步实际剪切段数。v5 可能只完成部分演出，v6 在动画前已写入最终段数。两者只重放记录的段数，包括零段，旧档另存后也不补剪。v1 至 v4 的下标按原五关对应表转换。布局变化只重置当前局的动作，保留完成记录。新增前置关后，若原来未完成的当前关被锁定，继续游戏会切到第一道未完成的关卡。
 - 地图调用 Catalog.map_nodes(levels, completed_ids, current_id) 获取有序节点。每个节点提供永久 ID、全局下标、章节 ID、章节内序号、主题 ID、标题、难度和完成、解锁、当前状态。玩家可重玩已完成的关和进入第一道未完成的关。地图布点和路线绘制留给后续页面。
 - tests/check.gd 验证当前五关的固定路线和备选解法。tests/campaign_check.gd 先检查正式资源，再在内存构建三章共 30 个一步关，演练章节切换、进度与棋盘形状。调试关卡不会写入正式目录或使用玩家存档。带窗口运行并追加 -- --capture=绝对目录 可在 430×820 下保存截图。

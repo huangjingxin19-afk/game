@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Shape = preload("res://board/board_shape.gd")
-const Links = preload("res://board/mechanisms/scissors.gd")
+const Scissors = preload("res://board/mechanisms/scissors.gd")
+const Links = Scissors # Compatibility for older labs using Rules.Links.
 const Walls = preload("res://board/mechanisms/walls.gd")
 const Turntable = preload("res://board/mechanisms/turntable.gd")
 const Resolver = preload("res://board/mechanisms/resolver.gd")
@@ -40,7 +41,7 @@ static func paper_at(state: Dictionary, cell: Vector2i, mode: int = AUTO) -> int
 static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 		direction: Vector2i, blocker := Callable(), recorded := -1) -> Dictionary:
 	var result := {"valid": false, "reason": "no_paper", "moves": [], "cuts": [],
-		"transfer_from": NONE, "transfer_to": NONE, "state": state}
+		"transfer_from": NONE, "transfer_to": NONE, "state": state, "steps": []}
 	if paper_id not in [CYAN, ORANGE] or direction not in DIRECTIONS:
 		return result
 	if paper_at(state, start_cell, paper_id) != paper_id:
