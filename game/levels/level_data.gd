@@ -13,6 +13,10 @@ const Art = preload("res://themes/theme_data.gd")
 @export var board_size := Vector2i(7, 6)
 @export var holes: Array[Vector2i] = []
 @export var wall_segments: Array[Vector4i] = []
+## The pivot is the centre cell of the 3x3 area. A separate plate selects the sky variant.
+@export var turn_pivot := Rules.NONE
+@export var turn_button := Rules.NONE
+@export var turn_clockwise := true
 @export var cyan: Array[Vector2i] = []
 @export var orange: Array[Vector2i] = []
 @export var cyan_goal: Array[Vector2i] = []
@@ -50,6 +54,8 @@ func to_level() -> Dictionary:
 	if (entry == Rules.NONE) != (exit == Rules.NONE):
 		return {}
 	if not Rules.Walls.configure(state, wall_segments):
+		return {}
+	if not Rules.Turntable.configure(state, turn_pivot, turn_button, turn_clockwise):
 		return {}
 	if scissors_start != Rules.NONE:
 		if scissors_direction not in Rules.DIRECTIONS or trigger_range < -1:

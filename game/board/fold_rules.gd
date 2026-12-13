@@ -3,6 +3,7 @@ extends RefCounted
 const Shape = preload("res://board/board_shape.gd")
 const Links = preload("res://board/scissor_links.gd")
 const Walls = preload("res://board/wall_edges.gd")
+const Turntable = preload("res://board/turntable.gd")
 const CYAN := 0
 const ORANGE := 1
 const AUTO := -1
@@ -109,6 +110,15 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 		next.stacks[move.final] = stack
 	if next.has("links"):
 		Links.after_fold(state, next, paper_id, result.moves, piece)
+	if next.has("turntable"):
+		var turn := Turntable.resolve(state, next, paper_id, piece, result.moves)
+		if not turn.is_empty():
+			if not turn.valid:
+				result.reason = turn.reason
+				return result
+			next = turn.state
+			turn.erase("state")
+			result.turn = turn
 	result.valid = true
 	result.reason = ""
 	result.state = next

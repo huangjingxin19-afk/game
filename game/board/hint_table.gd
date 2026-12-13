@@ -74,6 +74,10 @@ static func state_key(state: Dictionary) -> String:
 		var mask := int(Rules.CYAN in stack) + 2 * int(Rules.ORANGE in stack)
 		parts.append("%d:%d" % [cell.y * state.size.x + cell.x, mask])
 	var key := "|".join(parts)
+	if state.has("turntable"):
+		var rotor: Dictionary = state.turntable
+		# Orientation is cosmetic. Pressure is already encoded by occupied cells.
+		key += ":R" + str([rotor.pivot, rotor.button, rotor.sign])
 	if state.has("wall_edges"):
 		var edges: Array = state.wall_edges.keys()
 		edges.sort()

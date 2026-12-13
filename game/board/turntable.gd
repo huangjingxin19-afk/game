@@ -1,0 +1,158 @@
+extends RefCounted
+## Pure turn resolution, shared by gestures, progress replay and the solver.
+const Links = preload("res://board/scissor_links.gd")
+const Shape = preload("res://board/board_shape.gd")
+const Walls = preload("res://board/wall_edges.gd")
+const NONE := Vector2i(-1,-1)
+
+
+static func configure(state: Dictionary, pivot: Vector2i, button: Vector2i, clockwise: bool) -> bool:
+	if pivot == NONE:
+		return button == NONE
+	var area := Rect2i(pivot - Vector2i.ONE, Vector2i(3,3))
+	for x in range(area.position.x, area.end.x):
+		for y in range(area.position.y, area.end.y):
+			if not Shape.can_land(state, Vector2i(x,y)):
+				return false
+	if button != NONE and (not Shape.can_land(state, button) or area.has_point(button)):
+		return false
+	for edge: Vector4i in state.get("wall_edges", {}):
+		var a := Vector2i(edge.x, edge.y)
+		var pair := Links.crossing(a, Vector2i(edge.z,edge.w) - a)
+		if area.has_point(Vector2i(pair.x,pair.y)) and area.has_point(Vector2i(pair.z,pair.w)):
+			return false
+	state.turntable = {"pivot":pivot, "button":button, "sign":1 if clockwise else -1, "phase":0}
+	if not state.has("links"):
+		state.links = Links.initial_links(state.stacks)
+	return true
+
+
+static func _touches(area: Rect2i, cells: Dictionary) -> bool:
+	for cell: Vector2i in cells:
+		if area.has_point(cell):
+			return true
+	return false
+
+
+static func _landed_piece(before_piece: Dictionary, moves: Array, links: Dictionary) -> Dictionary:
+	var remaining := before_piece.duplicate()
+	for move: Dictionary in moves:
+		remaining.erase(move.from)
+	for move: Dictionary in moves:
+		if move.final != NONE:
+			remaining[move.final] = true
+	return {} if remaining.is_empty() else Links.component(links, remaining.keys()[0])
+
+
+static func _blocked() -> Dictionary:
+	return {"valid": false, "reason": "turn_blocked"}
+
+
+static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
+	var device: Dictionary = landed.turntable
+	var pivot: Vector2i = device.pivot
+	var area := Rect2i(pivot - Vector2i.ONE, Vector2i(3,3))
+	var button: Vector2i = device.button
+	var moving := [{}, {}]
+	if button == NONE:
+		if _touches(area, piece):
+			return {}
+		moving[color] = _landed_piece(piece, moves, landed.links[color])
+		if not _touches(area, moving[color]):
+			return {}
+	else:
+		if before.stacks.has(button) == landed.stacks.has(button):
+			return {}
+		for cell: Vector2i in landed.stacks:
+			if not area.has_point(cell):
+				continue
+			for layer: int in landed.stacks[cell]:
+				if moving[layer].has(cell):
+					continue
+				var part := Links.component(landed.links[layer], cell)
+				for other: Vector2i in part:
+					if not area.has_point(other):
+						return _blocked()
+				moving[layer].merge(part)
+
+	var after := landed.duplicate(true)
+	var stationary: Dictionary = after.stacks
+	var cargo := {}
+	var targets := {}
+	var contact := pivot
+	var center := Vector2.ZERO
+	for cell: Vector2i in landed.stacks:
+		for layer: int in landed.stacks[cell]:
+			if not moving[layer].has(cell):
+				continue
+			if not cargo.has(cell):
+				cargo[cell] = []
+				center += Vector2(cell)
+				if area.has_point(cell):
+					contact = cell
+			cargo[cell].append(layer)
+			stationary[cell].erase(layer)
+			if stationary[cell].is_empty():
+				stationary.erase(cell)
+	# Rotate the original stacks as a unit. The animated suction never enters the grid math.
+	var rest := stationary.duplicate(true)
+	var carries := false
+	for cell: Vector2i in cargo:
+		var d := cell - pivot
+		var target: Vector2i = pivot + Vector2i(-d.y,d.x) * int(device.sign)
+		if not Shape.can_land(landed, target) or target == landed.cutter:
+			return _blocked()
+		if not stationary.has(target):
+			stationary[target] = []
+		for layer: int in cargo[cell]:
+			if layer in stationary[target]:
+				return _blocked()
+			stationary[target].append(layer)
+			if cell == landed.entry and layer == landed.portal_owner:
+				after.entry = target
+				carries = true
+		targets[cell] = target
+	if not _clear_arc(landed, cargo, pivot, device.sign):
+		return _blocked()
+	for layer in 2:
+		if moving[layer].is_empty():
+			continue
+		var rotated := {}
+		for edge: Vector4i in landed.links[layer]:
+			var a := Vector2i(edge.x,edge.y)
+			var b := Vector2i(edge.z,edge.w)
+			if moving[layer].has(a):
+				a = targets[a]
+				b = targets[b]
+			if landed.links[layer][edge] and landed.get("wall_edges",{}).has(Walls.between(a,b)):
+				return _blocked()
+			rotated[Links.edge(a,b)] = landed.links[layer][edge]
+		after.links[layer] = rotated
+	after.turntable.phase = posmod(int(device.phase) + int(device.sign), 4)
+	var inward := (Vector2(pivot) - center / maxf(1,cargo.size())).normalized()
+	return {"valid":true, "state":after, "landed":landed, "cargo":cargo, "rest":rest,
+		"targets":targets, "inward":inward, "contact":contact, "carries":carries}
+
+
+## Follow each cell centre through the quarter-circle, checking both lanes
+## at a diagonal corner. Sample spacing never exceeds a quarter tile.
+static func _clear_arc(state: Dictionary, cargo: Dictionary, pivot: Vector2i, spin: int) -> bool:
+	var walls: Dictionary = state.get("wall_edges", {})
+	for cell: Vector2i in cargo:
+		var radius := Vector2(cell-pivot)
+		var last := cell
+		var count := maxi(1, ceili(radius.length() * TAU))
+		for i in range(1,count+1):
+			var at := pivot + Vector2i(radius.rotated(spin * PI * 0.5 * i / count).round())
+			if at == last:
+				continue
+			if not Shape.can_land(state,at):
+				return false
+			if at.x != last.x and at.y != last.y:
+				for mid in [Vector2i(last.x,at.y),Vector2i(at.x,last.y)]:
+					if not Shape.can_land(state,mid) or walls.has(Walls.between(last,mid)) or walls.has(Walls.between(mid,at)):
+						return false
+			elif walls.has(Walls.between(last,at)):
+				return false
+			last = at
+	return true

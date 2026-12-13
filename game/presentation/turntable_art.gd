@@ -1,0 +1,274 @@
+extends RefCounted
+## Board-local pixel art. All lengths in the art helpers use 27 units per cell.
+const CREAM = "fffdf3"
+const LILAC = "8279a9"
+const ICE = "ceeff2"
+var board: Control
+var clock := 0.0
+var t := -1.0
+var c: Vector2
+var unit: float
+var sign_dir: int
+var angle := 0.0
+var sky: bool
+var button: Vector2i
+var turn := {}
+var cue := {}
+var spin := 0.0
+var active: bool:
+	get: return not turn.is_empty()
+
+
+func start(data: Dictionary) -> void:
+	turn = data
+	t = 0.0
+
+
+func finish() -> void:
+	turn = {}
+	t = -1.0
+
+
+func duration() -> float:
+	return 1.06 if turn.landed.turntable.button.x >= 0 else 0.90
+
+
+func background(canvas: Control) -> void:
+	board = canvas
+	var device: Dictionary = board.state.turntable
+	sign_dir = device.sign
+	c = board._center(device.pivot)
+	button = device.button
+	sky = button.x >= 0
+	unit = board.tile() / 27.0
+	cue = board.preview.get("turn", {})
+	if sky:
+		var motion := PI/2*smoothstep(0.23,0.80,t) + 0.055*sin(PI*smoothstep(0.80,1.04,t))
+		# The cargo already occupies its previous landing coordinates.
+		# Only the rotor itself needs the cumulative orientation.
+		angle = sign_dir*motion
+		origin_at(c)
+		windmill(round(sin(clock*2.3)*1.5 + rise()*5), device.phase*PI/2 + angle)
+		origin_at(board._center(button))
+		blob(Vector2(0,4),9,"9787af44")
+		var pos := Vector2(0,round(sin(clock*3))-3*sin(PI*smoothstep(0,0.38,t)))
+		cloud(pos,1.1)
+		windmark(pos)
+		reset_xf()
+	else:
+		angle = sign_dir*PI/2*smoothstep(0.26,0.73,t)
+		vortex()
+
+
+func advance(delta: float, previewing: bool) -> void:
+	clock += delta
+	var speed := 0.9 if previewing else 0.37
+	if active:
+		t += delta
+		speed += 5.0*sin(PI*clampf(t/0.88,0,1))
+	spin = fmod(spin + delta*speed, TAU)
+
+
+func rise() -> float:
+	return smoothstep(0.05,0.28,t)*(1-smoothstep(0.74,1.06,t))
+
+
+func draw_moving() -> void:
+	board._draw_papers(turn.rest)
+	var offset := Vector2.ZERO
+	var lift := rise()*2.5*unit
+	if not sky:
+		var pull := smoothstep(0.10,0.26,t)*(1-smoothstep(0.45,0.76,t))
+		var overshoot := smoothstep(0.62,0.78,t)*(1-smoothstep(0.78,0.90,t))
+		offset = turn.inward.rotated(angle)*board.tile()*(0.37*pull - 0.08*overshoot)
+		lift = 1.5*unit*pull
+	var m := Transform2D(angle,Vector2.ZERO)
+	m.origin = c - m*c + offset + Vector2.UP*lift
+	board.draw_set_transform_matrix(m)
+	board._draw_papers(turn.cargo)
+	if turn.carries:
+		board._draw_entry(turn.landed.entry)
+	if not sky and lift > 0.2:
+		var rect: Rect2 = board._cell_rect(turn.contact)
+		var corner := Vector2(signf(turn.inward.x), signf(turn.inward.y))
+		if corner.x == 0: corner.x = 1
+		if corner.y == 0: corner.y = -1
+		var at := rect.get_center() + corner * rect.size/2
+		var left := at - Vector2(corner.x,0)*lift*5
+		var right := at - Vector2(0,corner.y)*lift*5
+		var tip := at - corner*lift*3.4
+		board.draw_colored_polygon([left,at,right],Color("72b6bb"))
+		board.draw_colored_polygon([left,right,tip+Vector2(-2,3)],Color("537969"))
+		board.draw_colored_polygon([left,right,tip],Color("f1f7d7"))
+		board.draw_line(left,right,Color("fffde5"),1.5)
+	reset_xf()
+
+
+func foreground(stacks: Dictionary) -> void:
+	if sky:
+		var src: Vector2 = board._center(button)
+		if stacks.has(button):
+			origin_at(src)
+			cloud(Vector2(0,1),0.77+0.10*sin(PI*smoothstep(0,0.30,t)))
+			windmark(Vector2.ZERO)
+			reset_xf()
+		if not cue.is_empty() or (active and t < 0.60):
+			wind_line(src)
+		if rise() > 0:
+			origin_at(c)
+			for j in 5:
+				var p = polar(angle+j*TAU/5,34+11*t)
+				blob(p,roundi(rise()*2),CREAM)
+				px(p.x+4,p.y-2,2,1,ICE)
+			reset_xf()
+	elif not cue.is_empty() or active:
+		var data := turn if active else cue
+		var hit: Vector2 = board._center(data.contact)
+		var heading := (hit-c).angle()
+		if t < 0.15:
+			origin_at(hit)
+			for i in 2:
+				var u := fmod(1.5*clock+i*0.5,1.0)
+				arclet(Vector2.ZERO,4+u*12,heading+1.7,2.9,Color(1,1,0.91,1-u),1)
+		elif t < 0.9:
+			origin_at(c)
+			var u := (t-0.15)/0.75
+			for i in 16:
+				var p = polar(heading+angle-sign_dir*(i%8)*0.105,17+u*(15+i%6*3))
+				px(p.x,p.y,1+i%2,1,Color(1,1,0.96,sin(u*PI)))
+		reset_xf()
+	for source: Vector2i in cue.get("targets", {}):
+		var box: Rect2 = board._cell_rect(cue.targets[source],4)
+		var color: int = cue.cargo[source].back()
+		var tint: Color = board.PALE[color]
+		tint.a = 0.53
+		board.draw_rect(box,tint)
+		board.draw_rect(box,board.PAPER[color],false,2)
+		board.draw_rect(box.grow(-2),Color("fff5b5"),false,2)
+	board = null
+
+
+func wind_line(src: Vector2) -> void:
+	var length := (c-src).length()/unit - 29
+	board.draw_set_transform(src,(c-src).angle(),Vector2.ONE*unit)
+	var steps := ceili(length*1.5)
+	for i in 3:
+		for j in steps:
+			var u := float(j)/steps
+			if t>=0 and (u>t/0.30 or u<(t-0.22)/0.38): continue
+			if t<0 and posmod(j-int(clock*25)+i*4,12)<5: continue
+			var y := sin(u*5.1)*6+i*3+u*3
+			var x := 9+u*length
+			px(x,y+1,2,1,"ac9ed3")
+			px(x,y,2,1,"fff9d7" if t>=0 else CREAM)
+	reset_xf()
+
+
+func px(x,y,w,h,col):
+	board.draw_rect(Rect2(round(x),round(y),w,h),Color(col))
+
+
+func blob(p,r,col):
+	for j in range(-r,r+1):
+		var a=roundi(sqrt((r+0.25)*(r+0.25)-j*j))
+		px(p.x-a,p.y+j,a*2+1,1,col)
+
+
+func polar(a,r):
+	return Vector2.from_angle(a)*r
+
+
+func arclet(o,r,a,length,col,width=1):
+	var count=ceili(abs(length)*r*1.6)+1
+	for j in count:
+		var p=o+polar(a+j*length/count,r)
+		px(p.x,p.y,width,width,col)
+
+
+func reset_xf():
+	board.draw_set_transform(Vector2.ZERO)
+
+
+func origin_at(where):
+	board.draw_set_transform(where,0,Vector2.ONE*unit)
+
+
+func vortex():
+	origin_at(c)
+	# Rippled shoals fade into alternate board squares.
+	for layer in 10:
+		var r=43-layer*3
+		for y in range(-r,r+1):
+			var dx=roundi(sqrt(r*r-y*y)*0.97)
+			var shift=roundi(1.5*sin(y*0.24+layer*0.6+clock*1.5))
+			px(-dx+shift,y,2*dx+1,1,"499fa22b" if layer<6 else "327e932a")
+	for k in 4:
+		var base=sign_dir*spin+k*PI/2
+		for j in 92:
+			var u=j/92.0
+			var a=base+sign_dir*(u*3.65+0.08*sin(u*10+clock+k))
+			var r=41-36*u+sin(7*u+k*3+clock)*1.8
+			var p=polar(a,r)
+			var w=roundi(sin(PI*u)*3+1)
+			blob(p,w,["82caca","77bbbb","61adba","569fae"][int(u*4)])
+			var q=polar(a,r+0.9*w)
+			px(q.x,q.y,2,2,"a2dfd5")
+			if sin(j*0.22-clock*2+k)>0.34 and u<0.86:
+				px(q.x,q.y,2,1,CREAM)
+			if j%19==7: blob(polar(a,r+w+3),1,"f4ffffbf")
+	blob(Vector2.ZERO,6,"41889a")
+	blob(Vector2.ZERO,4,"357186")
+	arclet(Vector2.ZERO,5,spin,3.1,"8ed1ce",2)
+	arclet(Vector2.ZERO,2,spin+PI,3,"ccf6e8")
+	for i in [-14,13]:
+		px(i,-40,1,81,"346b8055")
+		px(-40,i,81,1,"346b8055")
+	reset_xf()
+
+
+func cloud(p,s):
+	for i in 3:
+		var col=[LILAC,"d5cfea",CREAM][i]
+		var y=p.y+(1-i)*s
+		for a in [[-6,0,4],[0,-3,6],[6,0,4]]:
+			blob(Vector2(p.x+a[0]*s,y+a[1]*s),maxi(1,roundi(a[2]*s-i*0.5)),col)
+		px(p.x-6*s,y,round(13*s),maxi(1,roundi((4-i)*s)),col)
+
+
+func windmark(p):
+	for j in 2:
+		var q=p+Vector2(j*2-1,j*3-2)
+		px(q.x-4,q.y+1,6,2,"b68459")
+		px(q.x-4,q.y,6,1,"ffce76")
+		px(q.x+2,q.y-2,2,3,"ce8e4d")
+		px(q.x+1,q.y-2,2,1,"ffdb8e")
+
+
+func wing(a,pts,color):
+	var poly=PackedVector2Array()
+	for v in pts: poly.append(Vector2(v[0]*sign_dir,v[1]).rotated(a).round())
+	board.draw_colored_polygon(poly,Color(color))
+
+
+func windmill(rise, orientation):
+	for i in 4:
+		arclet(Vector2.ZERO,38,i*PI/2+0.17+clock*0.15,0.62,"fffdf0",2)
+		arclet(Vector2.ZERO,41,i*PI/2+0.22+clock*0.15,0.33,"c8c2e2",1)
+	var points=[[-3,1],[-22,-19],[0,-34],[14,-17],[2,3]]
+	for pass_id in 2:
+		origin_at(c+Vector2.DOWN*(6 if pass_id==0 else -rise))
+		for i in 4:
+			var a=i*PI/2+orientation
+			if pass_id==0:
+				wing(a,points,"72639848")
+				continue
+			wing(a,points,"736992")
+			wing(a,[[-2,0],[-20,-19],[0,-32],[12,-17],[1,1]],["c8bde4","aed7e4"][i%2])
+			wing(a,[[-1,-1],[-20,-19],[0,-32]],["fffaf1","eaf8fc"][i%2])
+			wing(a,[[0,-32],[12,-17],[0,-13]],["e5dff7","c9e9f5"][i%2])
+			wing(a,[[-20,-19],[-2,-16],[0,-2]],["dfd6f0","b3cfe3"][i%2])
+			wing(a,[[0,-2],[0,-15],[12,-17]],["9387be","779abb"][i%2])
+	blob(Vector2.ZERO,5,"7e5c51")
+	blob(Vector2.ZERO,4,"d79959")
+	blob(Vector2.UP,3,"ffde91")
+	px(-2,-3,2,2,"ffffed")

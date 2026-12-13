@@ -547,6 +547,7 @@ func _show_gesture() -> void:
 		_notify_player({
 			"out_of_bounds": "这次翻折会出界。",
 			"hole": "纸张不能落在空洞上，也不能跨过空洞。",
+			"turn_blocked": "转盘没有足够空间，请换个方向试试。",
 			"wall": "这次翻折会被墙挡住。",
 			"invalid_exit": "传送出口不可用。"
 		}.get(candidate.reason, "折痕两侧都要有这张纸。"))
@@ -593,7 +594,12 @@ func _play_fold(result: Dictionary) -> void:
 		completed_ids[levels[level_index].id] = true
 	_persist()
 	result.buried = FoldRenderer.buried_cells(before, result)
-	result.new_matches = BoardFeedback.new_matches(before, result, session.goals)
+	var turn: Dictionary = result.get("turn", {})
+	if not turn.is_empty():
+		# Commit the final grid only once. The fold still lands before rotation.
+		result = result.duplicate()
+		result.state = turn.landed
+	result.new_matches = BoardFeedback.new_matches(before, result, session.goals) if turn.is_empty() else []
 	_mark_moving_entry(before, result)
 	var during := before.duplicate()
 	during.stacks = FoldRenderer.lift_stacks(before.stacks, result)
@@ -625,6 +631,14 @@ func _play_fold(result: Dictionary) -> void:
 	tween.tween_method(_frame, 0.0, 1.0, board.animation_duration)
 	await tween.finished
 	board.animation = {}
+	if not turn.is_empty():
+		board.state = turn.landed
+		board.rotor.start(turn)
+		while board.rotor.t < board.rotor.duration():
+			await get_tree().process_frame
+		board.rotor.finish()
+		board.state = session.state
+		board.queue_redraw()
 	if session.state.has("scissors"):
 		board.state = session.state
 		if board.scissors.start(session):

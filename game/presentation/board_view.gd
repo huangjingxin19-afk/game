@@ -45,6 +45,7 @@ const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
 const PushMotion = preload("res://presentation/blower/push_motion.gd")
 var push: PushMotion
+var rotor := preload("res://presentation/turntable_art.gd").new()
 var wall_art := preload("res://presentation/wall_art.gd").new()
 var wall_edge := Vector4i.ZERO
 var wall_time := -1.0
@@ -133,6 +134,11 @@ func track_drag(fold: Dictionary, lift: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if state.has("turntable") and (rotor.active or is_visible_in_tree()):
+		var frame := floori(rotor.clock * 24)
+		rotor.advance(delta, preview.has("turn"))
+		if rotor.active or frame != floori(rotor.clock * 24):
+			queue_redraw()
 	if wall_edge != Vector4i.ZERO:
 		wall_time += delta
 		if wall_time >= 0.12 and motion.wanted.has("blocked_edge"):
@@ -191,6 +197,8 @@ func _draw() -> void:
 	if state.is_empty() or tile() <= 0:
 		return
 	_draw_board_surface(board_rect(), state.size)
+	if state.has("turntable"):
+		rotor.background(self)
 	moving_decal_bounds = Rect2()
 	var stacks: Dictionary = state.stacks
 	var entry: Vector2i = state.entry
@@ -208,7 +216,12 @@ func _draw() -> void:
 		if not scissors.visible:
 			scissors.park(state)
 		scissors.draw_half(self, false)
-	if push != null and is_same(state, push.source) and animation.is_empty() and not lifting:
+	if rotor.active:
+		rotor.draw_moving()
+		stacks = rotor.turn.rest
+		if rotor.turn.carries:
+			entry = Rules.NONE
+	elif push != null and is_same(state, push.source) and animation.is_empty() and not lifting:
 		push.draw(self)
 	else:
 		_draw_papers(stacks)
@@ -243,6 +256,8 @@ func _draw() -> void:
 			draw_rect(_cell_rect(preview.blocked_cell).grow(-3), RED, 2)
 	_draw_preview()
 	_draw_animation()
+	if state.has("turntable"):
+		rotor.foreground(stacks)
 	if state.has("scissors"):
 		scissors.draw_range(self)
 		scissors.draw_half(self, true)
@@ -554,6 +569,8 @@ func _draw_preview() -> void:
 			if absf(edge_y - center.y - offset.y) <= 3:
 				draw_line(Vector2(source.position.x, edge_y), Vector2(source.end.x, edge_y), stroke, 3, false)
 		if not Rect2i(Vector2i.ZERO, state.size).has_point(move.to):
+			continue
+		if preview.has("turn") and paper in preview.turn.cargo.get(move.final, []):
 			continue
 		draw_texture_rect(GHOST_TEX[paper] if preview.valid else INVALID_TEX, _cell_rect(move.to, 0.0), false)
 	for cell: Vector2i in preview.cuts:

@@ -16,6 +16,24 @@ godot --headless --path game --script res://tests/check.gd
 godot --headless --path game --script res://tests/campaign_check.gd
 ~~~
 
+## 海洋漩涡与天空纸轮
+
+每关可配置一台转盘。turn_pivot 填中心格的零起点坐标，默认为 (-1, -1)，即关闭。turn_clockwise 默认开启，关闭则每次逆时针旋转 90°。中心周围 3×3 格必须有效，内部不能布置格线墙。修改布局后递增 layout_revision 并重建该关提示。
+
+| 主题 | turn_button | 触发条件 |
+| --- | --- | --- |
+| ocean | 保持 (-1, -1) | 折叠的独立纸片从完全在水域外变为至少一格进入，整片随漩涡转动。吸入和甩出只影响画面 |
+| sky | 填写 3×3 区域外的有效格 | 按钮从空到有纸、从有纸到空各转一次。换层或继续压住不重复触发。区域内完整纸片同时旋转 |
+
+折叠落点先结算裁剪和传送，再检查转盘，最后从旋转后的占格感应剪刀。转盘不额外计步。目标、固定装置和压板留在原格，随纸入口跟着纸转。转动不会再次触发传送或裁剪。异色可以叠放，旋转落点上的移动层位于上方。旋转越界、格心轨迹遇墙或空洞、落在裁剪垫或同色静止纸上、天空纸片跨越盘边时，该次折叠无效。旋转使用格心圆弧采样和落点连接边判定。
+
+正式关卡未配置转盘。专项脚本通过内存中的测试纸形驱动游戏，使用隔离存档。第二条命令在 .runtime/turn-live 下生成实机帧。
+
+~~~sh
+godot --headless --path game --script res://tests/turntable_check.gd
+godot --path game --audio-driver Dummy --fixed-fps 30 --resolution 430x820 --script res://tests/turntable_check.gd -- --capture
+~~~
+
 ## 存档与地图
 
 - v5 存档用 current_level_id、layout_revision、completed_levels、paper 和 moves 保存单局及进度。v1 至 v4 的下标按原五关对应表转换。布局变化只重置当前局的动作，保留完成记录。新增前置关后，若原来未完成的当前关被锁定，继续游戏会切到第一道未完成的关卡。
