@@ -113,4 +113,5 @@ python game/tools/forest_sfx.py <输出目录> --sheet <png路径>        # 另�
 ## 7. 本批未覆盖
 
 - 清单中「试听后补」的 3 条：`paper_lift.wav`、`fold_invalid.wav`、`ui_hint.wav`。
-- 界面与教学 7 条、三主题裁刀 3 条、三主题独立 BGM 3 首、后续机关候选 6 条。
+- 界面与教学 7 条、三主题独立 BGM 3 首、后续机关候选 6 条。
+- 三主题裁刀 3 条已制作，接入说明见 [theme-cutter-sfx-integration.md](theme-cutter-sfx-integration.md)。
