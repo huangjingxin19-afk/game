@@ -210,12 +210,12 @@ func _draw() -> void:
 func _horizon(top: float, phase: float) -> void:
 	var sea := clampf((-top-225)/100,0,1)
 	var air := clampf((-top-951)/104,0,1)
-	_backdrop(HILLS,1.0)
 	if sea < 1:
+		_backdrop(HILLS,1.0,1.0-sea)
 		var x := 88+roundi(27*sin(phase/4))
 		draw_texture_rect_region(PROPS,Rect2(x-53,21,106,64),Rect2(106,320,106,64))
-	if sea > 0:
-		_backdrop(SEA,sea)
+	if sea > 0 and air < 1:
+		_backdrop(SEA,sea,sea*(1.0-air))
 		draw_rect(Rect2(0,49,134,32),Color(Color("c5dfe0"),sea))
 		for x in [27,104]:
 			var y := 64 if x == 27 else 76
@@ -231,12 +231,12 @@ func _horizon(top: float, phase: float) -> void:
 		var isle := Vector2(152+roundi(4*sin(phase)),50+roundi(3*sin(phase*2)))
 		draw_texture_rect_region(AIR,Rect2(isle,Vector2(47,41)),Rect2(168,55,47,41),Color(1,1,1,air))
 
-func _backdrop(image: Texture2D, opacity: float) -> void:
+func _backdrop(image: Texture2D, opacity: float, edge: float) -> void:
 	var horizon := Rect2(0,0,215,82)
 	draw_texture_rect_region(image,horizon,horizon,Color(1,1,1,opacity))
 	for i in 15:
 		var r := Rect2(0,82+i*2,215,2)
-		draw_texture_rect_region(image,r,r,Color(1,1,1,opacity*(1-i/15.0)))
+		draw_texture_rect_region(image,r,r,Color(1,1,1,edge*(1-i/15.0)))
 
 func _header() -> void:
 	draw_style_box(panel,Rect2(6,5,203,33))
