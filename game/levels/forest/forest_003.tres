@@ -1,0 +1,34 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+
+[sub_resource type="Resource" id="jade"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 1), Vector2i(1, 2)])
+
+[sub_resource type="Resource" id="maple"]
+script = ExtResource("sheet")
+id = &"maple"
+color = 1
+cells = Array[Vector2i]([Vector2i(4, 2), Vector2i(3, 2), Vector2i(3, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(3, 1), Vector2i(3, 2)])
+
+[resource]
+script = ExtResource("base")
+id = "forest_003"
+title = "两片树叶"
+difficulty = "简单"
+minimum = 2
+hint = "把两侧的叶尖向内折，先折哪一片都可以。"
+board_size = Vector2i(5, 4)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("jade"), SubResource("maple")])
+devices = Array[ExtResource("dev")]([])
+tutorial_ids = Array[String](["colors"])

@@ -238,7 +238,7 @@ func _select_paper(paper: int) -> void:
 		lift_tween.kill()
 	board.layer_lift = 0.0
 	if paper != Rules.AUTO:
-		_notify_player("已选青纸" if paper == Rules.CYAN else "已选橙纸")
+		_notify_player("已选" + Rules.LABELS[paper])
 		lift_tween = create_tween()
 		lift_tween.tween_method(_lift_marker, 0.0, 4.0, 0.10)
 		lift_tween.tween_method(_lift_marker, 4.0, 0.0, 0.16)
@@ -342,6 +342,8 @@ func _show_result(new_completion := false) -> void:
 	_show_dialog("result", "全部关卡完成" if last else "关卡完成", "", actions)
 	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum, last, save_failed)
 	if new_completion:
+		if last and levels[level_index].chapter_id == "forest":
+			overlay.add_child(preload("res://presentation/forest_leaves.gd").new())
 		game_audio.play_cue(&"all_clear" if last else &"level_clear")
 	overlay_actions.get_child(0).grab_focus()
 
@@ -396,6 +398,9 @@ func _refresh() -> void:
 
 
 func _tutorial_cell() -> Vector2i:
+	if levels[level_index].id == "forest_001" and session.history.is_empty():
+		board.tutorial_direction = Vector2i.RIGHT
+		return Vector2i(1,1)
 	if levels[level_index].id != "level_001" or levels[level_index].layout_revision != 2 or session.state.has("scissors"):
 		return Rules.NONE
 	if session.history.is_empty():
@@ -411,9 +416,9 @@ func _hint() -> String:
 	if hint_result.has("undo"):
 		return "请撤销 %d 步再试" % hint_result.undo
 	if hint_result.has("paper"):
-		var color := "青纸" if hint_result.paper == Rules.CYAN else "橙纸"
+		var color: String = Rules.LABELS[hint_result.paper]
 		var stack: Array = session.state.stacks[hint_result.cell]
-		var active: int = selection if stack.size() > 1 and selection != Rules.AUTO else stack.back()
+		var active: int = selection if stack.size() > 1 and selection in stack else stack.back()
 		if active != hint_result.paper:
 			return "轻点重叠格切换到" + color
 		if hint_stage == 1:
@@ -498,13 +503,14 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 				_play_fold(result)
 			elif tap and session.state.stacks.get(cell, []).size() > 1:
 				_cancel()
-				_select_paper(Rules.ORANGE if picked == Rules.CYAN else Rules.CYAN)
+				var layers: Array = session.state.stacks[cell]
+				_select_paper(layers[posmod(layers.find(picked)-1,layers.size())])
 			else:
 				_cancel(true)
 	elif pressed and not canceled and not session.won() and bounds.has_point(point):
 		get_viewport().set_input_as_handled()
 		var stack: Array = session.state.stacks.get(Vector2i(point.floor()), [])
-		if stack.size() < 2 and selection != Rules.AUTO:
+		if selection != Rules.AUTO and (stack.size() < 2 or selection not in stack):
 			_select_paper(Rules.AUTO)
 		tap_possible = true
 		touch_started = Time.get_ticks_msec()

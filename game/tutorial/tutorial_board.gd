@@ -48,6 +48,11 @@ func _process(delta: float) -> void:
 
 func render_fold(step, clip: Dictionary, t: float) -> void:
 	animation = {}
+	vine.reset()
+	chosen_layer = Rules.AUTO
+	var switch_layer: bool = Rules.paper_at(clip.before,step.start) != step.paper
+	if switch_layer and t >= 0.55 and t < 1.4:
+		chosen_layer = step.paper
 	pointer_time = -1
 	glow = 0.0
 	var note: String = step.prompt
@@ -67,8 +72,16 @@ func render_fold(step, clip: Dictionary, t: float) -> void:
 		animation_time = 0.25 * progress + 0.75 * progress * progress
 	else:
 		state = clip.after
+		if t < 3.76 and clip.fold.steps.back().kind == "vine":
+			state = clip.fold.landed
+			vine.active = clip.fold.steps.back().indices
+			vine.phase = (t-2.9)/0.86
 		note = step.result_note
 		won = clip.fold.clear
+	if switch_layer and t < 0.8:
+		pointer_at = step.start
+		swipe = Vector2i.ZERO
+		pointer_time = t
 	if t >= 0.8 and t < 2.3:
 		pointer_at = step.start
 		swipe = step.direction
@@ -117,7 +130,7 @@ func _draw() -> void:
 	var press := clampf((pointer_time-0.32)/0.35, 0.0, 1.0)
 	if press > 0 and press < 1:
 		draw_arc(start, 6+press*14, 0, TAU, 24, Color(1,1,0.9,1-press), 3)
-	if drag < 0.72:
+	if drag < 0.72 and swipe != Vector2i.ZERO:
 		var neck := target-axis*9
 		for width in [7,3]:
 			var color := Color("#fff8df") if width == 7 else INK

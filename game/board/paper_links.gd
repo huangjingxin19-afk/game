@@ -38,7 +38,10 @@ static func preserve_identity(links: Dictionary, cells: Array) -> void:
 
 static func initial_links(stacks: Dictionary) -> Array:
 	var links := [{}, {}]
-	for color in 2:
+	for stack: Array in stacks.values():
+		while links.size() <= stack.max():
+			links.append({})
+	for color in links.size():
 		var cells := []
 		for cell: Vector2i in stacks:
 			if color not in stacks[cell]:

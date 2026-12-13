@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Resource" path="res://levels/forest/forest_008.tres" id="2"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("3")
+paper = 3
+start = Vector2i(2, 4)
+direction = Vector2i(1, 0)
+prompt = "向右折黄纸，压住叶纹"
+result_note = "路开了，青纸可以通过了"
+
+[resource]
+script = ExtResource("1")
+id = "vine"
+title = "藤蔓压板"
+icon = ExtResource("4")
+note = "黄纸不用找终点。任意纸压住叶纹，倒木就会沉下，移开也不会升起。"
+initial_prompt = "顺着藤蔓找到倒木"
+example = ExtResource("2")
+steps = Array[ExtResource("3")]([SubResource("step0")])

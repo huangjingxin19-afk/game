@@ -1,0 +1,48 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/wall.gd" id="gate"]
+[ext_resource type="Script" path="res://levels/devices/plate.gd" id="plate"]
+
+[sub_resource type="Resource" id="jade"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 2), Vector2i(3, 2)])
+
+[sub_resource type="Resource" id="sun"]
+script = ExtResource("sheet")
+id = &"sun"
+color = 3
+cells = Array[Vector2i]([Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="gate"]
+script = ExtResource("gate")
+id = &"gate"
+start = Vector2i(3, 1)
+end = Vector2i(3, 3)
+
+[sub_resource type="Resource" id="plate"]
+script = ExtResource("plate")
+id = &"plate"
+cell = Vector2i(4, 4)
+gates = Array[StringName]([&"gate"])
+
+[resource]
+script = ExtResource("base")
+id = "forest_008"
+title = "沉睡的藤蔓"
+difficulty = "普通"
+minimum = 2
+hint = "把黄纸折到叶纹石板，等倒木沉下后再折青纸。"
+board_size = Vector2i(6, 5)
+holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(1, 0), Vector2i(5, 0), Vector2i(0, 4), Vector2i(5, 4)])
+sheets = Array[ExtResource("sheet")]([SubResource("jade"), SubResource("sun")])
+devices = Array[ExtResource("dev")]([SubResource("gate"), SubResource("plate")])
+tutorial_ids = Array[String](["vine"])

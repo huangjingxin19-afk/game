@@ -15,17 +15,21 @@ static func compile(level: Resource, state: Dictionary) -> Dictionary:
 			return {"error":"devices 不能与旧机关字段混用，冲突字段 " + key}
 		if level.devices.is_empty():
 			spec[key] = level.get(key)
+	spec.plates = []
+	spec.logs = {}
 	for device in level.devices:
 		if device == null or str(device.id).strip_edges().is_empty():
 			return {"error":"机关及其 ID 均不能为空"}
 		if ids.has(device.id):
 			return {"error":"机关 ID 重复 " + str(device.id)}
 		var kind: StringName = device.kind()
-		if kind != &"wall" and kinds.has(kind):
+		if kind not in [&"wall",&"plate"] and kinds.has(kind):
 			return {"error":"该机关当前只支持一个实例 " + str(kind)}
 		var issue: String = device.collect(spec)
 		if not issue.is_empty():
 			return {"error":str(device.id) + " " + issue}
+		if kind == &"wall":
+			spec.logs[device.id] = spec.wall_segments.back()
 		ids[device.id] = kind
 		kinds[kind] = true
 
@@ -40,6 +44,9 @@ static func compile(level: Resource, state: Dictionary) -> Dictionary:
 		state[key] = spec[key]
 	if not Rules.Walls.configure(state, spec.wall_segments):
 		return {"error":"墙段无效或压住初始纸面"}
+	var issue := preload("res://board/mechanisms/vine.gd").configure(state,spec)
+	if not issue.is_empty():
+		return {"error":issue}
 	if not Rules.Turntable.configure(state, spec.turn_pivot, spec.turn_button, spec.turn_clockwise):
 		return {"error":"转盘区域或压板位置无效"}
 	if spec.scissors_start != NONE:

@@ -1,0 +1,40 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/cutter.gd" id="cut"]
+
+[sub_resource type="Resource" id="jade"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2), Vector2i(3, 2), Vector2i(1, 3)])
+required = true
+target = Array[Vector2i]([Vector2i(0, 3), Vector2i(1, 3), Vector2i(1, 4)])
+
+[sub_resource type="Resource" id="maple"]
+script = ExtResource("sheet")
+id = &"maple"
+color = 1
+cells = Array[Vector2i]([Vector2i(2, 1), Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2)])
+
+[sub_resource type="Resource" id="cut"]
+script = ExtResource("cut")
+id = &"cut"
+cell = Vector2i(0, 1)
+
+[resource]
+script = ExtResource("base")
+id = "forest_007"
+title = "修剪枝叶"
+difficulty = "普通"
+minimum = 3
+hint = "轻点橙纸上端，选青纸向左折，再向下折。"
+board_size = Vector2i(6, 5)
+holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(5, 1), Vector2i(5, 4), Vector2i(4, 4), Vector2i(0, 4)])
+sheets = Array[ExtResource("sheet")]([SubResource("jade"), SubResource("maple")])
+devices = Array[ExtResource("dev")]([SubResource("cut")])
+tutorial_ids = Array[String](["layers"])

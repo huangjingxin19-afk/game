@@ -8,7 +8,7 @@ var levels: Array = []
 
 
 static func path_for(level: Dictionary) -> String:
-	return DIRECTORY + level.id + ".json"
+	return level.get("hint_directory",DIRECTORY) + level.id + ".json"
 
 
 func _init(catalog: Array = Catalog.all()) -> void:
@@ -71,9 +71,14 @@ static func state_key(state: Dictionary) -> String:
 	var parts := PackedStringArray([str(state.size), str(state.entry)])
 	for cell: Vector2i in cells:
 		var stack: Array = state.stacks[cell]
-		var mask := int(Rules.CYAN in stack) + 2 * int(Rules.ORANGE in stack)
+		var mask := 0
+		for paper: int in stack:
+			mask |= 1 << paper
 		parts.append("%d:%d" % [cell.y * state.size.x + cell.x, mask])
 	var key := "|".join(parts)
+	if state.has("plates"):
+		for plate in state.plates:
+			key += ":P1" if plate.open else ":P0"
 	if state.has("turntable"):
 		var rotor: Dictionary = state.turntable
 		# Orientation is cosmetic. Pressure is already encoded by occupied cells.

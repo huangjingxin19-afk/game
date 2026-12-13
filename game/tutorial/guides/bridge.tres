@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Resource" path="res://levels/forest/forest_005.tres" id="2"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("3")
+paper = 0
+start = Vector2i(1, 1)
+direction = Vector2i(0, 1)
+prompt = "把上面的纸折到桥面"
+result_note = "纸边和桥面一样宽了"
+
+[resource]
+script = ExtResource("1")
+id = "bridge"
+title = "独木桥"
+icon = ExtResource("4")
+note = "缺口不能落纸，也不能跨过。把纸收窄，沿桥面折过去。"
+initial_prompt = "找一找连着两岸的桥面"
+example = ExtResource("2")
+steps = Array[ExtResource("3")]([SubResource("step0")])

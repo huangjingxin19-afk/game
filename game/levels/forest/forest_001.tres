@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+
+[sub_resource type="Resource" id="jade"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 1), Vector2i(3, 1)])
+
+[resource]
+script = ExtResource("base")
+id = "forest_001"
+title = "初见新芽"
+difficulty = "简单"
+minimum = 1
+hint = "从中间一格向右折。"
+board_size = Vector2i(4, 3)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("jade")])
+devices = Array[ExtResource("dev")]([])
+tutorial_ids = Array[String](["fold_goal"])

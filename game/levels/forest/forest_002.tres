@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+
+[sub_resource type="Resource" id="jade"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 1), Vector2i(1, 2)])
+
+[resource]
+script = ExtResource("base")
+id = "forest_002"
+title = "林间小径"
+difficulty = "简单"
+minimum = 2
+hint = "把短枝向左收进长边，再把顶端向下折。"
+board_size = Vector2i(4, 4)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("jade")])
+devices = Array[ExtResource("dev")]([])
+tutorial_ids = Array[String]([])

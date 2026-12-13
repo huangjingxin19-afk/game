@@ -43,6 +43,11 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 			turn.erase("state")
 			result.turn = turn
 			steps.append({"kind":"turn", "data":turn, "state":next})
+	if next.has("plates"):
+		var unlock := preload("vine.gd").trigger(next)
+		if not unlock.is_empty():
+			steps.append(unlock)
+			next = unlock.state
 	if next.has("scissors"):
 		var cut := Scissors.plan(next, blocker, recorded)
 		var count: int = cut.get("bites", []).size()

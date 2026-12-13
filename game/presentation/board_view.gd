@@ -3,8 +3,8 @@ extends Control
 const Rules = preload("res://board/fold_rules.gd")
 const FoldRenderer = preload("res://presentation/fold_renderer.gd")
 const BoardFeedback = preload("res://presentation/board_feedback.gd")
-const PAPER := [Color("#386B55"), Color("#914A27")]
-const PALE := [Color("#A8D8BA"), Color("#F4B580")]
+const PAPER := [Color("#386B55"), Color("#914A27"), Color("#70548B"), Color("#946822")]
+const PALE := [Color("#A8D8BA"), Color("#F4B580"), Color("#CDB9E2"), Color("#F5D680")]
 const TARGET := PAPER
 const INK := Color("#59463D")
 const VIOLET := Color("#765399")
@@ -17,8 +17,8 @@ const FRAME_WOOD := Color("#D6B28A")
 const FRAME_LIGHT := Color("#F4D9AC")
 const FRAME_DEPTH := Color("#946849")
 const FRAME_RECESS := Color("#9D7756")
-const PAPER_HIGHLIGHT := [Color("#DDF0CF"), Color("#FFDCB5")]
-const PAPER_DEPTH := [Color("#78AC91"), Color("#CA8956")]
+const PAPER_HIGHLIGHT := [Color("#DDF0CF"), Color("#FFDCB5"), Color("#EDE1F6"), Color("#FFF2BA")]
+const PAPER_DEPTH := [Color("#78AC91"), Color("#CA8956"), Color("#A28ABB"), Color("#CDA04D")]
 const PAPER_CONTACT := Color("#5D42354D")
 const PAPER_SHADOW := Color("#785B4336")
 const PAPER_SHADOW_EDGE := Color("#785B4320")
@@ -48,6 +48,7 @@ const PushMotion = preload("res://presentation/blower/push_motion.gd")
 var push: PushMotion
 var rotor := preload("res://presentation/turntable_art.gd").new()
 var layers := preload("res://presentation/mechanism_layers.gd").new()
+var vine := preload("res://presentation/vine_art.gd").new()
 var wall_edge := Vector4i.ZERO
 var wall_time := -1.0
 var scissors := preload("res://presentation/scissor_motion.gd").new()
@@ -220,7 +221,7 @@ func _draw() -> void:
 	_draw_devices(entry)
 	if chosen_layer != Rules.AUTO and animation.is_empty() and not lifting:
 		for cell: Vector2i in stacks:
-			if stacks[cell].size() < 2:
+			if stacks[cell].size() < 2 or chosen_layer not in stacks[cell]:
 				continue
 			var marker := _marker_rect(cell).grow(-3)
 			marker.position.y -= roundf(layer_lift)
@@ -235,7 +236,7 @@ func _draw() -> void:
 
 	if selected == Rules.NONE and animation.is_empty():
 		if help_cell != Rules.NONE:
-			_draw_guide(help_cell, TARGET[help_paper] if help_paper in [0, 1] else INK, help_direction)
+			_draw_guide(help_cell, TARGET[help_paper] if help_paper in range(PAPER.size()) else INK, help_direction)
 		elif tutorial_cell != Rules.NONE:
 			_draw_guide(tutorial_cell, TARGET[Rules.CYAN], tutorial_direction)
 	if selected != Rules.NONE:
@@ -247,12 +248,14 @@ func _draw() -> void:
 	_draw_animation()
 	layers.foreground(self, stacks)
 	if (lifting and not visible_fold.has("blocked_edge")) or (not animation.is_empty() and animation_time < animation_landing):
-		for cell: Vector2i in goals[0]:
-			_draw_goal_cell(cell, true, moving_decal_bounds)
-		for cell: Vector2i in goals[1]:
-			if not goals[0].has(cell):
-				_draw_goal_cell(cell, true, moving_decal_bounds)
+		var drawn := {}
+		for group in goals:
+			for cell: Vector2i in group:
+				if not drawn.has(cell):
+					drawn[cell] = true
+					_draw_goal_cell(cell, true, moving_decal_bounds)
 	layers.obstacles(self)
+	vine.draw(self)
 
 
 func apply_art(art: Resource) -> void:
@@ -393,6 +396,7 @@ func _draw_goal_fills(stacks: Dictionary) -> void:
 
 func _draw_papers(stacks: Dictionary) -> void:
 	var bounds := board_rect()
+	var helpers := {}
 	for cell: Vector2i in stacks:
 		var rect := _cell_rect(cell)
 		# Paint the shadow before any paper so it only shows outside the footprint.
@@ -404,6 +408,9 @@ func _draw_papers(stacks: Dictionary) -> void:
 		var id := _top_at(stacks, cell)
 		var rect := _cell_rect(cell)
 		draw_texture_rect(_paper_texture(id, cell), rect, false)
+		if id in state.get("helpers",{}) and id not in helpers:
+			helpers[id] = true
+			vine.leaf(self,rect.get_center().round(),maxf(1,roundf(tile()/28)),Color("af813c"))
 		var seam: Color = PAPER[id].lerp(PALE[id], 0.82)
 		if _top_at(stacks, cell + Vector2i.RIGHT) == id:
 			draw_dashed_line(Vector2(rect.end.x - 0.5, rect.position.y), rect.end - Vector2(0.5, 0),
@@ -452,7 +459,14 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 	# Keep lower-layer identity above the goal overlay, at the lower right.
 	for cell: Vector2i in stacks:
 		var stack: Array = stacks[cell]
-		if stack.size() == 2:
+		if stack.size() > 2 or (stack.size() == 2 and stack.front() >= 2):
+			var box := _marker_rect(cell)
+			var unit := roundf(tile()*0.18)
+			for j in stack.size()-1:
+				var tag := Rect2(box.end-Vector2(4+unit*(j+1),4+unit),Vector2.ONE*unit)
+				draw_rect(tag.grow(1),INK)
+				draw_rect(tag,PALE[stack[j]])
+		elif stack.size() == 2:
 			var r := _marker_rect(cell)
 			var t := minf(r.size.x, r.size.y)
 			var tab := Rect2(r.end - Vector2(t * 0.42, t * 0.38), Vector2(t * 0.38, t * 0.34))
@@ -462,6 +476,22 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2()) -> void:
 	var cyan: bool = goals[0].has(cell)
 	var orange: bool = goals[1].has(cell)
+	for id in range(2,goals.size()):
+		if cell not in goals[id]:
+			continue
+		var box := _marker_rect(cell).grow(-3)
+		var ink: Color = PAPER[id]
+		if not covered:
+			draw_rect(box,Color(PALE[id],0.42))
+		for side in 4:
+			var a := box.get_center()+Vector2(-1,-1).rotated(side*PI/2)*box.size/2
+			var b := box.get_center()+Vector2(1,-1).rotated(side*PI/2)*box.size/2
+			draw_dashed_line(a.round(),b.round(),ink,3,box.size.x/7)
+		var m := box.position+Vector2(8,8) if covered else box.get_center()
+		var u := roundf(tile()/13)
+		draw_rect(Rect2(m-Vector2(2,1)*u,Vector2(4,2)*u),ink)
+		draw_rect(Rect2(m-Vector2(1,2)*u,Vector2(2,4)*u),ink)
+		draw_rect(Rect2(m-Vector2.ONE*u,Vector2.ONE*u*2),Color("fff5dc"))
 	if not cyan and not orange:
 		return
 	var texture: Texture2D
@@ -559,7 +589,11 @@ func _draw_preview() -> void:
 			continue
 		if preview.has("turn") and paper in preview.turn.cargo.get(move.final, []):
 			continue
-		draw_texture_rect(GHOST_TEX[paper] if preview.valid else INVALID_TEX, _cell_rect(move.to, 0.0), false)
+		if paper >= 2 and preview.valid:
+			draw_rect(_cell_rect(move.to,2),Color(PALE[paper],0.65))
+			draw_rect(_cell_rect(move.to,2),PAPER[paper],false,2)
+		else:
+			draw_texture_rect(GHOST_TEX[paper] if preview.valid else INVALID_TEX, _cell_rect(move.to, 0.0), false)
 	for cell: Vector2i in preview.cuts:
 		draw_texture_rect(CUT_HIT_TEX, _cell_rect(cell), false)
 	if preview.transfer_from != Rules.NONE:
@@ -612,6 +646,9 @@ func _draw_animation() -> void:
 
 func _draw_landing_preview(fold: Dictionary) -> void:
 	for move: Dictionary in fold.moves:
+		if fold.paper >= 2 and move.to not in fold.cuts:
+			draw_rect(_cell_rect(move.to,2), Color(PALE[fold.paper],0.5))
+			continue
 		var texture: Texture2D = CUT_HIT_TEX if move.to in fold.cuts else GHOST_TEX[fold.paper]
 		draw_texture_rect(texture, _cell_rect(move.to), false, Color(1.0, 1.0, 1.0, 0.65))
 

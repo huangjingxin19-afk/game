@@ -7,6 +7,7 @@ const Walls = preload("res://board/mechanisms/walls.gd")
 const Turntable = preload("res://board/mechanisms/turntable.gd")
 const Resolver = preload("res://board/mechanisms/resolver.gd")
 const Paper = preload("res://board/paper_links.gd")
+const LABELS := ["青纸","橙纸","紫纸","黄纸"]
 const CYAN := 0
 const ORANGE := 1
 const AUTO := -1
@@ -42,7 +43,7 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 		direction: Vector2i, blocker := Callable(), recorded := -1) -> Dictionary:
 	var result := {"valid": false, "reason": "no_paper", "moves": [], "cuts": [],
 		"transfer_from": NONE, "transfer_to": NONE, "state": state, "steps": []}
-	if paper_id not in [CYAN, ORANGE] or direction not in DIRECTIONS:
+	if paper_id not in range(LABELS.size()) or direction not in DIRECTIONS:
 		return result
 	if paper_at(state, start_cell, paper_id) != paper_id:
 		return result
@@ -85,10 +86,16 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 
 
 static func matches(state: Dictionary, goals: Array) -> bool:
-	var occupied := [0, 0]
+	var occupied := [0, 0, 0, 0]
+	var helpers: Dictionary = state.get("helpers",{})
 	for cell: Vector2i in state.stacks:
 		for paper: int in state.stacks[cell]:
-			if not goals[paper].has(cell):
+			if paper in helpers:
+				continue
+			if paper >= goals.size() or not goals[paper].has(cell):
 				return false
 			occupied[paper] += 1
-	return occupied[CYAN] == goals[CYAN].size() and occupied[ORANGE] == goals[ORANGE].size()
+	for color in goals.size():
+		if occupied[color] != goals[color].size():
+			return false
+	return true

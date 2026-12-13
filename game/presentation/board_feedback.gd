@@ -2,7 +2,7 @@ extends RefCounted
 
 const Rules = preload("res://board/fold_rules.gd")
 const PORTAL := Color("#765399")
-const FLASH := [Color("#408b64"), Color("#b9662f")]
+const FLASH := [Color("#408b64"), Color("#b9662f"), Color("#8967aa"), Color("#b58931")]
 const EXIT_MATCH_PHASE := 0.84
 
 

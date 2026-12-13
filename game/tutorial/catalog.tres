@@ -3,7 +3,13 @@
 [ext_resource type="Script" path="res://tutorial/tutorial_catalog.gd" id="1"]
 [ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="2"]
 [ext_resource type="Resource" path="res://tutorial/guides/fold_goal.tres" id="3"]
+[ext_resource type="Resource" path="res://tutorial/guides/colors.tres" id="colors"]
+[ext_resource type="Resource" path="res://tutorial/guides/log.tres" id="log"]
+[ext_resource type="Resource" path="res://tutorial/guides/bridge.tres" id="bridge"]
+[ext_resource type="Resource" path="res://tutorial/guides/clip.tres" id="clip"]
+[ext_resource type="Resource" path="res://tutorial/guides/layers.tres" id="layers"]
+[ext_resource type="Resource" path="res://tutorial/guides/vine.tres" id="vine"]
 
 [resource]
 script = ExtResource("1")
-guides = Array[ExtResource("2")]([ExtResource("3")])
+guides = Array[ExtResource("2")]([ExtResource("3"), ExtResource("colors"), ExtResource("log"), ExtResource("bridge"), ExtResource("clip"), ExtResource("layers"), ExtResource("vine")])

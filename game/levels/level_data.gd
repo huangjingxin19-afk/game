@@ -2,6 +2,7 @@ extends Resource
 
 const Rules = preload("res://board/fold_rules.gd")
 
+const Sheet = preload("res://levels/sheet.gd")
 const Device = preload("res://levels/devices/device.gd")
 const Devices = preload("res://levels/devices/device_set.gd")
 const Art = preload("res://themes/theme_data.gd")
@@ -14,6 +15,7 @@ const Art = preload("res://themes/theme_data.gd")
 @export var minimum: int
 @export var board_size := Vector2i(7, 6)
 @export var holes: Array[Vector2i] = []
+@export var sheets: Array[Sheet] = []
 @export var cyan: Array[Vector2i] = []
 @export var orange: Array[Vector2i] = []
 @export var cyan_goal: Array[Vector2i] = []
@@ -54,11 +56,40 @@ func to_level() -> Dictionary:
 		for cell in group:
 			if not Rules.Shape.is_valid_cell(state, cell):
 				return {}
+	var goals := [cyan_goal.duplicate(),orange_goal.duplicate()]
+	if not sheets.is_empty():
+		if not cyan.is_empty() or not orange.is_empty() or not cyan_goal.is_empty() or not orange_goal.is_empty():
+			return {}
+		goals.append_array([[],[]])
+		state.paper_ids = {}
+		state.helpers = {}
+		for sheet in sheets:
+			if not sheet or sheet.id == &"" or sheet.cells.is_empty() or sheet.color not in range(4) or sheet.color in state.paper_ids or sheet.id in state.paper_ids.values():
+				return {}
+			if sheet.required == sheet.target.is_empty():
+				return {}
+			state.paper_ids[sheet.color] = sheet.id
+			if not sheet.required:
+				state.helpers[sheet.color] = true
+			for cell in sheet.cells:
+				if not Rules.Shape.is_valid_cell(state,cell):
+					return {}
+				var stack: Array = state.stacks.get(cell,[])
+				if sheet.color in stack:
+					return {}
+				stack.append(sheet.color)
+				state.stacks[cell] = stack
+			for cell in sheet.target:
+				if not Rules.Shape.is_valid_cell(state,cell) or cell in goals[sheet.color]:
+					return {}
+				goals[sheet.color].append(cell)
+		if state.helpers.size() == sheets.size():
+			return {}
 	var compiled := Devices.compile(self, state)
 	if compiled.has("error"):
 		device_error = compiled.error
 		return {}
 	state = compiled.state
 	return {"id": id, "device_ids": compiled.ids, "layout_revision": layout_revision, "title": title, "difficulty": difficulty,
-		"tutorial_ids": tutorial_ids.duplicate(), "hint": hint, "minimum": minimum, "state": state, "goals": [cyan_goal.duplicate(), orange_goal.duplicate()],
+		"tutorial_ids": tutorial_ids.duplicate(), "hint": hint, "minimum": minimum, "state": state, "goals": goals,
 		"bake_hints": bake_hints and not state.has("scissors")}

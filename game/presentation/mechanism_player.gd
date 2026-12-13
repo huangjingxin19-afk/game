@@ -12,6 +12,7 @@ func cancel(board: Control, final_state: Dictionary) -> void:
 	board.pending_fold = {}
 	board.motion.reset()
 	board.rotor.finish()
+	board.vine.reset()
 	board.scissors.park(final_state)
 	board.state = final_state
 	board.queue_redraw()
@@ -58,6 +59,16 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 					elapsed += board.get_process_delta_time()
 					frame.call(minf(1.0, elapsed/board.animation_duration))
 				board.animation = {}
+			"vine":
+				board.vine.active = step.indices
+				board.vine.phase = 0.0
+				while board.vine.phase < 1.0:
+					await tree.process_frame
+					if not is_instance_valid(board) or token != _generation:
+						return false
+					board.vine.phase += board.get_process_delta_time()/0.86
+					board.queue_redraw()
+				board.vine.reset()
 			"turn":
 				board.rotor.start(step.data)
 				while board.rotor.t < board.rotor.duration():

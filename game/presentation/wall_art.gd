@@ -19,6 +19,7 @@ var pitch: float
 var origin: Vector2
 var vertical: bool
 var small: bool
+var sink := 0.0
 
 
 func draw(board: Control, hit := Vector4i.ZERO, time := -1.0) -> void:
@@ -33,9 +34,13 @@ func draw(board: Control, hit := Vector4i.ZERO, time := -1.0) -> void:
 	pitch = tile / SPAN
 	small = tile < 36
 	var junctions := {}
+	var depths := {}
 	for edge: Vector4i in edges:
+		sink = board.vine.depth(board.state,edge)
 		var a := Vector2i(edge.x, edge.y)
 		var b := Vector2i(edge.z, edge.w)
+		depths[a] = minf(depths.get(a,1.0),sink)
+		depths[b] = minf(depths.get(b,1.0),sink)
 		# Opposing pairs 1|2 and 4|8 are uninterrupted runs.
 		var bit := 1 if edge.y == edge.w else 4
 		junctions[a] = junctions.get(a, 0) | bit
@@ -46,6 +51,7 @@ func draw(board: Control, hit := Vector4i.ZERO, time := -1.0) -> void:
 	for edge: Vector4i in edges:
 		origin = start + Vector2(edge.x, edge.y) * tile
 		vertical = edge.x == edge.z
+		sink = board.vine.depth(board.state,edge)
 		var seed := (edge.x * 11 + edge.y * 7 + int(vertical)) % 5
 		var phase := time if hit == edge else -1.0
 		match skin:
@@ -55,11 +61,13 @@ func draw(board: Control, hit := Vector4i.ZERO, time := -1.0) -> void:
 			_: _stone()
 	vertical = false
 	for point: Vector2i in junctions:
+		sink = depths[point]
 		var mask: int = junctions[point]
 		if mask in [3, 12]:
 			continue
 		origin = start + Vector2(point) * tile
 		_node(mask in [1, 2, 4, 8])
+	sink = 0.0
 	if edges.has(hit):
 		origin = start + Vector2(hit.x, hit.y) * tile
 		vertical = hit.x == hit.z
@@ -68,6 +76,12 @@ func draw(board: Control, hit := Vector4i.ZERO, time := -1.0) -> void:
 
 
 func _px(x: float, y: float, w: float, h: float, color: Color) -> void:
+	if sink > 0:
+		var limit := 3.5*(1.0-sink)
+		h = minf(y+h,limit)-maxf(y,-limit)
+		if h <= 0:
+			return
+		y = maxf(y,-limit)
 	var a := Vector2(y, x) if vertical else Vector2(x, y)
 	var b := a + (Vector2(h, w) if vertical else Vector2(w, h))
 	var top := (origin + a * pitch).round()

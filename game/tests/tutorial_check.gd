@@ -28,6 +28,7 @@ func expect(ok: bool, note: String) -> void:
 
 func spawn() -> void:
 	game = Game.instantiate()
+	game.levels = preload("res://tests/fixtures/original/legacy.gd").levels()
 	game.store = Store.new(game.levels, path)
 	root.add_child(game)
 	await process_frame

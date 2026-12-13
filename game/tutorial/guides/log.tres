@@ -1,0 +1,24 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Resource" path="res://levels/forest/forest_004.tres" id="2"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("3")
+paper = 0
+start = Vector2i(1, 1)
+direction = Vector2i(0, 1)
+prompt = "把宽的一侧向下折"
+result_note = "现在能从倒木旁折过去了"
+
+[resource]
+script = ExtResource("1")
+id = "log"
+title = "倒木挡路"
+icon = ExtResource("4")
+note = "纸不能翻过倒木。先收起伸出的纸边，就能从旁边折过去。"
+initial_prompt = "看看倒木旁的空隙"
+example = ExtResource("2")
+steps = Array[ExtResource("3")]([SubResource("step0")])

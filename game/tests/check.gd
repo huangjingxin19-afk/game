@@ -247,7 +247,7 @@ func _animation_turns() -> void:
 
 
 func _level_routes() -> void:
-	var levels := Catalog.all()
+	var levels := preload("res://tests/fixtures/original/legacy.gd").levels()
 	for i in ROUTES.size():
 		var index := Catalog.index_of(levels, Store.LEGACY_IDS[i])
 		_expect(index >= 0, "Original fixture exists")
@@ -784,9 +784,7 @@ func _clear_first(game, count: int) -> void:
 
 func _test_game(path: String) -> Control:
 	var game = Game.instantiate()
-	var original: Array[Dictionary] = []
-	for id in Store.LEGACY_IDS:
-		original.append(game.levels[Catalog.index_of(game.levels, id)])
+	var original := preload("res://tests/fixtures/original/legacy.gd").levels()
 	game.levels = original
 	game.store = Store.new(original, path)
 	root.add_child(game)

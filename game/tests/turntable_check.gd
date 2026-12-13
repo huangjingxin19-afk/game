@@ -100,6 +100,7 @@ func check_sky() -> void:
 
 func capture() -> void:
 	var game = Game.instantiate()
+	game.levels = preload("res://tests/fixtures/original/legacy.gd").levels()
 	game.store = Store.new(game.levels,path)
 	root.add_child(game)
 	for i in [1,2]:

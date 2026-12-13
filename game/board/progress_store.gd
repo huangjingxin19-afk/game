@@ -86,7 +86,7 @@ func _read(source: String) -> Dictionary:
 				return {}
 			if Catalog.index_of(levels, done) >= 0:
 				completed[done] = true
-	var paper := _integer(decoded.get("paper"), Rules.AUTO, Rules.ORANGE)
+	var paper := _integer(decoded.get("paper"), Rules.AUTO, Rules.LABELS.size()-1)
 	if paper < Rules.AUTO or not decoded.get("moves") is Array or levels.is_empty():
 		return {}
 	var level := Catalog.index_of(levels, id)
@@ -110,12 +110,12 @@ func _read(source: String) -> Dictionary:
 		result.paper = Rules.AUTO
 		result.layout_reset = relocated or not decoded.moves.is_empty()
 		return result
-	if paper != Rules.AUTO and (session.goals[0].is_empty() or session.goals[1].is_empty()):
+	if paper != Rules.AUTO and not _has_paper(session.state,paper):
 		return {}
 	for move: Variant in decoded.moves:
 		if not move is Array or move.size() != (6 if session.state.has("scissors") else 5) or session.won():
 			return {}
-		var color := _integer(move[0], Rules.CYAN, Rules.ORANGE)
+		var color := _integer(move[0], Rules.CYAN, Rules.LABELS.size()-1)
 		var x := _integer(move[1], 0, session.state.size.x - 1)
 		var y := _integer(move[2], 0, session.state.size.y - 1)
 		var dx := _integer(move[3], -1, 1)
@@ -134,6 +134,13 @@ func _read(source: String) -> Dictionary:
 	if session.won() and not completed.has(id):
 		return {}
 	return result
+
+
+func _has_paper(state: Dictionary, paper: int) -> bool:
+	for stack in state.stacks.values():
+		if paper in stack:
+			return true
+	return false
 
 
 func _integer(value: Variant, minimum: int, maximum: int) -> int:

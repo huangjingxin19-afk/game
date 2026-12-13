@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+
+[sub_resource type="Resource" id="jade"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2)])
+
+[resource]
+script = ExtResource("base")
+id = "forest_005"
+title = "缺失的木桥"
+difficulty = "普通"
+minimum = 2
+hint = "把青纸收成一条，留住桥上的那一格。"
+board_size = Vector2i(7, 5)
+holes = Array[Vector2i]([Vector2i(3, 0), Vector2i(3, 1), Vector2i(3, 3), Vector2i(3, 4), Vector2i(0, 0), Vector2i(6, 0), Vector2i(0, 4), Vector2i(6, 4)])
+sheets = Array[ExtResource("sheet")]([SubResource("jade")])
+devices = Array[ExtResource("dev")]([])
+tutorial_ids = Array[String](["bridge"])

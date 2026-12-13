@@ -51,7 +51,9 @@ static func _blocked() -> Dictionary:
 static func _vortex(area: Rect2i, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
 	if _touches(area, piece):
 		return {}
-	var moving := [{}, {}]
+	var moving := []
+	for layer in landed.links:
+		moving.append({})
 	moving[color] = _landed_piece(piece, moves, landed.links[color])
 	return {"moving": moving} if _touches(area, moving[color]) else {}
 
@@ -59,7 +61,9 @@ static func _vortex(area: Rect2i, landed: Dictionary, color: int, piece: Diction
 static func _pinwheel(area: Rect2i, before: Dictionary, landed: Dictionary, button: Vector2i) -> Dictionary:
 	if before.stacks.has(button) == landed.stacks.has(button):
 		return {}
-	var moving := [{}, {}]
+	var moving := []
+	for layer in landed.links:
+		moving.append({})
 	for cell: Vector2i in landed.stacks:
 		if not area.has_point(cell):
 			continue
@@ -123,7 +127,7 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 		targets[cell] = target
 	if not _clear_arc(landed, cargo, pivot, device.sign):
 		return _blocked()
-	for layer in 2:
+	for layer in moving.size():
 		if moving[layer].is_empty():
 			continue
 		var rotated := {}

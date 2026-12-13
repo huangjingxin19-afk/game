@@ -109,7 +109,7 @@ func check_rules() -> void:
 
 
 func check_saves() -> void:
-	var levels := Catalog.all()
+	var levels := preload("res://tests/fixtures/original/legacy.gd").levels()
 	var store := Store.new(levels, path)
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	file.store_string(JSON.stringify({"version":4,"level":0,"cleared":2,"paper":-1,"moves":[[0,2,2,1,0]]}))
@@ -151,6 +151,8 @@ func snap(name: String) -> void:
 
 
 func run() -> void:
+	if DisplayServer.get_name()=="headless":
+		root.size = Vector2i(430,820)
 	check_rules()
 	check_saves()
 	for level in Catalog.all():
@@ -184,8 +186,7 @@ func run() -> void:
 		expect(game.board.cell_colors[0] == level.art.light_cell and game.hint_button.disabled, "applied chapter art and hints")
 		var nodes := Catalog.map_nodes(game.levels, game.completed_ids, level.id)
 		expect(nodes[i].current and nodes[i].chapter_number == i%10+1 and nodes[i].unlocked, "node %d" % i)
-		if not capture.is_empty():
-			await snap("level_%02d" % (i+1))
+		await snap("level_%02d" % (i+1))
 		var rect: Rect2 = game.board.board_rect()
 		expect(Rect2(Vector2.ZERO,game.board.size).encloses(rect), "board fits")
 		var screen_rect := Rect2(game.board.global_position + rect.position, rect.size)
