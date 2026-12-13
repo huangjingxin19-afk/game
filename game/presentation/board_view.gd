@@ -34,6 +34,7 @@ const DUAL_FILL = preload("res://assets/board_pixel/goal_fill_dual.png")
 const DUAL_OVER = preload("res://assets/board_pixel/goal_dual_on_paper.png")
 const GHOST_TEX = [preload("res://assets/board_pixel/ghost_cyan.png"), preload("res://assets/board_pixel/ghost_orange.png")]
 const CUTTER_TEX = preload("res://assets/board_pixel/cutter.png")
+const ThemeCutter = preload("res://presentation/theme_cutter.gd")
 const CUT_HIT_TEX = preload("res://assets/board_pixel/cut_hit.png")
 const ENTRY_TEX = preload("res://assets/board_pixel/portal_fixed.png")
 const MOVING_TEX = preload("res://assets/board_pixel/portal_moving.png")
@@ -494,10 +495,18 @@ func _device_rect(cell: Vector2i, ratio: float = 0.60) -> Rect2:
 	return Rect2(_center(cell) - Vector2.ONE * n / 2.0, Vector2.ONE * n)
 
 
+func themed_cutter() -> bool:
+	return stage_art != null and stage_art.id in ["default", "forest", "ocean", "sky"]
+
+
 func _draw_devices(entry: Vector2i) -> void:
 	if state.cutter != Rules.NONE:
-		draw_texture_rect(CUTTER_TEX, _cell_rect(state.cutter, tile() * 0.08), false)
-		BoardFeedback.draw_cut_rim(self, state.cutter, Color("#843F3266"), Color("#FFF0D79E"))
+		if themed_cutter():
+			if animation.is_empty() or animation_time < animation_landing or state.cutter not in animation.cuts:
+				ThemeCutter.draw(self,state.cutter)
+		else:
+			draw_texture_rect(CUTTER_TEX, _cell_rect(state.cutter, tile() * 0.08), false)
+			BoardFeedback.draw_cut_rim(self, state.cutter, Color("#843F3266"), Color("#FFF0D79E"))
 	if state.exit != Rules.NONE:
 		_draw_exit(state.exit)
 	if entry != Rules.NONE:
@@ -578,6 +587,10 @@ func _landed_stacks(stacks: Dictionary) -> Dictionary:
 func configure_fold_timing(fold: Dictionary) -> void:
 	animation_duration = FoldRenderer.duration(fold)
 	animation_landing = FoldRenderer.FOLD_END
+	if themed_cutter() and not fold.cuts.is_empty() and fold.transfer_from == Rules.NONE:
+		var travel := animation_duration * animation_landing
+		animation_duration = travel + 0.34
+		animation_landing = travel / animation_duration
 	if ordinary_fold_motion_seconds > 0.0 and fold.cuts.is_empty() and fold.transfer_from == Rules.NONE:
 		var feedback_time := FoldRenderer.BASE_TIME * (1.0 - FoldRenderer.FOLD_END)
 		animation_duration = ordinary_fold_motion_seconds + feedback_time

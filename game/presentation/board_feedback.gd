@@ -52,6 +52,9 @@ static func draw(board: Control, fold: Dictionary, progress: float) -> void:
 
 
 static func _cut(board: Control, cell: Vector2i, paper: int, phase: float) -> void:
+	if board.themed_cutter():
+		board.ThemeCutter.draw(board, cell, phase, paper)
+		return
 	var center: Vector2 = board._center(cell)
 	var tile: float = board.tile()
 	if phase < 0.22:
