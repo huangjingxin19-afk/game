@@ -175,11 +175,11 @@ func run() -> void:
 	game.store = Store.new(game.levels,path)
 	root.add_child(game)
 	await snap("home")
-	expect(game.levels.size() == 30 and game.level_tabs.size() == 30, "30 campaign nodes")
+	expect(game.levels.size() == 30 and game.pixel_nodes.level_map.markers.size() == 30, "30 campaign nodes")
 	expect(game.home_page.size.x <= root.size.x, "home fits")
 	game._show_levels()
 	await snap("list")
-	expect(game.levels_page.size.x <= root.size.x and game.level_tabs[29].disabled, "list fits and last locked")
+	expect(game.levels_page.size.x <= root.size.x and game.pixel_nodes.level_map.markers[29].disabled, "map fits and last locked")
 	game._select_level(0)
 	for i in 30:
 		var level: Dictionary = game.levels[i]
@@ -210,8 +210,8 @@ func run() -> void:
 	expect(game.modal == "result" and game.overlay_title.text.contains("全部"), "campaign clear")
 	game._show_levels()
 	await snap("complete")
-	expect(game.pixel_nodes.level_tiles[0].get_child(0).value == 30, "progress bar")
-	expect(not game.level_tabs[29].disabled, "all unlocked")
+	expect(game.pixel_nodes.level_map.progress.counts == [10, 10, 10], "progress bar")
+	expect(not game.pixel_nodes.level_map.markers[29].disabled, "all unlocked")
 	game.queue_free()
 	await process_frame
 	await create_timer(0.25).timeout

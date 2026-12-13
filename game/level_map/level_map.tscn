@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://level_map/level_map.gd" id="1"]
+
+[node name="LevelMap" type="Control"]
+layout_mode = 2
+size_flags_vertical = 3
+clip_contents = true
+texture_filter = 1
+script = ExtResource("1")

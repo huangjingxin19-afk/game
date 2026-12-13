@@ -1,0 +1,9 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://level_map/map_layout.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+theme_id = "forest"
+title = "森林遗迹"
+points = PackedVector2Array(76, 464, 145, 390, 66, 332, 101, 294, 132, 216, 76, 155, 129, 73, 158, 6, 69, -54, 108, -125)

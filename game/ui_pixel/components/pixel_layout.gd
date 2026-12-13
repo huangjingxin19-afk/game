@@ -78,30 +78,6 @@ static func _center_width(node: Control, width: float) -> void:
 	node.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 
-static func _level_card(parent: Container, index: int, select_level: Callable) -> Dictionary:
-	var button := UI.button(parent, "", select_level.bind(index), "", "", 90)
-	var inset := MarginContainer.new()
-	inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.add_child(inset)
-	inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		inset.add_theme_constant_override("margin_" + side, 12 if side != "bottom" else 16)
-	var row := _h(inset, 14)
-	var badge := UI.panel(row, "PixelTrack")
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.custom_minimum_size = Vector2(62, 58)
-	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	UI.display_font(UI.label(badge, "%02d" % (index + 1), 24, true))
-	var text := _v(row, 2)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title := UI.label(text, "", 24)
-	UI.display_font(title)
-	var status := UI.label(text, "", 14, false, true)
-	var mark := UI.art(row, "icons/next.png", Vector2(25, 25))
-	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return {"button": button, "badge": badge, "title": title, "status": status, "mark": mark}
-
 static func build(root: Control, board: Control, levels: Array, cb: Dictionary) -> Dictionary:
 	assert(board.get_parent() == null, "Supply the unparented original BoardView")
 	UI.apply(root)
@@ -148,41 +124,13 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	UI.spacer(home, 10, true)
 	UI.label(home, "PIXEL PUZZLE  /  GAME JAM", 12, true, true)
 
-	var lp := _page(pages)
+	var lp := _page(root)
 	u.levels_page = lp
-	var level_header := _h(lp)
-	u.level_back = UI.button(level_header, "", cb.home, "", "back", 48)
-	u.level_back.tooltip_text = "返回主菜单"
-	u.level_back.accessibility_name = "返回主菜单"
-	u.level_back.custom_minimum_size.x = 48
-	u.level_back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var level_title := UI.label(level_header, "选择关卡", 28, true)
-	UI.display_font(level_title)
-	level_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var heading_balance := Control.new()
-	heading_balance.custom_minimum_size.x = 48
-	level_header.add_child(heading_balance)
-	u.level_progress = UI.label(lp, "折纸手册", 16, true, true)
-	u.level_tiles = _progress(lp, levels.size())
-	UI.spacer(lp, 8)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lp.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 12)
-	scroll.add_child(list)
-	var tabs: Array[Button] = []
-	var cards := []
-	for i in levels.size():
-		var card := _level_card(list, i, cb.select_level)
-		tabs.append(card.button)
-		cards.append(card)
-	u.level_tabs = tabs
-	u.level_cards = cards
-	UI.label(lp, "完成当前关卡，解锁下一关", 15, true, true)
-	UI.spacer(lp, 32)
+	var route := preload("res://level_map/level_map.tscn").instantiate()
+	lp.add_child(route)
+	route.back_requested.connect(cb.home)
+	route.level_selected.connect(cb.select_level)
+	u.level_map = route
 
 	var g := _page(pages)
 	u.game_page = g
@@ -330,23 +278,6 @@ static func _skin(art: Resource, fill: Color, pressed := false, plaque := true) 
 	return style
 
 
-static func update_levels(u: Dictionary, nodes: Array, cleared: int) -> void:
-	u.level_progress.text = "折纸手册 · 已完成 %d / %d" % [cleared, nodes.size()]
-	_fill_progress(u.level_tiles, cleared)
-	for i in nodes.size():
-		var card: Dictionary = u.level_cards[i]
-		var b: Button = card.button
-		b.disabled = not nodes[i].unlocked
-		var status := "未解锁" if b.disabled else ("已完成" if nodes[i].completed else "待挑战")
-		card.title.text = nodes[i].title
-		card.status.text = "%s · %s" % [nodes[i].difficulty, status]
-		if nodes.size() > 6:
-			card.status.text = nodes[i].chapter_title + " · " + status
-		b.tooltip_text = "%02d %s · %s" % [i + 1, card.title.text, card.status.text]
-		b.accessibility_name = b.tooltip_text
-		card.mark.texture = UI.texture("icons/%s.png" % ("lock" if b.disabled else ("check" if nodes[i].completed else "next")))
-		_badge_style(card.badge, "PixelPrimary" if nodes[i].completed else ("PixelHint" if nodes[i].unlocked else ""))
-
 static func update_hint(u: Dictionary, hint: Dictionary, stage: int, blocked: bool, won: bool, can_undo: bool) -> void:
 	var dead := hint.has("undo")
 	var complete := hint.has("paper") and stage == 2
@@ -380,10 +311,13 @@ static func mark_dialog_warning(u: Dictionary, warning: bool) -> void:
 	u.dialog_ribbon.theme_type_variation = &"PixelDeadPanel" if warning else &"PixelHintPanel"
 	u.overlay_note.add_theme_color_override("font_color", Color("#8C4B3D") if warning else UI.MUTED)
 
-static func result_stats(u: Dictionary, actual: int, minimum: int, last: bool, save_failed: bool) -> void:
+static func result_stats(u: Dictionary, actual: int, minimum: int, last: bool, save_failed: bool, forest_clear := false) -> void:
 	# No score or reward system: appearance only. Preserve current-run stats, even on final level.
 	u.overlay_title.text = "全部通关啦！" if last else ("完美折叠！" if actual == minimum else "折叠成功！")
 	u.overlay_note.text = "所有关卡，全部完成！" if last else ("刚刚好的每一折！" if actual == minimum else "又完成了一道折纸谜题！")
+	if forest_clear:
+		u.overlay_title.text = "森林章节完成"
+		u.overlay_note.text = "森林遗迹十关全部完成！海洋与天空敬请期待。"
 	if not save_failed and not last and actual != minimum:
 		_badge_style(u.dialog_ribbon, "PixelPrimary")
 	if save_failed:
@@ -395,7 +329,7 @@ static func result_stats(u: Dictionary, actual: int, minimum: int, last: bool, s
 	if last:
 		u.dialog_hero.texture = UI.texture("decor/trophy.png")
 		u.result_progress.show()
-		# Same callbacks, return to level list becomes primary on final clear.
+		# Same callbacks, return to map becomes primary on final clear.
 		for child in u.overlay_actions.get_children():
 			if child.text.contains("返回选关"):
 				u.overlay_actions.move_child(child, 0)

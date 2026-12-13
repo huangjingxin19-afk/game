@@ -36,7 +36,7 @@ var board := BoardView.new()
 var game_audio := GameAudio.new()
 var hint_label: Label
 var pixel_nodes: Dictionary
-var level_tabs: Array[Button] = []
+var map_unlock := false
 var undo_button: Button
 var restart_button: Button
 var pause_button: Button
@@ -51,7 +51,6 @@ var home_page: VBoxContainer
 var levels_page: VBoxContainer
 var home_start: Button
 var home_status: Label
-var level_back: Button
 var overlay: ColorRect
 var overlay_actions: VBoxContainer
 var overlay_title: Label
@@ -93,8 +92,6 @@ func _create_layout() -> void:
 	game_page = pixel_nodes.game_page
 	home_start = pixel_nodes.home_start
 	home_status = pixel_nodes.home_status
-	level_back = pixel_nodes.level_back
-	level_tabs = pixel_nodes.level_tabs
 	hint_label = pixel_nodes.hint_label
 	undo_button = pixel_nodes.undo_button
 	restart_button = pixel_nodes.restart_button
@@ -118,6 +115,10 @@ func _apply_safe_area() -> void:
 	layout_margin.add_theme_constant_override("margin_top", 16 + int(insets.y))
 	layout_margin.add_theme_constant_override("margin_right", 18 + int(insets.z))
 	layout_margin.add_theme_constant_override("margin_bottom", 20 + int(insets.w))
+	levels_page.offset_left = insets.x
+	levels_page.offset_top = insets.y
+	levels_page.offset_right = -insets.z
+	levels_page.offset_bottom = -insets.w
 	PixelLayout.inset_dialog(pixel_nodes, insets)
 	tutorials.card.apply_insets(insets)
 
@@ -146,6 +147,7 @@ func _open_level(index: int, confirm := false) -> void:
 		return
 	_clear_hint()
 	layout_reset = false
+	map_unlock = false
 	level_index = index
 	session = Session.new(levels[index])
 	playback.cancel(board, session.state)
@@ -166,10 +168,17 @@ func _show_home() -> void:
 
 
 func _show_levels() -> void:
+	var preserve := modal == "switch"
 	_close_dialog()
 	_set_page(levels_page)
-	PixelLayout.update_levels(pixel_nodes, Catalog.map_nodes(levels, completed_ids,
-		levels[level_index].id if session != null else ""), cleared)
+	var focus := level_index
+	if session != null and session.won() and _unlocked(level_index + 1):
+		if not completed_ids.has(levels[level_index + 1].id):
+			focus += 1
+	var id: String = levels[focus].id if session != null else ""
+	var nodes := Catalog.map_nodes(levels, completed_ids, id)
+	pixel_nodes.level_map.set_progress(nodes, id, map_unlock and focus != level_index, preserve)
+	map_unlock = false
 
 
 func _set_page(page: VBoxContainer) -> void:
@@ -282,6 +291,7 @@ func _undo() -> void:
 func _restart() -> void:
 	if animating or modal == "tutorial":
 		return
+	map_unlock = false
 	session.restart()
 	board.scissors.park(session.state)
 	_clear_hint()
@@ -342,10 +352,12 @@ func _show_result(new_completion := false) -> void:
 		actions.append(["下一关", _next])
 	actions.append(["重玩", _restart])
 	actions.append(["返回选关", _leave_result])
+	var forest_clear: bool = last and levels[level_index].chapter_id == "forest"
 	_show_dialog("result", "全部关卡完成" if last else "关卡完成", "", actions)
-	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum, last, save_failed)
+	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum,
+			last, save_failed, forest_clear)
 	if new_completion:
-		if last and levels[level_index].chapter_id == "forest":
+		if forest_clear:
 			overlay.add_child(preload("res://presentation/forest_leaves.gd").new())
 		game_audio.play_cue(&"all_clear" if last else &"level_clear")
 	overlay_actions.get_child(0).grab_focus()
@@ -372,9 +384,7 @@ func _show_dialog(kind: String, heading: String, note: String, actions: Array) -
 	PixelLayout.decorate_dialog(pixel_nodes, kind)
 	PixelLayout.mark_dialog_warning(pixel_nodes, save_failed and kind != "switch")
 	overlay.show()
-	for tab in level_tabs:
-		tab.disabled = true
-	level_back.disabled = true
+	pixel_nodes.level_map.block_input(true)
 	if game_page.visible:
 		_refresh()
 	overlay_actions.get_child(0).grab_focus()
@@ -384,7 +394,7 @@ func _close_dialog() -> void:
 	modal = ""
 	game_audio.duck_music(false)
 	overlay.hide()
-	level_back.disabled = false
+	pixel_nodes.level_map.block_input(false)
 
 
 func _refresh() -> void:
@@ -597,6 +607,7 @@ func _play_fold(result: Dictionary) -> void:
 	var completed := session.won()
 	result.clear = completed
 	if completed:
+		map_unlock = not completed_ids.has(levels[level_index].id)
 		completed_ids[levels[level_index].id] = true
 	_persist()
 	result.buried = FoldRenderer.buried_cells(before, result)

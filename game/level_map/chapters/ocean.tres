@@ -1,0 +1,9 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://level_map/map_layout.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+theme_id = "ocean"
+title = "浅海浮台"
+points = PackedVector2Array(142, -210, 74, -271, 53, -346, 133, -416, 155, -488, 83, -558, 64, -635, 146, -696, 127, -778, 65, -850)

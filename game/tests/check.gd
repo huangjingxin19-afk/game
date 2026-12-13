@@ -270,7 +270,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 	_expect(not game.game_audio.music.playing, "Home is silent")
 	_expect(game.home_page.visible and game.session == null, "Fresh launch starts at the main menu")
 	game._show_levels()
-	_expect(not game.level_tabs[0].disabled and game.level_tabs[1].disabled and game.level_tabs[4].disabled, "Fresh save only unlocks level 1")
+	_expect(not game.pixel_nodes.level_map.markers[0].disabled and game.pixel_nodes.level_map.markers[1].disabled and game.pixel_nodes.level_map.markers[4].disabled, "Fresh save only unlocks level 1")
 	game._select_level(4)
 	_expect(game.session == null and cues.is_empty(), "Locked level is rejected silently")
 	game._show_home()

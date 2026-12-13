@@ -1,0 +1,9 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://level_map/map_layout.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+theme_id = "sky"
+title = "云端秘境"
+points = PackedVector2Array(110, -931, 164, -1000, 93, -1068, 47, -1145, 125, -1210, 154, -1286, 75, -1354, 53, -1434, 147, -1504, 108, -1580)

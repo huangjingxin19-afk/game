@@ -54,7 +54,7 @@ static func unlocked(levels: Array, completed: Dictionary, index: int) -> bool:
 	return true
 
 
-# Both the list and a future route map consume the same progress snapshot.
+# Map slots consume the same unlock rules as the game.
 static func map_nodes(levels: Array, completed: Dictionary, current_id: String) -> Array[Dictionary]:
 	var nodes: Array[Dictionary] = []
 	var chapter_index := 0
