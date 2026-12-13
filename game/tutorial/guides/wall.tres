@@ -1,0 +1,41 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="2"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://tutorial/effects/wall.svg" id="4"]
+[ext_resource type="Script" path="res://tutorial/steps/wall_step.gd" id="5"]
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("2")
+id = "demo_wall"
+board_size = Vector2i(5, 3)
+cyan = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1)])
+cyan_goal = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1)])
+wall_segments = Array[Vector4i]([Vector4i(4, 1, 4, 2)])
+bake_hints = false
+
+[sub_resource type="Resource" id="blocked"]
+script = ExtResource("5")
+start = Vector2i(2, 1)
+direction = Vector2i(1, 0)
+prompt = "试着向右折叠"
+result_note = "墙壁挡住了纸张！"
+
+[sub_resource type="Resource" id="fold"]
+script = ExtResource("3")
+start = Vector2i(2, 1)
+direction = Vector2i(-1, 0)
+prompt = "换个方向，向左折叠"
+result_note = "成功避开墙壁！"
+
+[resource]
+script = ExtResource("1")
+id = "wall"
+title = "墙壁阻挡"
+icon = ExtResource("4")
+note = "纸张不能穿过墙壁，\n试试换个方向折叠。"
+initial_prompt = "找到左边的目标格"
+example = SubResource("example")
+steps = Array[ExtResource("3")]([SubResource("blocked"), SubResource("fold")])
+require_win = true

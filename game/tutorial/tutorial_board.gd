@@ -33,6 +33,10 @@ func play(prepared: Player, art: Resource) -> void:
 func stop() -> void:
 	hide()
 	set_process(false)
+	help_cell = Rules.NONE
+	pointer_time = -1.0
+	glow = 0.0
+	paper_opacity = 1.0
 	player = null
 	state = {}
 	animation = {}
@@ -47,6 +51,8 @@ func _process(delta: float) -> void:
 
 
 func render_fold(step, clip: Dictionary, t: float) -> void:
+	wall_edge = Vector4i.ZERO
+	wall_time = -1.0
 	animation = {}
 	pointer_time = -1
 	glow = 0.0

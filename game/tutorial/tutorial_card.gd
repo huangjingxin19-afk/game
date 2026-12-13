@@ -2,6 +2,13 @@ extends ColorRect
 
 const UI = preload("res://ui_pixel/components/pixel_ui.gd")
 const Demo = preload("res://tutorial/tutorial_board.gd")
+const Skins = preload("res://tutorial/themes/skin_resolver.gd")
+const Decor = preload("res://tutorial/effects/theme_decor.gd")
+
+var panel: PanelContainer
+var stage: PanelContainer
+var decor := Decor.new()
+var ink := UI.INK
 
 var inset := MarginContainer.new()
 var close_button: Button
@@ -23,10 +30,14 @@ func build(on_continue: Callable, on_close: Callable) -> void:
 	var center := VBoxContainer.new()
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	inset.add_child(center)
-	var card := UI.panel(center)
+	panel = UI.panel(center)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
-	card.add_child(body)
+	panel.add_child(body)
+	var overlay := Control.new()
+	panel.add_child(overlay)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(decor)
 
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
@@ -48,7 +59,7 @@ func build(on_continue: Callable, on_close: Callable) -> void:
 	close_button.accessibility_name = "关闭教学"
 	note = UI.label(body, "", 16, true)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var stage := UI.panel(body, "PixelHintPanel")
+	stage = UI.panel(body, "PixelHintPanel")
 	demo.custom_minimum_size.y = 224
 	demo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(demo)
@@ -72,14 +83,38 @@ func apply_insets(safe: Vector4) -> void:
 	demo.custom_minimum_size.y = clampf(size.y-safe.y-safe.w-275, 140, 224)
 
 
+func _apply_skin(art: Resource) -> void:
+	var skin := Skins.resolve(art)
+	var original: bool = skin == Skins.DEFAULT
+	color = skin.shade
+	ink = UI.INK if original else art.ink
+	for label in [title, note]:
+		label.add_theme_color_override("font_color", ink)
+	if original:
+		panel.remove_theme_stylebox_override("panel")
+		stage.remove_theme_stylebox_override("panel")
+	else:
+		panel.add_theme_stylebox_override("panel", skin.box(skin.paper, art.rim, 17, 6))
+		stage.add_theme_stylebox_override("panel", skin.box(art.dark_cell, art.rim, 9))
+	skin.style_button(continue_button, art, true)
+	skin.style_button(close_button, art, false)
+	decor.skin = skin
+	_caption("", false)
+
+
 func _caption(message: String, success: bool) -> void:
 	status.text = message
-	status.add_theme_color_override("font_color", Color("#37674c") if success else UI.INK)
+	status.add_theme_color_override("font_color", decor.skin.accent if success else ink)
 	check.visible = success
+	decor.won = success
+	decor.queue_redraw()
 
 
 func present(player, art: Resource, has_next: bool, replay: bool) -> void:
 	var guide = player.guide
+	if not art:
+		art = preload("res://themes/default.tres")
+	_apply_skin(art)
 	title.text = guide.title
 	note.text = guide.note
 	icon.texture = guide.icon

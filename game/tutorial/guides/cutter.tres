@@ -1,0 +1,37 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="2"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/board_pixel/cutter.png" id="4"]
+[ext_resource type="Script" path="res://tutorial/steps/device_step.gd" id="5"]
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("2")
+id = "demo_cutter"
+board_size = Vector2i(4, 3)
+cyan = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 1)])
+cyan_goal = Array[Vector2i]([Vector2i(2, 1), Vector2i(3, 1)])
+cutter = Vector2i(2, 2)
+bake_hints = false
+
+[sub_resource type="Resource" id="cut"]
+script = ExtResource("5")
+start = Vector2i(1, 2)
+direction = Vector2i(1, 0)
+intro = "找到红色裁切垫"
+prompt = "按住青纸，向右滑动"
+folding_note = "把多余的纸格折过去"
+effect_note = "多余的一格被剪掉了！"
+result_note = "目标达成！"
+
+[resource]
+script = ExtResource("1")
+id = "cutter"
+title = "裁切垫"
+icon = ExtResource("4")
+note = "把纸折到裁切垫上，\n落在垫子上的那一格会被剪掉。"
+initial_prompt = "找到红色裁切垫"
+example = SubResource("example")
+steps = Array[ExtResource("3")]([SubResource("cut")])
+require_win = true

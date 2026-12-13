@@ -1,0 +1,72 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="2"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/board_pixel/portal_fixed.png" id="4"]
+[ext_resource type="Script" path="res://tutorial/steps/device_step.gd" id="5"]
+
+[sub_resource type="Resource" id="fixed"]
+script = ExtResource("2")
+id = "demo_portal_fixed"
+board_size = Vector2i(5, 3)
+orange = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 1)])
+entry = Vector2i(2, 2)
+exit = Vector2i(4, 0)
+portal_owner = -2
+bake_hints = false
+
+[sub_resource type="Resource" id="moving"]
+script = ExtResource("2")
+id = "demo_portal_moving"
+board_size = Vector2i(5, 3)
+cyan = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)])
+orange = Array[Vector2i]([Vector2i(3, 1), Vector2i(3, 2), Vector2i(2, 2)])
+entry = Vector2i(1, 1)
+exit = Vector2i(4, 0)
+portal_owner = 0
+bake_hints = false
+
+[sub_resource type="Resource" id="transfer"]
+script = ExtResource("5")
+paper = 1
+start = Vector2i(1, 2)
+direction = Vector2i(1, 0)
+intro = "找到传送入口和出口"
+prompt = "把橙纸折到入口"
+effect_note = "这一格纸被传送了！"
+result_note = "只有落在入口的纸格会传送"
+hold = 2.0
+fade_out = true
+
+[sub_resource type="Resource" id="move_entry"]
+script = ExtResource("5")
+new_example = SubResource("moving")
+start = Vector2i(1, 1)
+direction = Vector2i(1, 0)
+intro = "入口也可以跟着纸移动"
+prompt = "先移动青纸上的入口"
+effect_note = "入口跟着青纸移动"
+result_note = "入口移动了，出口位置不变"
+hold = 1.8
+
+[sub_resource type="Resource" id="transfer_again"]
+script = ExtResource("5")
+paper = 1
+start = Vector2i(3, 1)
+direction = Vector2i(-1, 0)
+intro = "找到移动后的入口"
+prompt = "再把橙纸折到入口"
+effect_note = "橙纸从出口出现"
+result_note = "传送成功！"
+show_success = true
+
+[resource]
+script = ExtResource("1")
+id = "portal"
+title = "传送门"
+icon = ExtResource("4")
+note = "入口可以固定在棋盘上，也能随青纸移动。\n出口始终在原位。"
+initial_prompt = "找到传送入口和出口"
+example = SubResource("fixed")
+steps = Array[ExtResource("3")]([SubResource("transfer"), SubResource("move_entry"), SubResource("transfer_again")])

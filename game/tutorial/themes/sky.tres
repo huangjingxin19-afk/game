@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/themes/tutorial_skin.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+motif = "sky"
+accent = Color(0.3490, 0.2784, 0.5020, 1.0000)
+button = Color(0.8118, 0.7608, 0.9725, 1.0000)
+paper = Color(1.0000, 0.9843, 1.0000, 1.0000)
+shade = Color(0.2235, 0.2000, 0.3569, 0.5020)
