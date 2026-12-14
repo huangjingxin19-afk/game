@@ -23,6 +23,22 @@
 
 坐标从零开始。数组顺序不决定触发顺序。墙和压板可多实例，其他机关每类最多一个。不要给使用 devices 的关卡同时填写非默认旧字段。换主题不改变机关的触发方式。吹风机仅通过 `blower.gd` 的 preview 提供查询，未加入正式结算。
 
+## 浅海剪刀与云端传送
+
+在关卡的 `devices` 中添加对应资源。外观随章节的 `art` 或关卡的 `theme_override` 选择，无须额外配置皮肤。其他主题沿用原有剪刀、传送图标和反馈时长。
+
+- `ocean` 配合 `PaperScissors` 显示救生圈剪。海蓝虚线仅表示感应范围，开合、入纸遮挡、切口和遇墙停止仍由同一套剪切步骤驱动。建议让起始顶点后方留出约 1.6 格显示握柄。图集每帧 80×80，轴心为 (40,40)，17 列依次从闭合到张开，首行在纸下，次行在纸上。需要调整造型时用 `godot --headless --path game --script res://tools/bake_buoy_scissors.gd` 重新生成图集，然后重新导入。
+- `sky` 配合 `PaperPortal` 显示云隙星门。固定入口用深色云隙，随纸入口增加金色折角，出口有金星。配置随纸入口时，应把 `entry` 放在归属纸上。翻折和纸轮旋转都会带动入口，出口留在原格。
+- `presentation/portal_art.gd` 统一选择贴图并绘制待机、预览和传送。天空保留 0.322 秒翻折，落地后另用 0.46 秒收纸、传递和释放。星光出发时播传送音，出口目标提示跟随到达时刻。其他主题整段传送折叠仍为 0.46 秒。
+
+从仓库根目录运行专项脚本。后两条需要图形窗口，最后一条用临时棋局录制四向剪切、礁石阻挡、固定传送、随纸传送及纸轮联动，帧文件保存在 `.runtime/device-capture/`，不登记新关卡。
+
+~~~sh
+godot --headless --path game --script res://tests/sky_portal_check.gd
+godot --path game --audio-driver Dummy --resolution 430x820 --script res://tests/scissors_check.gd
+godot --path game --audio-driver Dummy --resolution 430x820 --fixed-fps 30 --script res://tests/capture_device_themes.gd
+~~~
+
 ## 示例：给内存中的关卡配置转盘和剪刀
 
 ```gdscript

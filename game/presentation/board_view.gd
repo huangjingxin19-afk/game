@@ -23,9 +23,6 @@ const PAPER_CONTACT := Color("#5D42354D")
 const PAPER_SHADOW := Color("#785B4336")
 const PAPER_SHADOW_EDGE := Color("#785B4320")
 const EDGE_DIRECTIONS := [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
-const PORTAL_LIGHT := Color("#FCEDFF")
-const PORTAL_STEP_COUNT := 36
-const PORTAL_STEP_TIME := 1.0 / 12.0
 const GOAL_TEX = [preload("res://assets/board_pixel/goal_cyan.png"), preload("res://assets/board_pixel/goal_orange.png")]
 const GOAL_FILL = [preload("res://assets/board_pixel/goal_fill_cyan.png"), preload("res://assets/board_pixel/goal_fill_orange.png")]
 const GOAL_OVER = [preload("res://assets/board_pixel/goal_on_paper_cyan.png"), preload("res://assets/board_pixel/goal_on_paper_orange.png")]
@@ -36,9 +33,6 @@ const GHOST_TEX = [preload("res://assets/board_pixel/ghost_cyan.png"), preload("
 const CUTTER_TEX = preload("res://assets/board_pixel/cutter.png")
 const ThemeCutter = preload("res://presentation/theme_cutter.gd")
 const CUT_HIT_TEX = preload("res://assets/board_pixel/cut_hit.png")
-const ENTRY_TEX = preload("res://assets/board_pixel/portal_fixed.png")
-const MOVING_TEX = preload("res://assets/board_pixel/portal_moving.png")
-const EXIT_TEX = preload("res://assets/board_pixel/portal_exit.png")
 const FRAME_TEX = preload("res://assets/board_pixel/board_frame.png")
 const SELECT_TEX = preload("res://assets/board_pixel/selected.png")
 const INVALID_TEX = preload("res://assets/board_pixel/invalid.png")
@@ -61,8 +55,7 @@ var layer_lift := 0.0
 var cell_colors := CELL_COLORS
 var frame_style := StyleBoxTexture.new()
 var paper_faces := _make_paper_faces()
-var portal_elapsed := 0.0
-var portal_step := 0
+var portal := preload("res://presentation/portal_art.gd").new()
 var state: Dictionary = {}:
 	set(value):
 		if not is_same(value, state):
@@ -158,11 +151,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if not is_visible_in_tree() or not _portal_flow_visible() or state.exit == Rules.NONE:
 		return
-	portal_elapsed += delta
-	var steps := int(portal_elapsed / PORTAL_STEP_TIME)
-	if steps > 0:
-		portal_elapsed = fmod(portal_elapsed, PORTAL_STEP_TIME)
-		portal_step = (portal_step + steps) % PORTAL_STEP_COUNT
+	if portal.advance(delta):
 		queue_redraw()
 
 
@@ -263,6 +252,8 @@ func _draw() -> void:
 func apply_art(art: Resource) -> void:
 	clear_push()
 	stage_art = art
+	portal.configure(art.id)
+	scissors.ocean = art.id == "ocean"
 	frame_style.texture = art.frame
 	cell_colors = [art.light_cell, art.dark_cell]
 	queue_redraw()
@@ -522,11 +513,6 @@ func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2()) -> void:
 			draw_texture_rect_region(texture, part, source)
 
 
-func _device_rect(cell: Vector2i, ratio: float = 0.60) -> Rect2:
-	var n := maxf(1.0, tile() * ratio)
-	return Rect2(_center(cell) - Vector2.ONE * n / 2.0, Vector2.ONE * n)
-
-
 func themed_cutter() -> bool:
 	return stage_art != null and stage_art.id in ["default", "forest", "ocean", "sky"]
 
@@ -539,36 +525,11 @@ func _draw_devices(entry: Vector2i) -> void:
 		else:
 			draw_texture_rect(CUTTER_TEX, _cell_rect(state.cutter, tile() * 0.08), false)
 			BoardFeedback.draw_cut_rim(self, state.cutter, Color("#843F3266"), Color("#FFF0D79E"))
+	var idle := _portal_flow_visible()
 	if state.exit != Rules.NONE:
-		_draw_exit(state.exit)
+		portal.draw_exit(self, state.exit, idle)
 	if entry != Rules.NONE:
-		_draw_entry(entry)
-	if _portal_flow_visible():
-		if state.exit != Rules.NONE:
-			_draw_portal_flow(_device_rect(state.exit, 0.64), 0.25)
-		if entry != Rules.NONE:
-			_draw_portal_flow(_device_rect(entry), 0.0)
-
-
-func _draw_portal_flow(rect: Rect2, offset: float) -> void:
-	var phase := float(portal_step) / PORTAL_STEP_COUNT + offset
-	var pixel := rect.size / 24.0
-	var glint_size := pixel.ceil().max(Vector2(2, 2))
-	for i in 3:
-		var angle := TAU * (phase - 0.02 * i) - PI * 0.5
-		var texel := (Vector2(12, 12) + Vector2.from_angle(angle) * 9.3).floor()
-		var pos := (rect.position + texel * pixel).round()
-		var glow := Color(PORTAL_LIGHT, 0.78 - 0.20 * i)
-		draw_rect(Rect2(pos, glint_size), glow)
-
-
-func _draw_entry(cell: Vector2i) -> void:
-	var fixed: bool = state.portal_owner == Rules.FIXED_PORTAL
-	draw_texture_rect(ENTRY_TEX if fixed else MOVING_TEX, _device_rect(cell), false)
-
-
-func _draw_exit(cell: Vector2i) -> void:
-	draw_texture_rect(EXIT_TEX, _device_rect(cell, 0.64), false)
+		portal.draw_entry(self, entry, idle)
 
 
 func _draw_preview() -> void:
@@ -599,7 +560,7 @@ func _draw_preview() -> void:
 	for cell: Vector2i in preview.cuts:
 		draw_texture_rect(CUT_HIT_TEX, _cell_rect(cell), false)
 	if preview.transfer_from != Rules.NONE:
-		_transfer_line(preview.transfer_from, preview.transfer_to)
+		portal.draw_path(self, preview.transfer_from, preview.transfer_to)
 
 
 func _landed_stacks(stacks: Dictionary) -> Dictionary:
@@ -623,7 +584,12 @@ func _landed_stacks(stacks: Dictionary) -> Dictionary:
 func configure_fold_timing(fold: Dictionary) -> void:
 	animation_duration = FoldRenderer.duration(fold)
 	animation_landing = FoldRenderer.FOLD_END
-	if themed_cutter() and not fold.cuts.is_empty() and fold.transfer_from == Rules.NONE:
+	if portal.sky and fold.transfer_from != Rules.NONE:
+		# Preserve the existing turn time, then give the clouds their full transfer.
+		var travel := animation_duration * animation_landing
+		animation_duration = travel + portal.SKY_DURATION
+		animation_landing = travel / animation_duration
+	elif themed_cutter() and not fold.cuts.is_empty() and fold.transfer_from == Rules.NONE:
 		var travel := animation_duration * animation_landing
 		animation_duration = travel + 0.34
 		animation_landing = travel / animation_duration
@@ -658,12 +624,6 @@ func _draw_landing_preview(fold: Dictionary) -> void:
 func _draw_fold(fold: Dictionary, angle: float, flatten := 0.0) -> void:
 	moving_decal_bounds = FoldRenderer.draw(self, fold, angle, fold.buried, flatten,
 		fold_profile, fold_projection, fold_crease_shadow)
-
-
-func _transfer_line(from: Vector2i, to: Vector2i) -> void:
-	draw_dashed_line(_center(from), _center(to), VIOLET, 2.5, 6)
-	_draw_entry(from)
-	_draw_exit(to)
 
 
 func _draw_paper_outline(stacks: Dictionary, cell: Vector2i, id: int) -> void:

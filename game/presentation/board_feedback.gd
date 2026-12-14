@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Rules = preload("res://board/fold_rules.gd")
-const PORTAL := Color("#765399")
+const PortalArt = preload("res://presentation/portal_art.gd")
 const FLASH := [Color("#408b64"), Color("#b9662f"), Color("#8967aa"), Color("#b58931")]
 const CUT_CUES := {
 	"default": &"cut_forest", "forest": &"cut_forest",
@@ -18,8 +18,10 @@ static func play_feedback(audio: Node, fold: Dictionary, previous: float, curren
 		impact = lerpf(landing, 1.0, BITE_PHASE)
 	if previous < impact and current >= impact:
 		audio.play_cue(cue)
-	if fold.transfer_from != Rules.NONE and previous < 0.77 and current >= 0.77:
-		audio.play_cue(&"portal")
+	if fold.transfer_from != Rules.NONE:
+		var cue_time := lerpf(landing, 1.0, PortalArt.FLIGHT) if theme_id == "sky" else 0.77
+		if previous < cue_time and current >= cue_time:
+			audio.play_cue(&"portal")
 
 	var matches: Array = fold.get("new_matches", [])
 	if matches.is_empty() or fold.get("clear", false):
@@ -53,7 +55,7 @@ static func draw(board: Control, fold: Dictionary, progress: float) -> void:
 	for cell: Vector2i in fold.cuts:
 		_cut(board, cell, paper, progress)
 	if fold.transfer_from != Rules.NONE:
-		_portal(board, fold, progress)
+		board.portal.transfer(board, fold, progress)
 	for cell: Vector2i in fold.get("new_matches", []):
 		var arrival := EXIT_MATCH_PHASE if fold.transfer_from != Rules.NONE and cell == fold.transfer_to else 0.0
 		if progress > arrival:
@@ -97,44 +99,6 @@ static func draw_cut_rim(board: Control, cell: Vector2i, dark: Color, light: Col
 		board.draw_line(origin, origin + down, dark, line_width)
 		board.draw_line(origin + inset, origin + along + inset, light, line_width)
 		board.draw_line(origin + inset, origin + down + inset, light, line_width)
-
-
-static func _portal(board: Control, fold: Dictionary, phase: float) -> void:
-	var from: Vector2 = board._center(fold.transfer_from)
-	var to: Vector2 = board._center(fold.transfer_to)
-	var tile: float = board.tile()
-	if phase < 0.33:
-		var amount := phase / 0.33
-		_packet(board, from, tile * (1.0 - amount), fold)
-		_pulse(board, from, tile * (0.30 - 0.12 * sin(amount * PI)), amount * 1.55,
-			board.ENTRY_TEX if board.state.portal_owner == Rules.FIXED_PORTAL else board.MOVING_TEX)
-	elif phase < 0.65:
-		var amount := (phase - 0.33) / 0.32
-		for i in 6:
-			var t := clampf(amount + (i - 4) * 0.065, 0.0, 1.0)
-			var point := (from.lerp(to, t) + Vector2(i % 2 * 3, 0)).round()
-			board.draw_rect(Rect2(point, Vector2.ONE * (3 + i % 2)), PORTAL)
-	else:
-		var amount := (phase - 0.65) / 0.35
-		var scale := sqrt(amount) * (1.0 + 0.13 * sin(amount * PI))
-		_packet(board, to, tile * scale, fold)
-		board._draw_goal_cell(fold.transfer_to, true)
-		_pulse(board, to, tile * (0.32 + 0.10 * sin(amount * PI)), -amount * 0.65, board.EXIT_TEX)
-
-
-static func _packet(board: Control, center: Vector2, size: float, fold: Dictionary) -> void:
-	if size < 1.0:
-		return
-	var extent := Vector2.ONE * size
-	board.draw_texture_rect(board._paper_texture(fold.paper, fold.transfer_to),
-		Rect2(center - extent / 2.0, extent), false)
-
-
-static func _pulse(board: Control, center: Vector2, radius: float, rotation: float, texture: Texture2D) -> void:
-	board.draw_set_transform(center, rotation)
-	board.draw_texture_rect(texture, Rect2(-Vector2.ONE * radius, Vector2.ONE * radius * 2.0),
-		false, Color(1.0, 1.0, 1.0, 0.75))
-	board.draw_set_transform(Vector2.ZERO)
 
 
 static func _match(board: Control, cell: Vector2i, paper: int, phase: float) -> void:

@@ -87,7 +87,7 @@ func draw_moving() -> void:
 	board.draw_set_transform_matrix(m)
 	board._draw_papers(turn.cargo)
 	if turn.carries:
-		board._draw_entry(turn.landed.entry)
+		board.portal.draw_entry(board, turn.landed.entry)
 	if not sky and lift > 0.2:
 		var rect: Rect2 = board._cell_rect(turn.contact)
 		var corner := Vector2(signf(turn.inward.x), signf(turn.inward.y))

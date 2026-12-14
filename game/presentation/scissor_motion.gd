@@ -1,10 +1,12 @@
 extends RefCounted
 
 const ATLAS = preload("res://assets/board_pixel/scissors_hinge.png")
+const OCEAN_ATLAS = preload("res://assets/board_pixel/scissors_ocean.png")
 const Links = preload("res://board/scissor_links.gd")
 const WIDTH := 1.88
 const TIP := 0.65
 
+var ocean := false
 var speed := 2.8 # grid units per second
 var frequency := 3.0 # jaw cycles per second, excluding carriage travel
 var opening := 1.0 # fraction of the baked 2..26 degree half angle
@@ -175,10 +177,12 @@ func draw_range(board: Control) -> void:
 	var start: Vector2 = board.board_rect().position + Vector2(board.state.scissors.start) * board.tile()
 	var end := start + axis * length * float(board.tile())
 	var tick := axis.orthogonal() * 4.0
-	board.draw_dashed_line(start, end, Color("#81619a"), 2.0, 5.0)
-	board.draw_dashed_line(start, end, Color("#d9bfec"), 1.0, 5.0)
+	var ink := Color("#477c89") if ocean else Color("#81619a")
+	var light := Color("#fff6dc") if ocean else Color("#d9bfec")
+	board.draw_dashed_line(start, end, ink, 2.0, 5.0)
+	board.draw_dashed_line(start, end, light, 1.0, 5.0)
 	board.draw_line(end - tick, end + tick, board.INK, 3.0)
-	board.draw_line(end - tick, end + tick, Color("#d9bfec"), 1.0)
+	board.draw_line(end - tick, end + tick, light, 1.0)
 
 
 func draw_half(board: Control, above: bool) -> void:
@@ -189,7 +193,7 @@ func draw_half(board: Control, above: bool) -> void:
 	var extent := Vector2.ONE * WIDTH * cell
 	board.draw_set_transform(center.round(), Vector2(direction).angle(), Vector2.ONE)
 	var frame := roundi(16 * clampf(aperture * opening, 0, 1))
-	board.draw_texture_rect_region(ATLAS, Rect2(-extent / 2, extent), Rect2(frame * 80, int(above) * 80, 80, 80))
+	board.draw_texture_rect_region(OCEAN_ATLAS if ocean else ATLAS, Rect2(-extent / 2, extent), Rect2(frame * 80, int(above) * 80, 80, 80))
 	board.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 

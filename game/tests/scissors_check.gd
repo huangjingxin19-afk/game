@@ -122,6 +122,7 @@ func run() -> void:
 	await _game_flow()
 	if DisplayServer.get_name() != "headless":
 		await _occlusion()
+		await _occlusion(preload("res://themes/ocean.tres"))
 	else:
 		# Let the audio driver release the game's stopped background track.
 		await create_timer(0.35).timeout
@@ -337,7 +338,7 @@ func _pixels(board: Control, probe: ProbeMotion) -> int:
 	return count
 
 
-func _occlusion() -> void:
+func _occlusion(theme: Resource = null) -> void:
 	var board := Board.new()
 	root.add_child(board)
 	board.position = Vector2(60,150)
@@ -350,6 +351,10 @@ func _occlusion() -> void:
 	board.goals = [[],[]]
 	var probe := ProbeMotion.new()
 	board.scissors = probe
+	if theme != null:
+		board.size.y = 460
+		board.apply_art(theme)
+		expect(probe.ocean and probe.OCEAN_ATLAS.get_size() == Vector2(1360,160), "ocean atlas")
 	probe.park(board.state)
 	var counts := []
 	for x in [1.15,1.85,2.3,3.2,6.0]:
@@ -394,6 +399,6 @@ func _occlusion() -> void:
 		for column in range(2, 5):
 			var offset := roundi((column - 2) * board.tile())
 			var pixel := frame.get_pixelv(sample + Vector2i(offset, 0))
-			var is_open := pixel.r > 0.9 and pixel.g > 0.8
+			var is_open := pixel.is_equal_approx(board.cell_colors[0]) or pixel.is_equal_approx(board.cell_colors[1])
 			expect(is_open == (column <= x), "Only completed cuts expose the board")
 	board.queue_free()
