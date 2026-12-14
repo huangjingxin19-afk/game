@@ -107,16 +107,4 @@ func _draw() -> void:
 
 
 func _draw_book() -> void:
-	var ink := Color("694b37")
-	atlas.draw_set_transform(Vector2(0,1 if atlas.button_pressed else 0))
-	for spec in [[2,4,22,19,ink],[3,3,20,21,ink],[4,4,18,19,Color("b77544")],
-			[4,18,18,4,Color("e6b880")],[6,19,16,2,Color("fff0c6")],[4,4,18,14,Color("f4ca82")],
-			[6,4,1,14,Color("b07d51")],[8,6,12,10,Color("ffeac1")],[15,17,3,6,Color("ba5340")]]:
-		atlas.draw_rect(Rect2(spec[0],spec[1],spec[2],spec[3]),spec[4])
-	for i in 6:
-		atlas.draw_rect(Rect2(10+i,8+i,8-i,1),Color("658864"))
-	if unseen:
-		for y in 7:
-			var w: int = [1,2,3,5,3,2,1][y]
-			atlas.draw_rect(Rect2(21-w,1+y,w*2,1),Color("fff7db"))
-			atlas.draw_rect(Rect2(22-w,1+y,w*2-1,1),Color("ef9545"))
+	UI.draw_book(atlas, unseen)

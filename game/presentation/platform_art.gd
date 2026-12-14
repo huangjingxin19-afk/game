@@ -53,7 +53,7 @@ func flower(x, y):
 
 
 # Roles follow the order in PixelLayout.bind_plaques.
-enum { BANNER, COUNTER, PAUSE, UNDO, RESTART, HINT }
+enum { BANNER, COUNTER, PAUSE, UNDO, RESTART, HINT, BOOK }
 
 
 func plaque(x, y, w, h, role):
@@ -92,7 +92,7 @@ func plaque(x, y, w, h, role):
 				pixel_rect(px, 0, 3, y+4, ink)
 				pixel_rect(px+1, 0, 1, y+3, "edc988")
 				pixel_rect(px-1, y+1, 5, 2, "b98758")
-		if role >= UNDO:
+		if role in [UNDO, RESTART, HINT]:
 			pixel_rect(x+6, y+h-6, w-12, 1, "ca976c")
 			pixel_rect(x+13, y+h-6, 6, 1, paper)
 	else:

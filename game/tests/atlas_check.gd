@@ -183,6 +183,16 @@ func run() -> void:
 	game._back()
 	game._open_level(24)
 	await process_frame
+	var shortcut: Button = game.pixel_nodes.book_button
+	var saved := FileAccess.get_file_as_string(path)
+	var session = game.session
+	click(shortcut)
+	await process_frame
+	expect(game.modal == "atlas" and book.index.preferred("风浪推动")[0] == "gust", "level shortcut")
+	game._back()
+	await process_frame
+	expect(game.modal == "" and game.session == session and not game.overlay.visible, "direct return")
+	expect(saved == FileAccess.get_file_as_string(path) and not shortcut.disabled, "unchanged progress")
 	game._pause()
 	await process_frame
 	await process_frame

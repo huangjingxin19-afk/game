@@ -124,11 +124,20 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	UI.display_font(u.steps_caption)
 	u.status_label = UI.label(status_col, "0", 22, true)
 	UI.display_font(u.status_label)
+	u.book_button = UI.button(header, "", cb.atlas, "", "", 52)
+	u.book_button.tooltip_text = "折纸图鉴"
+	u.book_button.accessibility_name = "折纸图鉴"
+	u.book_button.custom_minimum_size.x = 52
+	u.book_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var book: Button = u.book_button
+	var hud = route.hud
+	book.draw.connect(func():
+		UI.draw_book(book, hud.unseen, (book.size * 0.5).floor() - Vector2(13, 15)))
 	u.pause_button = UI.button(header, "", cb.pause, "", "pause", 52)
 	u.pause_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	u.pause_button.tooltip_text = "暂停"
 	u.pause_button.accessibility_name = "暂停"
-	u.pause_button.custom_minimum_size.x = 56
+	u.pause_button.custom_minimum_size.x = 52
 	u.pause_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	g.add_child(board)
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -147,7 +156,7 @@ static func build(root: Control, board: Control, levels: Array, cb: Dictionary) 
 	u.hint_button = UI.button(actions, "提示", cb.hint, "PixelHint", "hint", 58)
 	UI.spacer(g, 26)
 	var decor := TableDecor.new(g, status_panel, board, actions)
-	decor.bind_plaques([u.banner,u.counter,u.pause_button,u.undo_button,u.restart_button,u.hint_button])
+	decor.bind_plaques([u.banner,u.counter,u.pause_button,u.undo_button,u.restart_button,u.hint_button,u.book_button])
 	g.add_child(decor)
 	g.move_child(decor, 0)
 	u.decor = decor
@@ -214,7 +223,7 @@ static func update_header(u: Dictionary, index: int, total: int, level: Dictiona
 			item.add_theme_stylebox_override("panel", _skin(art,art.panel,false,item != u.toast))
 		for item in [u.title_label,u.level_number,u.status_label,u.steps_caption,u.hint_label]:
 			item.add_theme_color_override("font_color",art.ink)
-		for button in [u.pause_button,u.undo_button,u.restart_button,u.hint_button]:
+		for button in [u.book_button,u.pause_button,u.undo_button,u.restart_button,u.hint_button]:
 			var fill: Color = Color("#ffe078") if button == u.hint_button else art.panel
 			for key in ["normal","hover","pressed","hover_pressed","disabled"]:
 				var tint := fill

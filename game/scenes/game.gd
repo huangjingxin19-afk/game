@@ -56,6 +56,7 @@ var overlay: ColorRect
 var overlay_actions: VBoxContainer
 var overlay_title: Label
 var overlay_note: Label
+var atlas_from_pause := false
 var atlas := preload("res://atlas/book.gd").new()
 var coach := preload("res://tutorial/board_coach.gd").new()
 var tutorials := preload("res://tutorial/tutorial_manager.gd").new()
@@ -105,7 +106,7 @@ func _ready() -> void:
 func _create_layout() -> void:
 	pixel_nodes = PixelLayout.build(self, board, levels, {
 		"start": _start_or_continue, "settings": _settings, "sound": _toggle_sound,
-		"select_level": _select_level, "pause": _pause,
+		"select_level": _select_level, "pause": _pause, "atlas": _open_atlas,
 		"undo": _undo, "restart": _restart, "hint": _request_hint,
 	})
 	layout_margin = pixel_nodes.layout_margin
@@ -269,6 +270,7 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	_close_dialog()
 	pixel_nodes.toast.hide()
 	atlas.index.visit(levels[level_index].id)
+	_update_book()
 	var art = levels[level_index].art
 	pixel_nodes.background.visible = not art.has_scenery()
 	pixel_nodes.background.stretch_mode = TextureRect.STRETCH_TILE
@@ -417,10 +419,12 @@ func _update_book() -> void:
 	var hud = pixel_nodes.level_map.hud
 	hud.unseen = atlas.index.fresh()
 	hud.atlas.queue_redraw()
+	pixel_nodes.book_button.queue_redraw()
 
 
 func _open_atlas() -> void:
-	if animating or modal not in ["","pause"]: return
+	if animating or gesture.active or modal not in ["","pause"]: return
+	atlas_from_pause = modal == "pause"
 	var playing := game_page.visible
 	overlay.hide()
 	game_audio.open_book()
@@ -439,8 +443,10 @@ func _close_atlas() -> void:
 	game_audio.play_cue(&"ui_guide_close")
 	_update_book()
 	_close_dialog()
-	if game_page.visible:
+	if atlas_from_pause:
 		_pause()
+	elif game_page.visible:
+		_refresh()
 
 
 func _manual_save(return_home: bool) -> void:
@@ -528,6 +534,7 @@ func _refresh() -> void:
 	board.chosen_layer = selection
 	var blocked := animating or modal != ""
 	pause_button.disabled = blocked
+	pixel_nodes.book_button.disabled = blocked
 	restart_button.disabled = blocked or session.history.is_empty()
 	_sync_hint_display()
 	board.queue_redraw()
