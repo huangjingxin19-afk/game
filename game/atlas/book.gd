@@ -6,7 +6,7 @@ const UI = preload("res://ui_pixel/components/pixel_ui.gd")
 const Stamp = preload("stamp.gd")
 const Demo = preload("res://tutorial/tutorial_board.gd")
 const Player = preload("res://tutorial/tutorial_player.gd")
-const PAGE := Vector2(386,618)
+const PAGE := Vector2(386,664)
 const INK := Color("614936")
 const PAPER := Color("fff5d9")
 const TINT := [Color("c6d7a1"),Color("b6dce0"),Color("d9d3ed")]
@@ -15,6 +15,9 @@ var index := Index.new()
 var page := Control.new()
 var content := Control.new()
 var demo := Demo.new()
+const Settings = preload("res://level_map/home/home_settings.gd")
+var settings: Settings
+var speed_button: Button
 var book_fold := Control.new()
 var safe := Vector4.ZERO
 var guides: Dictionary
@@ -25,12 +28,10 @@ var paused := false
 var motion := true
 var flip := 1.0
 var caption: Label
-var dots: Label
 var pause_button: Button
 var tabs: Array[Button] = []
 var entries := {}
 var variants := {}
-var examples := {}
 
 
 func _ready() -> void:
@@ -65,14 +66,14 @@ func _paper() -> void:
 			[Rect2(4,3,378,608),"6e5039"],[Rect2(6,3,374,606),"e6c89d"],
 			[Rect2(7,0,374,605),"76563d"],[Rect2(9,2,370,601),"fff5d9"],
 			[Rect2(9,2,11,601),"ecd6ae"],[Rect2(21,4,2,596),"f4e1bc"]]:
-		draw_page_rect(data[0],Color(data[1]))
-	for i in 24:
+		draw_page_rect(data[0].grow_side(SIDE_BOTTOM,46),Color(data[1]))
+	for i in 26:
 		draw_page_rect(Rect2(14,13+i*25,2,11),Color("b58762"))
 	for i in 7:
 		draw_page_rect(Rect2(32+i*49,83,42,2),Color("d8bf98"))
 	for i in 10:
-		draw_page_rect(Rect2(378-2*i,583+i*2,2*i,2),Color("dec092"))
-		draw_page_rect(Rect2(357,583+i*2,20-2*i,2),Color("f6da9b"))
+		draw_page_rect(Rect2(378-2*i,629+i*2,2*i,2),Color("dec092"))
+		draw_page_rect(Rect2(357,629+i*2,20-2*i,2),Color("f6da9b"))
 	draw_page_rect(Rect2(40,0,26,45),Color("994e37"))
 	draw_page_rect(Rect2(42,0,22,43),Color("ce7050"))
 	for i in 6:
@@ -95,9 +96,9 @@ func _curl() -> void:
 		return
 	var x := 376.0-roundf(350*flip)
 	var w := roundf(22*sin(PI*flip))
-	book_fold.draw_rect(Rect2(x,4,w,596),Color("90644030"))
-	book_fold.draw_rect(Rect2(x,4,w*0.72,596),Color("f6dfb6"))
-	book_fold.draw_rect(Rect2(x,4,2,596),PAPER)
+	book_fold.draw_rect(Rect2(x,4,w,642),Color("90644030"))
+	book_fold.draw_rect(Rect2(x,4,w*0.72,642),Color("f6dfb6"))
+	book_fold.draw_rect(Rect2(x,4,2,642),PAPER)
 
 
 func _process(delta: float) -> void:
@@ -106,9 +107,22 @@ func _process(delta: float) -> void:
 	if flip < 1.0:
 		flip = minf(1.0,flip+delta*5.5)
 		book_fold.queue_redraw()
-	if demo.visible and demo.player:
-		var n := demo.player.clips.size()
-		dots.text = "%d/%d"%[demo.player.current_step()+1,n] if n>1 else "循环演示"
+
+
+func bind_settings(preferences: Settings) -> void:
+	settings = preferences
+	settings.demo_speed_changed.connect(demo.set_rate)
+	demo.set_rate(settings.demo_speed)
+
+
+func _cycle_rate() -> void:
+	var rates := Settings.DEMO_SPEEDS
+	settings.select_demo_speed(rates[(rates.find(settings.demo_speed)+1)%rates.size()])
+	speed_button.text = _speed_text()
+
+
+func _speed_text() -> String:
+	return "倍速 "+str(demo.playback_rate).trim_suffix(".0")+"×"
 
 
 func _reset(turn := true) -> void:
@@ -117,7 +131,6 @@ func _reset(turn := true) -> void:
 		content.remove_child(n)
 		n.queue_free()
 	variants.clear()
-	examples.clear()
 	entries.clear()
 	tabs.clear()
 	if turn:
@@ -234,7 +247,7 @@ func directory(section: int,turn:=true) -> void:
 		var choice := index.preferred(name_key)
 		var locked := choice.is_empty()
 		var x := 34+(i%3)*111
-		var y := 164+floori(i/3.0)*131
+		var y := 170+floori(i/3.0)*145
 		var here := name_key in index.relevant and not locked
 		var fill := Color("efe2c8") if locked else (Color("ffe3a7") if here else Color("fffbec"))
 		var b := _button("",Rect2(x,y,105,119),open_related.bind(name_key),fill)
@@ -247,21 +260,21 @@ func directory(section: int,turn:=true) -> void:
 			_label("本关",x+3,y+3,36,17,12,Color("a35c30"))
 		if index.fresh(name_key):
 			b.draw.connect(_star.bind(b,Vector2(92,14)))
-	_label("章节印章",36,428,326,26,16,UI.MUTED)
+	_label("章节印章",36,455,326,26,16,UI.MUTED)
 	for i in 3:
 		var stamped := index.stamp(i)
-		var badge := _label(Index.THEMES[i]+("  ✓" if stamped else "  ·"),44+i*106,466,94,36,17,PIGMENT[i] if stamped else Color("a59175"))
+		var badge := _label(Index.THEMES[i]+("  ✓" if stamped else "  ·"),44+i*106,493,94,36,17,PIGMENT[i] if stamped else Color("a59175"))
 		badge.draw.connect(_seal.bind(badge,stamped,i))
 	var related := index.relevant.filter(func(k): return not index.preferred(k).is_empty())
 	if related.is_empty():
-		_label("遇到新机关时，图鉴会自动收录",30,535,336,34,15,UI.MUTED)
+		_label("遇到新机关时，图鉴会自动收录",30,571,336,34,15,UI.MUTED)
 	else:
-		_label("本关",34,516,44,42,15,UI.MUTED)
+		_label("本关",34,549,44,42,15,UI.MUTED)
 		var columns := 4 if related.size()>6 else mini(related.size(),3)
 		var width := floori(282.0/columns)
 		for i in related.size():
 			var key: String = related[i]
-			var rect := Rect2(80+(i%columns)*width,516+floori(i/float(columns))*43,width-4,39)
+			var rect := Rect2(80+(i%columns)*width,549+floori(i/float(columns))*43,width-4,39)
 			_button(key,rect,open_related.bind(key),Color("ffe3a7"),13 if columns==4 else 15)
 
 
@@ -269,7 +282,7 @@ func open_related(key: String) -> void:
 	for i in Index.ITEMS.size():
 		if key in Index.ITEMS[i]:
 			tab = i
-	detail(key,index.preferred(key),index.examples.get(key,""))
+	detail(key,index.preferred(key))
 
 
 func _seal(badge: Control,stamped: bool,i: int) -> void:
@@ -279,11 +292,20 @@ func _seal(badge: Control,stamped: bool,i: int) -> void:
 		badge.draw_rect(Rect2(4,3,86,30),color,false,1)
 
 
-func detail(key: String,choice: Array,example_id: String="") -> void:
-	if choice.is_empty() or not index.unlocked(choice): return
-	var id: String = choice[0] if example_id=="" else example_id
+func detail(key: String, choice: Array) -> void:
+	if choice.is_empty() or not index.unlocked(choice):
+		return
+	var id: String = choice[0]
+	var guide = guides.get(Index.CORE.get(id,id))
+	if not guide:
+		return
+	# The full first-visit lesson also shows the switch being released.
+	if id=="vine":
+		guide = guide.duplicate(true)
+		guide.steps.remove_at(1)
+		guide.steps.back().result_note = "青纸顺利通过了"
 	var player := Player.new()
-	if not guides.has(id) or not player.prepare(guides[id]):
+	if not player.prepare(guide):
 		return
 	_reset()
 	item = key
@@ -295,60 +317,40 @@ func detail(key: String,choice: Array,example_id: String="") -> void:
 	_label(key,144,16,166,46,22)
 	_button("×",Rect2(319,18,44,43),dismiss,PAPER,22).accessibility_name = "关闭图鉴"
 	var skins: Array = Index.SKINS[key].filter(func(option): return option[2]!="")
-	for i in skins.size():
-		var option: Array = skins[i]
-		var ok := index.unlocked(option)
+	var themed := skins.size()>1
+	if themed:
 		var w := floorf(327.0/skins.size())
-		var title: String = ["森林遗迹","浅海浮台","云端秘境"][option[1]]+"  ·  "+("基础" if key in Index.ITEMS[0] else "机关") if skins.size()==1 else Index.THEMES[option[1]]
-		var b := _button(title if ok else "未发现",Rect2(35+i*w,98,w-4,41),detail.bind(key,option),tint if option==choice else PAPER)
-		b.disabled = not ok or option==choice
-		variants[option[0]] = b
-		if ok and skins.size()>1 and index.skin_fresh(option[0]): b.draw.connect(_star.bind(b,Vector2(w-15,10)))
-	_icon(choice[0],art,32,150,true)
-	_label(player.guide.note,108,145,250,80,16,INK,true)
-	if skins.size()>1:
-		_label(guides[choice[0]].title,29,209,78,24,14,PIGMENT[choice[1]])
+		for i in skins.size():
+			var option: Array = skins[i]
+			var ok := index.unlocked(option)
+			var title: String = Index.THEMES[option[1]] if ok else "未发现"
+			var b := _button(title,Rect2(35+i*w,98,w-4,41),detail.bind(key,option),tint if option==choice else PAPER)
+			b.disabled = not ok or option==choice
+			variants[option[0]] = b
+			if ok and index.skin_fresh(option[0]):
+				b.draw.connect(_star.bind(b,Vector2(w-15,10)))
+		_label(guide.title,29,209,78,24,14,PIGMENT[choice[1]])
+	_icon(id,art,32,150 if themed else 108,true)
+	_label(Index.NOTES.get(id,guide.note),108,147 if themed else 96,250,84,16,INK,true)
+	var top := 244 if themed else 190
 	var bg := ColorRect.new()
 	bg.color = tint.lerp(PAPER,0.55)
-	_place(bg,34,240,326,186)
-	demo.position = Vector2(40,242)
-	demo.size = Vector2(314,182)
-	caption = _label("",32,432,332,30,16)
-	var choices := [[{"wave":"一档","gust":"二档","crab":"感应","wheel":"转动"}.get(choice[0],"示范"),choice[0]]]
-	for extra in Index.EXTRAS.get(choice[0],[]):
-		if index.visited.has(extra[2]): choices.append(extra)
-	if choice[0]=="gust":
-		var first = choices.pop_at(1)
-		choices.push_front(first)
-	if choices.size()>1:
-		for i in choices.size():
-			var w := floorf(327.0/choices.size())
-			var b := _button(choices[i][0],Rect2(35+i*w,467,w-4,40),detail.bind(key,choice,choices[i][1]),tint if choices[i][1]==id else PAPER,15)
-			examples[choices[i][1]] = b
-			if not index.seen.has(choices[i][1]):
-				b.draw.connect(_star.bind(b,Vector2(w-11,7)))
-	else:
-		_label("◆",74,464,246,38,16,PIGMENT[choice[1]])
-	_button("重播",Rect2(36,515,92,41),restart)
-	dots = _label("",130,515,132,41,16)
-	if player.clips.size()>1:
-		_button("‹",Rect2(130,515,40,41),skip_step.bind(-1)).accessibility_name = "上一步"
-		_button("›",Rect2(222,515,40,41),skip_step.bind(1)).accessibility_name = "下一步"
-	pause_button = _button("暂停",Rect2(266,515,92,41),toggle,tint)
-	_button("‹ 上一个",Rect2(36,561,145,39),navigate.bind(-1),PAPER)
-	_button("下一个 ›",Rect2(213,561,145,39),navigate.bind(1),PAPER)
+	_place(bg,31,top,332,492-top)
+	demo.position = Vector2(36,top+4)
+	demo.size = Vector2(322,484-top)
+	caption = _label("",31,496,332,36,16)
+	_button("重播",Rect2(34,540,101,46),restart)
+	pause_button = _button("暂停",Rect2(144,540,101,46),toggle,tint)
+	speed_button = _button(_speed_text(),Rect2(254,540,106,46),_cycle_rate)
+	speed_button.accessibility_name = "切换演示倍速"
+	_button("‹ 上一个",Rect2(34,597,155,44),navigate.bind(-1),PAPER)
+	_button("下一个 ›",Rect2(205,597,155,44),navigate.bind(1),PAPER)
 	paused = false
 	demo.play(player,art)
 
 
 func _caption(message: String,_won: bool) -> void:
 	caption.text = message
-
-
-func skip_step(delta: int) -> void:
-	var player = demo.player
-	var step := posmod(player.current_step()+delta,player.clips.size())
-	player.seek(demo,player.clips[step].start_time+0.001)
 
 
 func restart() -> void:

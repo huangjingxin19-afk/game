@@ -70,19 +70,15 @@ func run() -> void:
 				await process_frame
 				expect(book.item==key and book.skin==skin,key)
 				if key=="裁剪": expect(not book.variants.has("shell"),"unreleased")
-				if skin[0] in ["log","reef_wall","storm","wave","gust","wheel","crab","cliff"]:
-					await snap(skin[0])
-				for extra in Index.EXTRAS.get(skin[0],[]):
-					click(book.examples[extra[1]])
-					await process_frame
-					expect(book.demo.player.guide.id==extra[1],extra[1])
-	book.detail("风浪推动",Index.SKINS["风浪推动"][1],"stop")
-	await snap("stop")
-	book.detail("折纸",Index.SKINS["折纸"][0],"one_side")
-	book.toggle()
-	book.demo.player.seek(book.demo,2.6)
-	expect(book.demo.preview.valid and book.demo.obstruction.hit.is_empty(),"valid crease preview")
-	await snap("one_side")
+				expect(book.demo.player.clips.size()<=2,key+" short loop")
+				expect(book.demo.size.y>=240,key+" expanded board")
+				expect(book.variants.is_empty()==(Index.SKINS[key].size()==1),key+" theme selector")
+				expect(book.demo.player.guide.id==Index.CORE.get(skin[0],skin[0]),key+" main example")
+				if skin[0]=="vine":
+					expect(book.demo.player.clips.back().fold.clear,"press then pass")
+					expect(book.guides.vine.steps.size()==3,"full card preserved")
+					expect(book.guides.vine.steps.back().result_note!=book.demo.player.guide.steps.back().result_note,"independent caption")
+				await snap("core-"+skin[0])
 	book.detail("墙壁",Index.SKINS["墙壁"][0])
 	await process_frame
 	click(book.variants.cliff)
@@ -92,14 +88,28 @@ func run() -> void:
 	var elapsed: float = book.demo.player.elapsed
 	await process_frame
 	expect(book.paused and book.demo.player.elapsed==elapsed,"pause")
-	book.skip_step(1)
-	expect(book.paused and book.demo.player.current_step()==1,"paused next")
-	book.skip_step(-1)
-	expect(book.demo.player.current_step()==0,"previous")
+	expect(book.demo.playback_rate==1.0,"default speed")
+	for i in [2,3,0,1,2,3]:
+		var rate: float = [0.5,1.0,1.5,2.0][i]
+		click(book.speed_button)
+		await process_frame
+		expect(book.paused and book.demo.player.elapsed==elapsed,"speed preserves pause and position")
+		expect(book.demo.playback_rate==rate and game.tutorials.card.demo.playback_rate==rate,"shared rate")
+		expect(book.speed_button.text.ends_with(str(rate).trim_suffix(".0")+"×") and game.tutorials.card.speed.buttons[i].button_pressed,"selection")
+		var sample = book.demo.player
+		sample.seek(book.demo,0.2)
+		book.demo._process(0.1)
+		expect(is_equal_approx(sample.elapsed,0.2+0.1*rate),"scaled timeline")
+		sample.seek(book.demo,elapsed)
+	var options := preload("res://level_map/home/home_settings.gd").new()
+	options.path = game.preferences.path
+	options.restore()
+	expect(options.demo_speed==2.0,"speed saved")
+	await snap("speed-paused")
 	book.restart()
 	expect(not book.paused and book.demo.player.elapsed==0,"restart")
 	book.navigate(1)
-	expect(book.item=="裁剪","next")
+	expect(book.item=="裁剪" and book.demo.playback_rate==2.0,"next keeps speed")
 	var reloaded := Index.new()
 	reloaded.restore(path,{},"")
 	expect(not reloaded.fresh() and reloaded.stamp(2),"read persistence")
@@ -109,10 +119,10 @@ func run() -> void:
 			expect(false,id)
 			continue
 		var theme := 0
-		for variants in Index.SKINS.values():
-			for skin in variants:
-				if skin[0]==id or Index.EXTRAS.get(skin[0],[]).any(func(x):return x[1]==id):
-					theme = skin[1]
+		if id in ["crab","split","cutwall","wave","wave2","wave3","reef","reef_wall","vortex","vortex_stay","vortex_stop","shell"]:
+			theme = 1
+		elif id in ["gust","stop","incoming","star","distant","carrier","wheel","wheel_range","ride","storm","cliff"]:
+			theme = 2
 		book.demo.play(player,Index.ART[theme])
 		book.demo.set_process(false)
 		var start := 0.0
@@ -127,7 +137,7 @@ func run() -> void:
 			expect(player.clips[0].fold.has("turn") and not player.clips[1].fold.has("turn"),"vortex stays")
 		if id=="split":
 			book.index.focus_level(game.levels[12],player.clips[0].after)
-			expect(book.index.examples.get("螃蟹剪")=="split","split discovery")
+			expect(book.index.relevant.front()=="螃蟹剪","split discovery")
 		if id=="wheel":
 			expect(player.clips[1].after.turntable.phase==2,"press and release")
 		if id=="crease":
@@ -139,11 +149,11 @@ func run() -> void:
 	progress.seen = {"crab":true,"split":true}
 	expect(not progress.fresh("螃蟹剪"),"old examples viewed")
 	progress.visited["ocean_004"] = true
-	expect(progress.fresh("螃蟹剪"),"new example appears")
+	expect(not progress.fresh("螃蟹剪"),"hidden examples leave no unread badge")
 	book.index.focus_level(game.levels[27],game.levels[27].state,"turn_blocked")
-	expect(book.index.examples.get("风之纸轮")=="wheel_range","turn recommendation")
+	expect(book.index.relevant.front()=="风之纸轮","turn recommendation")
 	book.index.focus_level(game.levels[24],game.levels[24].state,"wave_blocked")
-	expect(book.index.examples.get("风浪推动")=="incoming","wind recommendation")
+	expect(book.index.relevant.front()=="风浪推动","wind recommendation")
 	game._back()
 	game._back()
 	game._open_level(24)
@@ -176,7 +186,7 @@ func run() -> void:
 		game._pause()
 		game._open_atlas()
 		book.open_related(book.index.relevant.front())
-		expect(book.demo.player.guide.id==["fold_goal","crease","colors"][n],"opening replay")
+		expect(book.demo.player.guide.id==["fold_goal","fold_goal","colors"][n],"opening replay")
 		book.dismiss()
 		game._close_dialog()
 	for n in [3,4,5,6,7,10,12,13,15,16,20,21,22,23,26,27,28]:
@@ -184,6 +194,14 @@ func run() -> void:
 		await process_frame
 		var guide_id: String = game.levels[n].tutorial_ids[0]
 		expect(game.modal=="tutorial" and game.tutorials.card.demo.player.guide.id==guide_id,guide_id+" first visit")
+		if n==3:
+			var original: float = game.tutorials.card.demo.player.elapsed
+			click(game.tutorials.card.speed.buttons[0])
+			expect(game.tutorials.card.demo.player.elapsed==original,"no restart on rate change")
+			await process_frame
+			expect(game.tutorials.card.demo.playback_rate==0.5 and book.demo.playback_rate==0.5,"speed from popup")
+			await snap("speed-popup")
+			click(game.tutorials.card.speed.buttons[1])
 		await snap("popup-"+guide_id)
 		if guide_id=="split" and "--capture" in OS.get_cmdline_user_args():
 			var demo = game.tutorials.card.demo
@@ -203,7 +221,9 @@ func run() -> void:
 		game._open_atlas()
 		var key: String = book.index.relevant[0]
 		book.open_related(key)
-		expect(book.demo.player.guide.id==guide_id,guide_id+" contextual replay")
+		expect(book.demo.player.guide.id==Index.CORE.get(book.skin[0],book.skin[0]),guide_id+" contextual replay")
+		if n>=20:
+			expect(book.demo.player.guide.id=={20:"distant",21:"distant",22:"carrier",23:"gust",26:"wheel",27:"wheel",28:"carrier"}[n],"sky core "+guide_id)
 		book.dismiss()
 		game._close_dialog()
 	game.game_audio.set_music(false)

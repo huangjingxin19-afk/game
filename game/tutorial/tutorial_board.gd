@@ -6,6 +6,7 @@ const Player = preload("res://tutorial/tutorial_player.gd")
 
 signal caption_changed(message: String, success: bool)
 var player: Player
+var playback_rate := 1.0
 var pointer := Pointer.make()
 var pointer_at := Vector2i.ZERO
 var swipe := Vector2i.ZERO
@@ -15,6 +16,15 @@ var glow := 0.0
 var success := false
 var caption := ""
 var transferred := -1.0
+
+
+func set_rate(rate: float) -> void:
+	playback_rate = rate
+
+
+# A demo uses the chapter tiles but never the full-screen scenery margins.
+func uses_scenery() -> bool:
+	return false
 
 
 func _ready() -> void:
@@ -46,8 +56,9 @@ func stop() -> void:
 
 func _process(delta: float) -> void:
 	if player:
-		super._process(delta)
-		player.seek(self, player.elapsed + delta)
+		var advance := delta * playback_rate
+		super._process(advance)
+		player.seek(self, player.elapsed + advance)
 
 
 func render_fold(step, clip: Dictionary, t: float, caption_override := "") -> void:

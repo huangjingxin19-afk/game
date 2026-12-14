@@ -86,6 +86,8 @@ func _ready() -> void:
 	atlas.page_turned.connect(game_audio.play_cue.bind(&"settle"))
 	pixel_nodes.level_map.hud.atlas.pressed.connect(_open_atlas)
 	preferences.restore()
+	atlas.bind_settings(preferences)
+	tutorials.card.speed.bind_settings(preferences,tutorials.card.demo)
 	pixel_nodes.level_map.motion_enabled = preferences.motion
 	pixel_nodes.level_map.hud.set_muted(preferences.muted)
 	_show_levels()

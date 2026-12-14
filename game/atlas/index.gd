@@ -28,22 +28,19 @@ const SKINS := {
 	"随行星门":[["carrier",2,"sky_003"]],
 	"风之纸轮":[["wheel",2,"sky_007"]]
 }
-const EXTRAS := {
-	"fold_goal":[["选折痕","crease","forest_002"],["折痕两侧","one_side","forest_002"]],
-	"vortex":[["停留","vortex_stay","ocean_001"],["落点","vortex_stop","ocean_002"]],
-	"gust":[["一档","wave","sky_004"],["三档","wave3","sky_004"],["来向","incoming","sky_004"],["遇墙","stop","sky_005"]],
-	"crab":[["分别折叠","split","ocean_003"],["碰墙","cutwall","ocean_004"]],
-	"reef_wall":[["挡剪","cutwall","ocean_004"],["挡浪","reef","ocean_007"]],
-	"wave":[["二档","wave2","ocean_006"],["三档","wave3","ocean_006"],["开路","reef","ocean_007"],["遇墙","stop","ocean_007"]],
-	"star":[["隔空折叠","distant","sky_002"]],
-	"wheel":[["范围","wheel_range","sky_008"],["转动星门","ride","sky_009"]],
-	"carrier":[["转动星门","ride","sky_009"]]
+# Keep skin IDs stable for old discovery records. Only the book uses these cuts.
+const CORE := {"crab":"split","star":"distant"}
+const TOPIC := {"split":"螃蟹剪","cutwall":"螃蟹剪","reef":"风浪推动",
+	"distant":"云隙星门","wheel_range":"风之纸轮","ride":"随行星门"}
+const NOTES := {
+	"star":"落进入口的纸格会从出口出现。即使相隔很远，它们仍是同一张纸。",
+	"wave":"折到浪格上，整张纸沿箭头移动。看圆点数量，最多推一、二或三格。",
+	"gust":"折到风纹格上，整张纸沿箭头移动。看圆点数量，最多推一、二或三格。",
 }
 var visited := {}
 var seen := {}
 var path := ""
 var relevant := []
-var examples := {}
 var theme_index := 0
 
 
@@ -100,12 +97,7 @@ func fresh(item: String="") -> bool:
 
 
 func skin_fresh(id: String) -> bool:
-	if not seen.has(id):
-		return true
-	for extra in EXTRAS.get(id,[]):
-		if visited.has(extra[2]) and not seen.has(extra[1]):
-			return true
-	return false
+	return not seen.has(id) and not seen.has(CORE.get(id,id))
 
 
 func viewed(id: String) -> void:
@@ -132,7 +124,6 @@ func stamp(theme: int) -> bool:
 
 func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> void:
 	relevant.clear()
-	examples.clear()
 	if level.is_empty():
 		return
 	var s: Dictionary = current if not current.is_empty() else level.state
@@ -148,15 +139,17 @@ func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> v
 	if not s.get("helpers",{}).is_empty():
 		relevant.append("辅助纸")
 	if level.id=="forest_002":
-		_prioritize("折纸","crease")
+		_prioritize("折纸")
 	elif level.id=="forest_003":
 		_prioritize("双色目标")
 	for id in level.tutorial_ids:
+		if TOPIC.has(id):
+			_prioritize(TOPIC[id])
+			continue
 		for key in SKINS:
 			var choice := preferred(key)
-			if choice.is_empty(): continue
-			if choice[0]==id or EXTRAS.get(choice[0],[]).any(func(e):return e[1]==id):
-				_prioritize(key,id)
+			if not choice.is_empty() and choice[0]==id:
+				_prioritize(key)
 	for stack in s.stacks.values():
 		if stack.size()>1 and (s!=level.state or level.tutorial_ids.is_empty() or "layers" in level.tutorial_ids):
 			_prioritize("切换纸层")
@@ -168,35 +161,28 @@ func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> v
 				if color in s.stacks[cell]:
 					cells.append(cell)
 			if cells.size()>1 and Links.component(s.links[color],cells.front()).size()<cells.size():
-				_prioritize("螃蟹剪","split")
+				_prioritize("螃蟹剪")
 	if s.entry.x>=0 and s.portal_owner==-2 and s.stacks.has(s.exit) and s!=level.state:
-		_prioritize("云隙星门","distant")
+		_prioritize("云隙星门")
 	if s.has("wave") and s.has("wall_edges") and theme_index==2:
-		_prioritize("风浪推动","stop")
+		_prioritize("风浪推动")
 	if s.has("turntable") and s.entry.x>=0 and "ride" not in level.tutorial_ids:
-		_prioritize("风之纸轮","ride")
-		_prioritize("随行星门","ride")
+		_prioritize("风之纸轮")
+		_prioritize("随行星门")
 	match reason:
-		"one_side": _prioritize("折纸","one_side")
-		"wave_blocked": _prioritize("风浪推动","incoming" if theme_index==2 else "reef")
-		"wind_wall": _prioritize("风浪推动","stop")
-		"wave_occupied": _prioritize("风浪推动")
+		"one_side": _prioritize("折纸")
+		"wave_blocked","wind_wall","wave_occupied": _prioritize("风浪推动")
 		"turn_blocked":
-			if theme_index==2: _prioritize("风之纸轮","wheel_range")
-			else: _prioritize("潮汐漩涡","vortex_stop")
+			if theme_index==2: _prioritize("风之纸轮")
+			else: _prioritize("潮汐漩涡")
 		"wall": _prioritize("墙壁")
 		"hole": _prioritize("棋盘缺口")
 	if relevant.is_empty():
 		relevant.append("折纸")
 
 
-func _prioritize(key: String, example := "") -> void:
-	var choice := preferred(key)
-	if choice.is_empty(): return
+func _prioritize(key: String) -> void:
+	if preferred(key).is_empty():
+		return
 	relevant.erase(key)
 	relevant.push_front(key)
-	if example==choice[0]:
-		examples.erase(key)
-	for extra in EXTRAS.get(choice[0],[]):
-		if extra[1]==example and visited.has(extra[2]):
-			examples[key] = example
