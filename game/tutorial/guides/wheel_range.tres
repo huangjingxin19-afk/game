@@ -45,8 +45,8 @@ script = ExtResource("tutorial_step")
 paper = 0
 start = Vector2i(2, 0)
 direction = Vector2i(1, 0)
-prompt = "先收回伸出的纸角"
-result_note = "青纸完整进入九格"
+prompt = "把青纸伸出的纸角向右折回"
+result_note = "青纸已全部收进纸轮内"
 hold = 1.2
 
 [sub_resource type="Resource" id="step1"]
@@ -54,7 +54,7 @@ script = ExtResource("sky_step")
 paper = 1
 start = Vector2i(0, 2)
 direction = Vector2i(1, 0)
-prompt = "按下云朵，带动纸轮"
+prompt = "把橙纸向右折，压住云朵"
 result_note = "青纸跟着纸轮转动了"
 hold = 2.3
 
@@ -63,7 +63,7 @@ script = ExtResource("data")
 id = "wheel_range"
 title = "纸轮范围"
 icon = ExtResource("icon")
-note = "先把整张纸收进云边围住的九格，再按下云朵，让它跟着纸轮转动。"
-initial_prompt = "看清伸出云边的纸角"
+note = "云边围住的九格是纸轮范围。只要有一格纸在里面，这张纸就要全部收进来才能转。"
+initial_prompt = "看青纸伸出云边的那一格"
 example = SubResource("example")
 steps = [SubResource("step0"), SubResource("step1")]

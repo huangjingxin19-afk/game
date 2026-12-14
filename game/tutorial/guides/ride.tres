@@ -52,8 +52,8 @@ script = ExtResource("sky_step")
 paper = 1
 start = Vector2i(0, 2)
 direction = Vector2i(1, 0)
-prompt = "用橙纸按下云朵"
-result_note = "入口转到了另一边"
+prompt = "把橙纸向右折，压住云朵"
+result_note = "入口跟着青纸转了，出口没动"
 hold = 2.6
 
 [resource]
@@ -61,7 +61,7 @@ script = ExtResource("data")
 id = "ride"
 title = "星门轨迹"
 icon = ExtResource("icon")
-note = "入口会跟随纸轮上的纸张旋转，出口留在原地。"
-initial_prompt = "留意青纸上的星门"
+note = "纸轮转动时，随行星门的入口跟着纸张一起转，出口留在原地。"
+initial_prompt = "留意青纸上的星门入口"
 example = SubResource("example")
 steps = [SubResource("step0")]
