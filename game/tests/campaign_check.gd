@@ -99,7 +99,7 @@ func check_rules() -> void:
 	sample.scissors_start = Vector2i(0,3)
 	sample.cyan.assign([Vector2i(4,2),Vector2i(4,3)])
 	var level := sample.to_level()
-	expect(not level.bake_hints, "skip unsupported devices")
+	expect(level.bake_hints, "scissors support dynamic hints")
 	expect(Rules.Links.entry(level.state).is_empty(), "scissors blocked before reaching paper")
 	expect(Rules.Shape.get_boundary_edges(level.state).size() == 30, "inner and outer edges")
 	expect(Rules.Shape.get_neighbors(level.state, Vector2i(3,2)).size() == 3, "missing neighbor")
@@ -184,7 +184,7 @@ func run() -> void:
 	for i in 30:
 		var level: Dictionary = game.levels[i]
 		expect(game.level_index == i and game._unlocked(i) and not game._unlocked(i+1), "unlock %d" % i)
-		expect(game.board.cell_colors[0] == level.art.light_cell and game.hint_button.disabled, "applied chapter art and hints")
+		expect(game.board.cell_colors[0] == level.art.light_cell and not game.hint_button.disabled, "chapter art and written hint fallback")
 		var nodes := Catalog.map_nodes(game.levels, game.completed_ids, level.id)
 		expect(nodes[i].current and nodes[i].chapter_number == i%10+1 and nodes[i].unlocked, "node %d" % i)
 		await snap("level_%02d" % (i+1))

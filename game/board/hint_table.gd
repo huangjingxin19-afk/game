@@ -33,7 +33,7 @@ func available(index: int) -> bool:
 
 
 func suggest(level: int, state: Dictionary, history: Array) -> Dictionary:
-	if state.has("scissors") or not available(level):
+	if not available(level):
 		return {}
 	var entries: Dictionary = levels[level]
 	var fold: Array = entries.get(state_key(state), [])
@@ -54,7 +54,7 @@ func suggest(level: int, state: Dictionary, history: Array) -> Dictionary:
 func _visible_start(state: Dictionary, paper: int, cell: Vector2i, direction: Vector2i) -> Vector2i:
 	if Rules.paper_at(state, cell) == paper:
 		return cell
-	var cells: Array = state.stacks.keys()
+	var cells: Array = Rules.Paper.component(state.links[paper], cell).keys() if state.has("links") else state.stacks.keys()
 	cells.sort()
 	for other: Vector2i in cells:
 		var same_edge := other.x == cell.x if direction.x != 0 else other.y == cell.y

@@ -4,7 +4,9 @@ const Catalog = preload("res://levels/catalog.gd")
 const Session = preload("res://board/session.gd")
 const Rules = preload("res://board/fold_rules.gd")
 const Store = preload("res://board/progress_store.gd")
-# Each move records sheet, column, row, direction. Scissor routes are not player hints.
+const Hints = preload("res://board/hint_table.gd")
+const Solver = preload("res://tests/hint_solver.gd")
+# Independent reference routes for device order and replay.
 const ROUTES := [
 	"014U",
 	"014U 150D 030L",
@@ -32,6 +34,39 @@ func expect(ok: bool, label: String) -> void:
 		failures += 1
 
 
+func check_scissor_hints(level: Dictionary) -> void:
+	var table := Hints.new([level])
+	var solver := Solver.new(level.state, level.goals)
+	var entries := solver.solve()
+	expect(table.available(0) and entries.has(Hints.state_key(level.state)), level.id + " baked hints")
+	var initial := table.suggest(0, level.state, [])
+	expect(initial.get("remaining", -1) == level.minimum, level.id + " minimum")
+	# Also check branches outside the reference route, including dead ends.
+	for state in solver._boards:
+		var key := Hints.state_key(state)
+		var h := table.suggest(0, state, [level.state])
+		if not entries.has(key):
+			expect(h.get("undo", 0) == 1, level.id + " undo to known state")
+		elif Rules.matches(state, level.goals):
+			expect(h.is_empty(), level.id + " solved")
+		else:
+			if not h.has("paper"):
+				expect(false, level.id + " missing move")
+				continue
+			var fold := Rules.resolve_fold(state, h.paper, h.cell, h.direction)
+			var next: Array = entries.get(Hints.state_key(fold.state), [-1])
+			expect(fold.valid and h.remaining == entries[key][0] and next[0] == h.remaining - 1,
+				level.id + " hint reduces distance")
+	if level.id == "ocean_003":
+		var split: Dictionary = Rules.resolve_fold(level.state, 0, Vector2i(1,2), Vector2i.RIGHT).state
+		var move := table.suggest(0, split, [])
+		if move.has("cell"):
+			# The other row has the same color and crease but is a different piece.
+			split.stacks[move.cell].append(1)
+			expect(table._visible_start(split, 0, move.cell, move.direction) == move.cell,
+				"hidden hint stays on the cut piece")
+
+
 func _initialize() -> void:
 	var levels := Catalog.all()
 	var path := "user://ocean-test-%d.json" % OS.get_process_id()
@@ -44,6 +79,8 @@ func _initialize() -> void:
 	expect(wrong.reason=="wave_blocked" and not blocked.commit(wrong) and blocked.history.is_empty(),"clear upstream first")
 	for i in ROUTES.size():
 		var level := levels[i+10]
+		if level.state.has("scissors"):
+			check_scissor_hints(level)
 		expect(level.id=="ocean_%03d"%(i+1) and level.art.id=="ocean" and level.state.entry==Rules.NONE,"ocean catalog")
 		expect(Catalog.unlocked(levels,done,i+10) and not Catalog.unlocked(levels,done,i+11),"unlock order")
 		var session := Session.new(level)

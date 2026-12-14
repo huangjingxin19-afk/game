@@ -301,9 +301,21 @@ func _lift_marker(amount: float) -> void:
 func _notify_player(message: String) -> void:
 	toast_generation += 1
 	var token := toast_generation
+	if board.size.x <= 0:
+		await board.resized
+		if token != toast_generation or not game_page.visible:
+			return
 	var toast: Control = pixel_nodes.toast
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hint_label.custom_minimum_size.x = 0
 	hint_label.text = message
 	toast.reset_size()
+	if toast.size.x > board.size.x:
+		var padding := toast.get_theme_stylebox("panel").get_minimum_size().x
+		hint_label.custom_minimum_size.x = maxf(1, board.size.x - padding - 8)
+		hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint_label.reset_size()
+		toast.reset_size()
 	toast.position = Vector2((board.size.x-toast.size.x)/2, minf(board.size.y-toast.size.y-6, board.board_rect().end.y+66)).round()
 	toast.show()
 	await get_tree().create_timer(2.2).timeout
@@ -496,7 +508,7 @@ func _sync_hint_display() -> void:
 	board.help_direction = hint_result.direction if hint_stage == 2 else Vector2i.ZERO
 	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage,
 		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty())
-	if session.state.has("scissors") or not hint_table.available(level_index):
+	if not hint_table.available(level_index) and levels[level_index].hint.strip_edges().is_empty():
 		hint_button.disabled = true
 
 

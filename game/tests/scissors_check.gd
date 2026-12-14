@@ -5,7 +5,6 @@ const Links = Rules.Links
 const Session = preload("res://board/session.gd")
 const Store = preload("res://board/progress_store.gd")
 const Hint = preload("res://board/hint_table.gd")
-const Solver = preload("res://tests/hint_solver.gd")
 const Motion = preload("res://presentation/scissor_motion.gd")
 const Board = preload("res://presentation/board_view.gd")
 var checks := 0
@@ -96,7 +95,7 @@ func run() -> void:
 	expect(partial.stacks == landed.stacks and pieces(partial) == 1,"partial cut remains one sheet")
 	expect(landed.links[0].size() - partial.links[0].size() == 3,"exact blocked prefix")
 	expect(Hint.state_key(partial) != Hint.state_key(landed),"encode incomplete incision")
-	expect(Hint.new().suggest(0,partial,[]).is_empty() and Solver.new(partial,level.goals).solve().is_empty(),"unsupported hints")
+	expect(Hint.new().suggest(0,partial,[]).is_empty(),"unlisted partial cut has no suggested move")
 	save_roundtrip(session,level)
 	expect(session.undo() and session.state == level.state,"undo partial cut")
 	session.commit(session.preview(0,Vector2i(1,1),Vector2i.DOWN))
@@ -214,6 +213,7 @@ func _game_flow() -> void:
 	var game = preload("res://scenes/game.tscn").instantiate()
 	var level := fixture(6,Vector2i.RIGHT)
 	game.levels[0].merge(level,true)
+	game.levels[0].hint = "" # This fixture has no written hint either.
 	game.levels[0].tutorial_ids = []
 	game.store = Store.new(game.levels,path)
 	root.add_child(game)

@@ -93,4 +93,4 @@ func to_level() -> Dictionary:
 	state = compiled.state
 	return {"id": id, "device_ids": compiled.ids, "layout_revision": layout_revision, "title": title, "difficulty": difficulty,
 		"tutorial_ids": tutorial_ids.duplicate(), "hint": hint, "intro": intro, "minimum": minimum, "state": state, "goals": goals,
-		"bake_hints": bake_hints and not state.has("scissors")}
+		"bake_hints": bake_hints}

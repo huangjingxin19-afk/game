@@ -18,9 +18,6 @@ func _init(initial: Dictionary, targets: Array) -> void:
 
 
 func solve() -> Dictionary:
-	if _boards[0].has("scissors"):
-		push_warning("Scissor levels have no baked solver support.")
-		return {}
 	var scan := 0
 	while scan < _boards.size():
 		_expand(_boards[scan])
@@ -44,13 +41,23 @@ func _expand(state: Dictionary) -> void:
 		_reverse.append(source)
 		return
 	var creases := {}
+	var pieces := {}
 	var cells: Array = state.stacks.keys()
 	cells.sort()
 	for cell: Vector2i in cells:
 		for paper: int in state.stacks[cell]:
+			# Only cells on the same connected sheet share a crease.
+			var piece_id := paper
+			if state.has("links"):
+				var key := Vector3i(paper, cell.x, cell.y)
+				if not pieces.has(key):
+					var id := pieces.size()
+					for member: Vector2i in Rules.Paper.component(state.links[paper], cell):
+						pieces[Vector3i(paper, member.x, member.y)] = id
+				piece_id = pieces[key]
 			for direction: Vector2i in Rules.DIRECTIONS:
 				var axis := cell.x if direction.x != 0 else cell.y
-				var crease := Vector3i(paper, Rules.DIRECTIONS.find(direction), axis)
+				var crease := Vector3i(piece_id, Rules.DIRECTIONS.find(direction), axis)
 				if creases.has(crease):
 					continue
 				creases[crease] = true
