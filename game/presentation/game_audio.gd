@@ -7,7 +7,7 @@ const CHAPTER_MUSIC := {
 	"forest": preload("res://assets/fold_audio/clear_forest.wav"),
 	"ocean": preload("res://assets/fold_audio/clear_ocean.wav"),
 }
-const MUSIC = preload("res://assets/fold_audio/bgm_loop_v2.ogg")
+const MUSIC = preload("res://assets/fold_audio/bgm_forest.ogg")
 const MAP_MUSIC = preload("res://assets/fold_audio/bgm_map.ogg")
 const CHAPTER = preload("res://assets/fold_audio/chapter_clear.ogg")
 const FINALE = preload("res://assets/fold_audio/final_clear.ogg")
