@@ -107,14 +107,8 @@ func _process(delta: float) -> void:
 		flip = minf(1.0,flip+delta*5.5)
 		book_fold.queue_redraw()
 	if demo.visible and demo.player:
-		var pos := demo.player.elapsed
-		var current := 0
-		for clip in demo.player.clips:
-			if pos < clip.length: break
-			current += 1
-			pos -= clip.length
 		var n := demo.player.clips.size()
-		dots.text = "%d / %d"%[mini(current+1,n),n] if n>1 else "循环演示"
+		dots.text = "%d/%d"%[demo.player.current_step()+1,n] if n>1 else "循环演示"
 
 
 func _reset(turn := true) -> void:
@@ -185,9 +179,9 @@ func _icon(id: String,art: Resource,x: int,y: int,animate:=false) -> void:
 	_place(icon,x,y,68,60)
 
 
-func open(level: Dictionary, animate: bool) -> void:
+func open(level: Dictionary, animate: bool, current: Dictionary = {}, reason := "") -> void:
 	motion = animate
-	index.focus_level(level)
+	index.focus_level(level,current,reason)
 	tab = 0
 	if index.relevant.is_empty():
 		for i in Index.ITEMS.size():
@@ -263,12 +257,12 @@ func directory(section: int,turn:=true) -> void:
 		_label("遇到新机关时，图鉴会自动收录",30,535,336,34,15,UI.MUTED)
 	else:
 		_label("本关",34,516,44,42,15,UI.MUTED)
-		var columns := mini(related.size(),3)
+		var columns := 4 if related.size()>6 else mini(related.size(),3)
 		var width := floori(282.0/columns)
 		for i in related.size():
 			var key: String = related[i]
 			var rect := Rect2(80+(i%columns)*width,516+floori(i/float(columns))*43,width-4,39)
-			_button(key,rect,open_related.bind(key),Color("ffe3a7"),15)
+			_button(key,rect,open_related.bind(key),Color("ffe3a7"),13 if columns==4 else 15)
 
 
 func open_related(key: String) -> void:
@@ -294,7 +288,7 @@ func detail(key: String,choice: Array,example_id: String="") -> void:
 	_reset()
 	item = key
 	skin = choice
-	index.viewed(choice[0])
+	index.viewed(id)
 	var art: Resource = Index.ART[choice[1]]
 	var tint: Color = TINT[choice[1]]
 	_button("目录",Rect2(77,18,64,43),directory.bind(tab))
@@ -309,7 +303,7 @@ func detail(key: String,choice: Array,example_id: String="") -> void:
 		var b := _button(title if ok else "未发现",Rect2(35+i*w,98,w-4,41),detail.bind(key,option),tint if option==choice else PAPER)
 		b.disabled = not ok or option==choice
 		variants[option[0]] = b
-		if ok and not index.seen.has(option[0]): b.draw.connect(_star.bind(b,Vector2(w-15,10)))
+		if ok and skins.size()>1 and index.skin_fresh(option[0]): b.draw.connect(_star.bind(b,Vector2(w-15,10)))
 	_icon(choice[0],art,32,150,true)
 	_label(player.guide.note,108,145,250,80,16,INK,true)
 	if skins.size()>1:
@@ -320,18 +314,26 @@ func detail(key: String,choice: Array,example_id: String="") -> void:
 	demo.position = Vector2(40,242)
 	demo.size = Vector2(314,182)
 	caption = _label("",32,432,332,30,16)
-	var choices := [["一档" if key=="风浪推动" and choice[0]=="wave" else "示范",choice[0]]]
+	var choices := [[{"wave":"一档","gust":"二档","crab":"感应","wheel":"转动"}.get(choice[0],"示范"),choice[0]]]
 	for extra in Index.EXTRAS.get(choice[0],[]):
 		if index.visited.has(extra[2]): choices.append(extra)
+	if choice[0]=="gust":
+		var first = choices.pop_at(1)
+		choices.push_front(first)
 	if choices.size()>1:
 		for i in choices.size():
 			var w := floorf(327.0/choices.size())
 			var b := _button(choices[i][0],Rect2(35+i*w,467,w-4,40),detail.bind(key,choice,choices[i][1]),tint if choices[i][1]==id else PAPER,15)
 			examples[choices[i][1]] = b
+			if not index.seen.has(choices[i][1]):
+				b.draw.connect(_star.bind(b,Vector2(w-11,7)))
 	else:
 		_label("◆",74,464,246,38,16,PIGMENT[choice[1]])
 	_button("重播",Rect2(36,515,92,41),restart)
 	dots = _label("",130,515,132,41,16)
+	if player.clips.size()>1:
+		_button("‹",Rect2(130,515,40,41),skip_step.bind(-1)).accessibility_name = "上一步"
+		_button("›",Rect2(222,515,40,41),skip_step.bind(1)).accessibility_name = "下一步"
 	pause_button = _button("暂停",Rect2(266,515,92,41),toggle,tint)
 	_button("‹ 上一个",Rect2(36,561,145,39),navigate.bind(-1),PAPER)
 	_button("下一个 ›",Rect2(213,561,145,39),navigate.bind(1),PAPER)
@@ -341,6 +343,12 @@ func detail(key: String,choice: Array,example_id: String="") -> void:
 
 func _caption(message: String,_won: bool) -> void:
 	caption.text = message
+
+
+func skip_step(delta: int) -> void:
+	var player = demo.player
+	var step := posmod(player.current_step()+delta,player.clips.size())
+	player.seek(demo,player.clips[step].start_time+0.001)
 
 
 func restart() -> void:

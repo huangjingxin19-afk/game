@@ -1,5 +1,6 @@
 extends "res://presentation/board_view.gd"
 
+const Step = preload("res://tutorial/tutorial_step.gd")
 const Pointer = preload("res://tutorial/effects/gesture_pointer.gd")
 const Player = preload("res://tutorial/tutorial_player.gd")
 
@@ -13,6 +14,7 @@ var paper_opacity := 1.0
 var glow := 0.0
 var success := false
 var caption := ""
+var transferred := -1.0
 
 
 func _ready() -> void:
@@ -53,41 +55,55 @@ func render_fold(step, clip: Dictionary, t: float, caption_override := "") -> vo
 	vine.reset()
 	chosen_layer = Rules.AUTO
 	var switch_layer: bool = Rules.paper_at(clip.before,step.start) != step.paper
-	if switch_layer and t >= 0.55 and t < 1.4:
-		chosen_layer = step.paper
-	pointer_time = -1
-	glow = 0.0
+	var valid: bool = clip.fold.valid
 	var note: String = step.prompt
+	transferred = t-clip.landing if clip.fold.transfer_from != Rules.NONE else -1.0
 	var won := false
-	if t < 1.4:
-		state = clip.before
-		if t < 0.8:
-			glow = sin(PI*t/0.8)
-			note = player.guide.initial_prompt if clip.first else step.prompt
-	elif t < 2.9:
-		state = clip.during
-		animation = clip.fold
-		animation_duration = 1.5
-		animation_landing = 0.85
-		# Map the held drag into the first part of the real fold arc.
-		var progress := (t-1.4)/1.5
-		animation_time = 0.25 * progress + 0.75 * progress * progress
-	else:
-		state = clip.after
-		if t < 3.76 and clip.fold.steps.back().kind == "vine":
-			state = clip.fold.landed
-			vine.active = clip.fold.steps.back().indices
-			vine.phase = (t-2.9)/0.86
-		note = step.prompt if vine.active else step.result_note
-		won = clip.fold.clear
-	if switch_layer and t < 0.8:
-		pointer_at = step.start
+	state = clip.before
+	glow = 0.0
+	pointer_time = -1
+	pointer_at = step.start
+	swipe = step.direction
+	paper = step.paper
+	direction = step.direction
+	if t < Step.PRESS and clip.first:
+		glow = sin(PI*t/Step.PRESS)
+		note = player.guide.initial_prompt
+	if switch_layer and t < Step.PRESS:
 		swipe = Vector2i.ZERO
 		pointer_time = t
-	if t >= 0.8 and t < 2.3:
-		pointer_at = step.start
-		swipe = step.direction
-		pointer_time = t - 0.8
+	if switch_layer and t >= 0.6 and t < Step.RELEASE:
+		chosen_layer = step.paper
+		if t < Step.DRAG:
+			note = Rules.LABELS[step.paper]+"已选中，再滑动"
+	if Step.PRESS <= t and t < Step.RELEASE+0.22:
+		pointer_time = t-Step.PRESS
+	if Step.DRAG <= t and (t < Step.RELEASE or not valid):
+		preview = clip.fold
+		selected = step.start
+		if valid:
+			motion.shown = preview
+			motion.angle = FoldRenderer.DRAG_ANGLE * smoothstep(Step.DRAG,Step.HELD,t)
+	elif valid and Step.RELEASE <= t and t < clip.landing:
+		state = clip.during
+		animation = clip.fold
+		animation_duration = clip.landing-Step.RELEASE
+		animation_landing = 0.44/animation_duration
+		animation_start_angle = FoldRenderer.DRAG_ANGLE
+		animation_time = (t-Step.RELEASE)/animation_duration
+	elif valid and t >= clip.landing:
+		state = clip.after
+		if t < clip.landing+0.86 and clip.fold.steps.back().kind == "vine":
+			state = clip.fold.landed
+			vine.active = clip.fold.steps.back().indices
+			vine.phase = (t-clip.landing)/0.86
+		note = step.prompt if vine.active else step.result_note
+		won = clip.fold.clear and not vine.active
+	if t>=Step.RELEASE and t<clip.landing and valid:
+		if clip.fold.transfer_from!=Rules.NONE:
+			note = "留意星光出口"
+		elif clip.fold.has("entry_from"):
+			note = "入口跟着纸张移动"
 	if caption_override != "":
 		note = caption_override
 	if note != caption or won != success:
@@ -122,12 +138,24 @@ func _draw() -> void:
 				var ink: Color = PAPER[color]
 				ink.a = 0.85 * paper_opacity if success else glow
 				draw_rect(_cell_rect(cell).grow(-3), ink, false, 3)
+	if transferred>=0.0 and transferred<0.9:
+		var flash := Color(1.0,0.98,0.75,sin(PI*transferred/0.9))
+		for cell in state.stacks:
+			if paper in state.stacks[cell]:
+				draw_rect(_cell_rect(cell,5),flash,false,3)
+	if state.entry != Rules.NONE and animation.is_empty() and transferred<0.0:
+		var pulse := 0.5+0.5*sin(player.elapsed*5.0)
+		for cell in [state.entry,state.exit]:
+			var focus := _cell_rect(cell,3)
+			draw_rect(focus,Color(1,0.87,0.48,0.4+pulse*0.5),false,2)
+	if player.guide.id in ["vine","helper"] and player.elapsed < Step.PRESS:
+		draw_rect(_cell_rect(player.clips[0].step.start,2),Color(1,0.96,0.62,glow),false,3)
 	if pointer_time < 0:
 		return
 	var start := _center(pointer_at)
 	var axis := Vector2(swipe)
 	var across := axis.orthogonal()
-	var drag := smoothstep(0.60, 1.50, pointer_time)
+	var drag := smoothstep(Step.DRAG-Step.PRESS, Step.HELD-Step.PRESS, pointer_time)
 	var target := start + axis * tile() * 0.92
 	var pos := start.lerp(target, drag)
 	pos.y += (1.0 - smoothstep(0.0,0.38,pointer_time)) * 22
@@ -140,4 +168,9 @@ func _draw() -> void:
 			var color := Color("#fff8df") if width == 7 else INK
 			draw_line(start, target, color, width)
 			draw_polyline(PackedVector2Array([neck+across*7,target,neck-across*7]),color,width)
-	draw_texture_rect(pointer,Rect2(pos.round()-Vector2(8,1), Vector2(30,36)),false)
+	var release := smoothstep(Step.RELEASE-Step.PRESS,Step.RELEASE-Step.PRESS+0.22,pointer_time) if swipe!=Vector2i.ZERO else smoothstep(0.80,1.16,pointer_time)
+	var scale_factor := 1.0-0.12*press*(1.0-release)
+	pos.y += release*12
+	if preview.get("reason","")=="one_side":
+		pos.y += 14*drag
+	draw_texture_rect(pointer,Rect2(pos.round()-Vector2(8,1),(Vector2(30,36)*scale_factor).round()),false,Color(1,1,1,1-release))

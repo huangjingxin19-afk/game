@@ -47,6 +47,7 @@ script = ExtResource("base")
 id = "sky_008"
 title = "再转一次"
 difficulty = "普通"
+tutorial_ids = Array[String](["wheel_range"])
 minimum = 4
 hint = "先收回盘外的青纸，压下云朵，调整橙纸，再松开。"
 intro = "云朵弹起时，纸轮还会再转一次。"

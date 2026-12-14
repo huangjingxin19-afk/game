@@ -48,6 +48,7 @@ script = ExtResource("base")
 id = "sky_009"
 title = "星门轨迹"
 difficulty = "困难"
+tutorial_ids = Array[String](["ride"])
 minimum = 5
 hint = "压下云朵，把入口转向右上角，趁这时送橙纸穿门。"
 intro = "星门会跟着青纸一起转动。"

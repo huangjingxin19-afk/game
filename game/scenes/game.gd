@@ -27,6 +27,7 @@ var selection := Rules.AUTO
 var tap_possible := false
 var touch_started := 0
 var toast_generation := 0
+var last_block := ""
 var obstruction_notice := -1
 var lift_tween: Tween
 var candidate: Dictionary = {}
@@ -246,6 +247,7 @@ func _start_or_continue() -> void:
 
 
 func _resume_game(confirm := false) -> void:
+	last_block = ""
 	_close_dialog()
 	pixel_nodes.toast.hide()
 	atlas.index.visit(levels[level_index].id)
@@ -339,6 +341,7 @@ func _undo() -> void:
 	if not animating and modal == "":
 		_cancel()
 		if session.undo():
+			last_block = ""
 			game_audio.play_cue(&"paper_undo")
 			pixel_nodes.toast.hide()
 			selection = Rules.AUTO
@@ -352,6 +355,7 @@ func _restart() -> void:
 	if animating or modal == "tutorial":
 		return
 	map_unlock = false
+	last_block = ""
 	session.restart()
 	board.scissors.park(session.state)
 	_clear_hint()
@@ -399,7 +403,7 @@ func _open_atlas() -> void:
 	modal = "atlas"
 	pixel_nodes.level_map.block_input(true)
 	atlas.index.theme_index = pixel_nodes.level_map.hud.action.chapter
-	atlas.open(levels[level_index] if playing else {},preferences.motion)
+	atlas.open(levels[level_index] if playing else {},preferences.motion,session.state if playing else {},last_block if playing else "")
 
 
 func _close_atlas() -> void:
@@ -594,6 +598,9 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 				if result.reason == "wall":
 					game_audio.play_cue(&"wood_block")
 				_cancel(true)
+				last_block = result.get("reason","")
+				if last_block=="wave_blocked" and result.has("impact_edge") and not result.get("upstream",false):
+					last_block = "wind_wall"
 				board.obstruction.show(result, true)
 				_notify_player(board.obstruction.message(result,board.stage_art.id == "sky"))
 				obstruction_notice = toast_generation
@@ -688,6 +695,7 @@ func _mark_moving_entry(before: Dictionary, result: Dictionary) -> void:
 
 
 func _play_fold(result: Dictionary) -> void:
+	last_block = ""
 	if animating:
 		return
 	var before := session.state

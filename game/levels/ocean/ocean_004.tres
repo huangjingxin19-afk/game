@@ -39,6 +39,7 @@ script = ExtResource("base")
 id = "ocean_004"
 title = "防波堤"
 difficulty = "普通"
+tutorial_ids = Array[String](["cutwall"])
 minimum = 5
 hint = "红线到短墙就停。让螃蟹剪开青纸，再把橙纸向上收。"
 board_size = Vector2i(7, 5)

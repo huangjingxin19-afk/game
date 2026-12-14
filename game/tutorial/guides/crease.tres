@@ -1,0 +1,52 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1)])
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_crease"
+board_size = Vector2i(6, 3)
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+bake_hints = false
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("tutorial_step")
+paper = 0
+start = Vector2i(1, 1)
+direction = Vector2i(1, 0)
+prompt = "按住第二格向右拖"
+result_note = "左边两格一起翻了过去"
+hold = 1.5
+
+[sub_resource type="Resource" id="step1"]
+script = ExtResource("tutorial_step")
+paper = 0
+start = Vector2i(0, 1)
+direction = Vector2i(1, 0)
+prompt = "换到第一格，再向右拖"
+result_note = "这次只翻了一格"
+hold = 1.5
+reset_example = true
+
+[resource]
+script = ExtResource("data")
+id = "crease"
+title = "选择折痕"
+icon = ExtResource("icon")
+note = "向右滑时，折痕在起点右边。起点和左边的纸会一起翻过去。"
+initial_prompt = "同一张纸，试两个起点"
+example = SubResource("example")
+steps = [SubResource("step0"), SubResource("step1")]

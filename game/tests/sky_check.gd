@@ -125,7 +125,7 @@ func run() -> void:
 			game._next()
 		expect(game.level_index==i,"next sky level")
 		await process_frame
-		if i in [20,21,22,23,26]:
+		if i in [20,21,22,23,26,27,28]:
 			expect(game.modal=="tutorial",l.id+" tutorial")
 			if game.modal=="tutorial":
 				var demo = game.tutorials.card.demo

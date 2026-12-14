@@ -30,6 +30,15 @@
 [ext_resource type="Resource" path="res://tutorial/guides/ride.tres" id="ride"]
 
 [ext_resource type="Resource" path="res://tutorial/guides/reef_wall.tres" id="reef_wall"]
+[ext_resource type="Resource" path="res://tutorial/guides/crease.tres" id="crease"]
+[ext_resource type="Resource" path="res://tutorial/guides/one_side.tres" id="one_side"]
+[ext_resource type="Resource" path="res://tutorial/guides/wheel_range.tres" id="wheel_range"]
+[ext_resource type="Resource" path="res://tutorial/guides/vortex_stop.tres" id="vortex_stop"]
+[ext_resource type="Resource" path="res://tutorial/guides/vortex_stay.tres" id="vortex_stay"]
+
+[ext_resource type="Resource" path="res://tutorial/guides/incoming.tres" id="incoming"]
+[ext_resource type="Resource" path="res://tutorial/guides/stop.tres" id="stop"]
+
 [resource]
 script = ExtResource("1")
-guides = Array[ExtResource("2")]([ExtResource("fold_goal"), ExtResource("crab"), ExtResource("colors"), ExtResource("overlap"), ExtResource("layers"), ExtResource("helper"), ExtResource("vine"), ExtResource("log"), ExtResource("bridge"), ExtResource("cliff"), ExtResource("clip"), ExtResource("storm"), ExtResource("shell"), ExtResource("vortex"), ExtResource("wave"), ExtResource("wave2"), ExtResource("wave3"), ExtResource("gust"), ExtResource("reef"), ExtResource("cutwall"), ExtResource("split"), ExtResource("star"), ExtResource("distant"), ExtResource("carrier"), ExtResource("wheel"), ExtResource("ride"), ExtResource("reef_wall")])
+guides = Array[ExtResource("2")]([ExtResource("fold_goal"), ExtResource("crab"), ExtResource("colors"), ExtResource("overlap"), ExtResource("layers"), ExtResource("helper"), ExtResource("vine"), ExtResource("log"), ExtResource("bridge"), ExtResource("cliff"), ExtResource("clip"), ExtResource("storm"), ExtResource("shell"), ExtResource("vortex"), ExtResource("wave"), ExtResource("wave2"), ExtResource("wave3"), ExtResource("gust"), ExtResource("reef"), ExtResource("cutwall"), ExtResource("split"), ExtResource("star"), ExtResource("distant"), ExtResource("carrier"), ExtResource("wheel"), ExtResource("ride"), ExtResource("reef_wall"), ExtResource("crease"), ExtResource("one_side"), ExtResource("wheel_range"), ExtResource("vortex_stop"), ExtResource("vortex_stay"), ExtResource("incoming"), ExtResource("stop")])

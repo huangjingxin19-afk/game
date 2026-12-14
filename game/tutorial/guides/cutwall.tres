@@ -44,7 +44,7 @@ paper = 0
 start = Vector2i(0, 1)
 direction = Vector2i(1, 0)
 prompt = "向右折，看看红线在哪里停"
-result_note = "左边没剪开，纸仍然相连"
+result_note = "还有连接，纸仍是一整张"
 hold = 5.4
 
 [resource]

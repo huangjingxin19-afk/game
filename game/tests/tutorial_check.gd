@@ -66,9 +66,9 @@ func record() -> void:
 			click(game.home_start)
 		if i == 108:
 			expect(game.tutorials.card.demo.success, "real-time win")
-		if i == 141:
+		if i == 150:
 			expect(not game.tutorials.card.demo.success and game.tutorials.card.demo.player.elapsed < 0.8, "real-time repeat")
-		if i == 142:
+		if i == 152:
 			click(game.tutorials.card.continue_button)
 		if i == 157:
 			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(1,1)),true)
@@ -131,15 +131,17 @@ func run() -> void:
 	mouse.pressed = false
 	root.push_input(mouse,true)
 	var player = demo.player
-	expect(is_equal_approx(player.duration,4.9),"timeline")
+	expect(is_equal_approx(player.duration,5.55),"timeline")
 	demo.set_process(false)
-	player.seek(demo,1.2)
+	player.seek(demo,1.35)
 	expect(demo.pointer_time >= 0 and not demo.success, "press")
-	player.seek(demo,2.1)
-	expect(not demo.animation.is_empty() and demo.animation_time > 0,"drag")
+	player.seek(demo,2.55)
+	expect(demo.preview.valid and demo.motion.angle>0 and demo.pointer_time>0,"held preview")
 	player.seek(demo,3.1)
+	expect(not demo.animation.is_empty() and demo.animation_time > 0,"drag")
+	player.seek(demo,3.7)
 	expect(Rules.matches(demo.state,demo.goals) and card.check.visible,"real goal")
-	player.seek(demo,5.0)
+	player.seek(demo,5.7)
 	expect(not demo.success and demo.state.stacks.size() == 3,"repeat")
 	expect(game.session.state == snapshot and game.session.history.is_empty() and game.cleared == 0, "isolated")
 	expect(saved == FileAccess.get_file_as_string(path),"automatic playback doesn't write")
@@ -223,19 +225,30 @@ func run() -> void:
 	expect(game.modal == "" and game.store.load_progress().read_guides.has("fold_goal"),"primary action")
 	game.completed_ids[game.levels[0].id] = true
 	game._open_level(1)
+	expect(game.modal=="tutorial" and game.tutorials.card.demo.player.guide.id=="crease","crease first encounter")
+	game.tutorials.close()
 	game._pause()
 	expect(game.modal == "pause" and game.overlay_actions.get_child_count()==4,"atlas always available")
 	for i in 12:
 		game.completed_ids[game.levels[i].id] = true
 	game._open_level(12)
 	var lab = game.tutorials.card.demo
-	expect(game.modal=="tutorial" and lab.player.guide.id=="crab","crab first encounter")
+	expect(game.modal=="tutorial" and lab.player.guide.id=="split","crab first encounter")
 	var initial = game.session.state.duplicate(true)
-	lab.player.seek(lab,2.4)
-	expect(lab.animation.cut_count==2 and lab.animation.steps.back().bites[0].vertex==Vector2i(2,2),"preview only planned cut")
-	lab.player.seek(lab,3.0)
+	lab.player.seek(lab,2.55)
+	expect(lab.preview.cut_count==3 and lab.pointer_time>0 and not lab.scissors.active,"hold before cutting")
+	lab.player.seek(lab,3.8)
+	expect(lab.scissors.active,"crab starts after landing")
+	lab.player.seek(lab,lab.player.duration-0.7)
+	expect(lab.state.stacks.has(Vector2i(1,2)) and not lab.state.stacks.has(Vector2i(1,1)),"independent pieces")
+	var partial := Player.new()
+	expect(partial.prepare(game.tutorials.guides["crab"]),"partial demo")
+	lab.play(partial,game.levels[12].art)
+	lab.player.seek(lab,2.55)
+	expect(lab.preview.cut_count==2 and lab.preview.steps.back().bites[0].vertex==Vector2i(2,2),"planned cut")
+	lab.player.seek(lab,3.65)
 	expect(lab.scissors.diving and lab.scissors.active,"dive past paper")
-	lab.player.seek(lab,7.9)
+	lab.player.seek(lab,8.7)
 	expect(Rules.Scissors.segment(lab.state,Vector2i(1,2)).colors==[0],"travel lane intact")
 	expect(Rules.Scissors.segment(lab.state,Vector2i(2,2)).colors.is_empty(),"marked lane opens")
 	lab.player.seek(lab,lab.player.duration+0.2)

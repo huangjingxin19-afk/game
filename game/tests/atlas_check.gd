@@ -76,6 +76,13 @@ func run() -> void:
 					click(book.examples[extra[1]])
 					await process_frame
 					expect(book.demo.player.guide.id==extra[1],extra[1])
+	book.detail("风浪推动",Index.SKINS["风浪推动"][1],"stop")
+	await snap("stop")
+	book.detail("折纸",Index.SKINS["折纸"][0],"one_side")
+	book.toggle()
+	book.demo.player.seek(book.demo,2.6)
+	expect(book.demo.obstruction.hit.get("blocked_cell")==Vector2i(3,1),"missing paper marked")
+	await snap("one_side")
 	book.detail("墙壁",Index.SKINS["墙壁"][0])
 	await process_frame
 	click(book.variants.cliff)
@@ -85,6 +92,10 @@ func run() -> void:
 	var elapsed: float = book.demo.player.elapsed
 	await process_frame
 	expect(book.paused and book.demo.player.elapsed==elapsed,"pause")
+	book.skip_step(1)
+	expect(book.paused and book.demo.player.current_step()==1,"paused next")
+	book.skip_step(-1)
+	expect(book.demo.player.current_step()==0,"previous")
 	book.restart()
 	expect(not book.paused and book.demo.player.elapsed==0,"restart")
 	book.navigate(1)
@@ -106,13 +117,32 @@ func run() -> void:
 		book.demo.set_process(false)
 		var start := 0.0
 		for clip in player.clips:
-			for t in [0.2,2.1,3.25,clip.length-0.1]:
+			for t in [0.2,2.55-clip.skip,3.25-clip.skip,clip.landing+0.35-clip.skip,clip.length-0.1]:
 				player.seek(book.demo,start+t)
 				book.demo.queue_redraw()
 				await process_frame
 			start += clip.length
+		if id=="vortex_stay":
+			expect(player.clips[0].fold.has("turn") and not player.clips[1].fold.has("turn"),"vortex stays")
+		if id=="split":
+			book.index.focus_level(game.levels[12],player.clips[0].after)
+			expect(book.index.examples.get("螃蟹剪")=="split","split discovery")
+		if id=="wheel":
+			expect(player.clips[1].after.turntable.phase==2,"press and release")
+		if id=="crease":
+			expect(player.clips[0].before==player.clips[1].before and player.clips[0].after!=player.clips[1].after,"same paper, different crease")
 		player.seek(book.demo,player.duration+0.2)
 		expect(book.demo.state==player.clips[0].before,id+" reset")
+	var progress := Index.new()
+	progress.visited["ocean_003"] = true
+	progress.seen = {"crab":true,"split":true}
+	expect(not progress.fresh("螃蟹剪"),"old examples viewed")
+	progress.visited["ocean_004"] = true
+	expect(progress.fresh("螃蟹剪"),"new example appears")
+	book.index.focus_level(game.levels[27],game.levels[27].state,"turn_blocked")
+	expect(book.index.examples.get("风之纸轮")=="wheel_range","turn recommendation")
+	book.index.focus_level(game.levels[24],game.levels[24].state,"wave_blocked")
+	expect(book.index.examples.get("风浪推动")=="incoming","wind recommendation")
 	game._back()
 	game._back()
 	game._open_level(24)
@@ -138,12 +168,25 @@ func run() -> void:
 	expect(game.modal=="pause" and before==FileAccess.get_file_as_string(path),"return unchanged")
 	var count: int = book.guides.size()
 	game._close_dialog()
-	for n in [10,15,16,21]:
+	for n in [0,1,2,3,4,5,6,7,10,12,13,15,16,20,21,22,23,26,27,28]:
 		game._open_level(n)
 		await process_frame
 		var guide_id: String = game.levels[n].tutorial_ids[0]
 		expect(game.modal=="tutorial" and game.tutorials.card.demo.player.guide.id==guide_id,guide_id+" first visit")
 		await snap("popup-"+guide_id)
+		if guide_id=="split" and "--capture" in OS.get_cmdline_user_args():
+			var demo = game.tutorials.card.demo
+			demo.set_process(false)
+			for second in [2.6,4.55,9.45]:
+				demo.player.seek(demo,second)
+				await snap("cut-"+str(second))
+			if "--frames" in OS.get_cmdline_user_args():
+				var folder := ProjectSettings.globalize_path("res://../.runtime/book-frames")
+				DirAccess.make_dir_recursive_absolute(folder)
+				for i in ceili(demo.player.duration*15):
+					demo.player.seek(demo,i/15.0)
+					await RenderingServer.frame_post_draw
+					root.get_texture().get_image().save_png(folder.path_join("%03d.png"%i))
 		game.tutorials.close()
 		game._pause()
 		game._open_atlas()

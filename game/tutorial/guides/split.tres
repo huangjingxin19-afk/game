@@ -37,9 +37,9 @@ script = ExtResource("crab_step")
 paper = 0
 start = Vector2i(0, 1)
 direction = Vector2i(1, 0)
-prompt = "向右折，剪开上下两排"
+prompt = "向右拖，先别松手"
 result_note = "两排纸已经分开"
-hold = 5.4
+hold = 4.1
 
 [sub_resource type="Resource" id="step1"]
 script = ExtResource("tutorial_step")
@@ -53,9 +53,9 @@ hold = 1.6
 [resource]
 script = ExtResource("data")
 id = "split"
-title = "分别折叠"
+title = "螃蟹剪"
 icon = ExtResource("icon")
-note = "连接全部剪断后，同色纸片也能分开操作。"
+note = "橙色虚线是感应范围，气泡处不感应。松手只剪红线，剪断后两片可分别折叠。"
 initial_prompt = "看清剪线的两端"
 example = SubResource("example")
 steps = [SubResource("step0"), SubResource("step1")]

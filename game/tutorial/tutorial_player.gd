@@ -26,16 +26,29 @@ func prepare(data: Data) -> bool:
 	for step in data.steps:
 		if not step:
 			return false
+		if step.reset_example:
+			state = level.state
 		var clip := step.prepare(state, goals)
 		if clip.is_empty() or clip.length <= 0:
 			return false
 		clip.step = step
+		clip.start_time = duration
 		clip.first = clips.is_empty()
+		clip.skip = 0.0 if clip.first or step.reset_example else 0.85
+		clip.skip = minf(clip.skip,clip.length*0.5)
+		clip.length -= clip.skip
 		clips.append(clip)
 		duration += clip.length
 		state = clip.after
 	duration += RESET_TIME
 	return not data.require_win or Rules.matches(state, goals)
+
+
+func current_step() -> int:
+	for i in range(clips.size()-1,0,-1):
+		if elapsed >= clips[i].start_time:
+			return i
+	return 0
 
 
 func seek(board, seconds: float) -> void:
@@ -45,18 +58,20 @@ func seek(board, seconds: float) -> void:
 	board.preview = {}
 	board.clear_push()
 	board.rotor.finish()
-	board.scissors.visible = false
+	board.motion.reset()
+	if board.scissors.visible or board.scissors.active:
+		board.scissors.park({})
 	var t := elapsed
 	board.paper_opacity = 1.0
 	for clip in clips:
 		if t < clip.length:
-			clip.step.render(board, clip, t)
+			clip.step.render(board, clip, t + clip.skip)
 			return
 		t -= clip.length
 	var last := clips.back() as Dictionary
 	var mix := t / RESET_TIME
 	if mix < 0.5:
-		last.step.render(board, last, last.length)
+		last.step.render(board, last, last.length + last.skip)
 	else:
 		clips[0].step.render(board, clips[0], 0.0)
 	board.paper_opacity = smoothstep(0.0, 1.0, absf(2*mix - 1))
