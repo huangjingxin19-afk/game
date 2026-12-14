@@ -12,6 +12,7 @@ const Art = preload("res://themes/theme_data.gd")
 @export var title: String
 @export var difficulty: String
 @export_multiline var hint: String
+@export var intro := ""
 @export var minimum: int
 @export var board_size := Vector2i(7, 6)
 @export var holes: Array[Vector2i] = []
@@ -91,5 +92,5 @@ func to_level() -> Dictionary:
 		return {}
 	state = compiled.state
 	return {"id": id, "device_ids": compiled.ids, "layout_revision": layout_revision, "title": title, "difficulty": difficulty,
-		"tutorial_ids": tutorial_ids.duplicate(), "hint": hint, "minimum": minimum, "state": state, "goals": goals,
+		"tutorial_ids": tutorial_ids.duplicate(), "hint": hint, "intro": intro, "minimum": minimum, "state": state, "goals": goals,
 		"bake_hints": bake_hints and not state.has("scissors")}

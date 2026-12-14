@@ -98,7 +98,8 @@ func draw_moving() -> void:
 		var right := at - Vector2(0,corner.y)*lift*5
 		var tip := at - corner*lift*3.4
 		board.draw_colored_polygon([left,at,right],Color("72b6bb"))
-		board.draw_colored_polygon([left,right,tip+Vector2(-2,3)],Color("537969"))
+		var shadow := Vector2(-2,3)*minf(1.0,lift)
+		board.draw_colored_polygon([left+shadow,right+shadow,tip+shadow],Color("537969"))
 		board.draw_colored_polygon([left,right,tip],Color("f1f7d7"))
 		board.draw_line(left,right,Color("fffde5"),1.5)
 	reset_xf()
@@ -137,7 +138,7 @@ func foreground(stacks: Dictionary) -> void:
 				var p = polar(heading+angle-sign_dir*(i%8)*0.105,17+u*(15+i%6*3))
 				px(p.x,p.y,1+i%2,1,Color(1,1,0.96,sin(u*PI)))
 		reset_xf()
-	for source: Vector2i in cue.get("targets", {}):
+	for source: Vector2i in ({} if board.preview.has("wave") else cue.get("targets", {})):
 		var box: Rect2 = board._cell_rect(cue.targets[source],4)
 		var color: int = cue.cargo[source].back()
 		var tint: Color = board.PALE[color]

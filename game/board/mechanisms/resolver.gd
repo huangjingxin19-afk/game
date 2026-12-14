@@ -43,6 +43,16 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 			turn.erase("state")
 			result.turn = turn
 			steps.append({"kind":"turn", "data":turn, "state":next})
+	if next.has("wave"):
+		var wave := preload("wave.gd").resolve(state, next)
+		if wave.has("reason"):
+			result.reason = wave.reason
+			result.blocked_cell = wave.blocked_cell
+			return result
+		if not wave.is_empty():
+			next = wave.state
+			result.wave = wave.data
+			steps.append(wave)
 	if next.has("plates"):
 		var unlock := preload("vine.gd").trigger(next)
 		if not unlock.is_empty():

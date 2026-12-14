@@ -1,0 +1,33 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/wave.gd" id="wave"]
+
+[sub_resource type="Resource" id="paper0"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(3, 1)])
+
+[sub_resource type="Resource" id="wave"]
+script = ExtResource("wave")
+id = &"wave"
+cell = Vector2i(3, 2)
+direction = Vector2i(0, -1)
+grade = 1
+
+[resource]
+script = ExtResource("base")
+id = "ocean_006"
+title = "浪花邮差"
+difficulty = "简单"
+minimum = 2
+intro = "箭头指浪向，白点表示最多推几格"
+hint = "折到浪格上，整片纸会沿箭头移动。浪点数表示最多推几格。"
+board_size = Vector2i(7, 5)
+sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
+devices = Array[ExtResource("dev")]([SubResource("wave")])

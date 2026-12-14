@@ -36,4 +36,4 @@ godot --headless --path game --script res://tests/campaign_check.gd
 godot --path game --script res://tests/level_map_check.gd -- --capture=绝对截图目录
 ~~~
 
-前者检查森林十关与两个未开放章节，第二项使用三章共三十关的合成数据。最后一项需要图形窗口。
+前者检查森林和浅海解锁衔接以及未开放的天空，第二项使用三章共三十关的合成数据。最后一项需要图形窗口。

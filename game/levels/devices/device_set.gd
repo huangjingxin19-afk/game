@@ -49,6 +49,15 @@ static func compile(level: Resource, state: Dictionary) -> Dictionary:
 		return {"error":issue}
 	if not Rules.Turntable.configure(state, spec.turn_pivot, spec.turn_button, spec.turn_clockwise):
 		return {"error":"转盘区域或压板位置无效"}
+	if spec.has("wave"):
+		var hit: Vector2i = spec.wave.cell
+		if not Rules.Shape.is_valid_cell(state,hit) or state.stacks.has(hit) or hit == spec.cutter:
+			return {"error":"浪格必须位于未占用的有效格"}
+		if spec.entry != NONE:
+			return {"error":"海浪不支持与传送门混用"}
+		state.wave = spec.wave
+		if not state.has("links"):
+			state.links = Rules.Paper.initial_links(state.stacks)
 	if spec.scissors_start != NONE:
 		if spec.scissors_direction not in Rules.DIRECTIONS or spec.trigger_range < -1:
 			return {"error":"剪刀方向或感应距离无效"}

@@ -74,7 +74,7 @@ func run() -> void:
 	expect(not game.preferences.muted and not home.intro.visible,"unmute after skip")
 	game._show_levels()
 	var route = game.pixel_nodes.level_map
-	expect(route.progress.totals == [10,0,0] and route.progress.active == 0,"fresh progress")
+	expect(route.progress.totals == [10,10,0] and route.progress.active == 0,"fresh progress")
 	var first: Vector2 = route.markers[0].get_global_rect().get_center()
 	click(route.markers[1].get_global_rect().get_center())
 	expect(route.message.contains("前面") and game.session == null,"locked")
@@ -91,7 +91,7 @@ func run() -> void:
 		route.message = ""
 		await snap("ocean" if i == 14 else "sky")
 		click(route.markers[i].get_global_rect().get_center())
-		expect(route.message.contains("敬请期待") and game.session == null,"placeholder")
+		expect(route.message.contains("前面" if i == 14 else "敬请期待") and game.session == null,"placeholder")
 	click(route.hud.locate.get_global_rect().get_center())
 	expect(route.camera.offset == route.camera.bottom, "locate")
 	click(route.hud.gear.get_global_rect().get_center())
@@ -166,10 +166,10 @@ func run() -> void:
 			if i < 9:
 				click(route.markers[i+1].get_global_rect().get_center())
 				expect(game.level_index == i+1, "enter next map node")
-		expect(route.progress.counts == [10,0,0] and route.markers[10].disabled, "no unlock beyond forest")
+		expect(route.progress.counts == [10,0,0] and not route.markers[10].disabled and route.markers[11].disabled, "unlock ocean only")
 		var saved := Store.new(game.levels,path).load_progress()
 		expect(saved.completed.size() == 10 and saved.level == 9, "save references real levels only")
-		expect(route.hud.action.label == "重新挑战" and route.hud.action.destination == "森林 10","replay target")
+		expect(route.hud.action.label == "挑战下一关" and route.hud.action.destination == "浅海 01","ocean target")
 		root.size = Vector2i(430,960)
 		await snap("tall")
 		route.apply_insets(Vector4(0,42,0,20))
@@ -181,10 +181,10 @@ func run() -> void:
 		route._place()
 		expect(route.markers[0].visible and route.camera.offset < 156, "dynamic bottom")
 		click(route.hud.locate.get_global_rect().get_center())
-		expect(route.markers[9].visible, "locate with inset")
-		expect(root.get_visible_rect().encloses(route.markers[9].get_global_rect()), "tall window")
+		expect(route.markers[10].visible, "locate with inset")
+		expect(root.get_visible_rect().encloses(route.markers[10].get_global_rect()), "tall window")
 		click(route.hud.action.get_global_rect().get_center())
-		expect(game.game_page.visible and game.level_index == 9 and not game.session.won(),"restart after campaign")
+		expect(game.game_page.visible and game.level_index == 10 and not game.session.won(),"start ocean")
 	game.queue_free()
 	await process_frame
 	await create_timer(0.45,true,false,true).timeout

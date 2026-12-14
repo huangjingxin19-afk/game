@@ -1,6 +1,6 @@
 extends RefCounted
 
-const CHAPTERS := [preload("res://levels/forest/chapter.tres")]
+const CHAPTERS := [preload("res://levels/forest/chapter.tres"), preload("res://levels/ocean/chapter.tres")]
 
 
 static func all() -> Array[Dictionary]:

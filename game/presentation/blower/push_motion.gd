@@ -35,6 +35,12 @@ func prepare(state: Dictionary, theme: String, hit: Vector2i, direction: Vector2
 	var plan := Blower.preview(state, hit, direction, grade, color)
 	if plan.is_empty():
 		return false
+	prepare_plan(state, theme, hit, direction, grade, plan)
+	return true
+
+
+func prepare_plan(state: Dictionary, theme: String, hit: Vector2i, direction: Vector2i,
+		grade: int, plan: Dictionary) -> void:
 	paper = plan.paper
 	cells = plan.cells
 	stationary = plan.stationary
@@ -60,7 +66,6 @@ func prepare(state: Dictionary, theme: String, hit: Vector2i, direction: Vector2
 				flow.right += Flow.UNIT
 			next += tangent * int(sign_x)
 	flow.sample_time(-1)
-	return true
 
 
 func advance(delta: float) -> bool:

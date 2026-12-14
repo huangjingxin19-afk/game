@@ -9,6 +9,7 @@ const HintTable = preload("res://board/hint_table.gd")
 const FoldRenderer = preload("res://presentation/fold_renderer.gd")
 const BoardFeedback = preload("res://presentation/board_feedback.gd")
 const Game = preload("res://scenes/game.tscn")
+const Ocean = preload("res://tests/ocean_check.gd")
 var failures := 0
 var assertions := 0
 
@@ -230,6 +231,13 @@ func _animation_turns() -> void:
 	_expect(motion.angle == 0.0 and motion.shown.is_empty(), "Cancellation returns to the untouched board")
 
 
+# Scissor levels use written hints. Exercise their approved routes via real gestures.
+func _route_move(table, i: int, session: Session, step: int) -> Dictionary:
+	if not session.state.has("scissors"):
+		return table.suggest(i,session.state,session.history)
+	return Ocean.move_at(i-10,step)
+
+
 func _level_routes() -> void:
 	var levels := Catalog.all()
 	var table := HintTable.new(levels)
@@ -237,7 +245,7 @@ func _level_routes() -> void:
 		var level: Dictionary = levels[i]
 		var session := Session.new(level)
 		for step in level.minimum:
-			var h := table.suggest(i,session.state,session.history)
+			var h := _route_move(table,i,session,step)
 			_expect(h.has("cell"),level.id+" missing hint")
 			if not h.has("cell"):
 				break
@@ -290,11 +298,11 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 					"Next-level confirmation preserves the active music stream")
 		await process_frame
 		_expect(game.level_index == index and game.game_page.visible, "Next unlocked level opens")
-		_expect(game.board.uses_scenery() and not game.pixel_nodes.background.visible and game.board.stage_art.id=="forest", "Forest theme")
-		_expect(game.hint_button.get_theme_stylebox("normal") is StyleBoxEmpty,"Forest plaques")
+		_expect(game.board.uses_scenery() and not game.pixel_nodes.background.visible and game.board.stage_art.id==game.levels[index].chapter_id, "Chapter theme")
+		_expect(game.hint_button.get_theme_stylebox("normal") is StyleBoxEmpty,"Chapter plaques")
 		_expect(not game.pixel_nodes.has("paper_bar") and not game.pixel_nodes.has("guide_label"),"No obsolete selector")
 		for step in game.levels[index].minimum:
-			var h: Dictionary = game.hint_table.suggest(index,game.session.state,game.session.history)
+			var h: Dictionary = _route_move(game.hint_table,index,game.session,step)
 			var start: Vector2 = game.board.get_global_transform_with_canvas()*game.board._center(h.cell)
 			var end: Vector2 = start + Vector2(h.direction) * game.board.tile() * 0.4
 			var stack: Array = game.session.state.stacks[h.cell]

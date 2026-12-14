@@ -1,0 +1,38 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/turntable.gd" id="turntable"]
+[ext_resource type="Script" path="res://levels/devices/scissors.gd" id="scissors"]
+
+[sub_resource type="Resource" id="paper0"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 0)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 3), Vector2i(3, 4)])
+
+[sub_resource type="Resource" id="turntable"]
+script = ExtResource("turntable")
+id = &"turntable"
+pivot = Vector2i(3, 2)
+clockwise = false
+
+[sub_resource type="Resource" id="scissors"]
+script = ExtResource("scissors")
+id = &"scissors"
+start = Vector2i(3, 2)
+direction = Vector2i(0, 1)
+
+[resource]
+script = ExtResource("base")
+id = "ocean_005"
+title = "回旋剪"
+difficulty = "普通"
+minimum = 3
+hint = "从顶端往下折。漩涡逆时针转动后，剪刀会把横竖两段分开。"
+board_size = Vector2i(7, 5)
+sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
+devices = Array[ExtResource("dev")]([SubResource("turntable"), SubResource("scissors")])

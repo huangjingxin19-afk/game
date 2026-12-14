@@ -1,0 +1,39 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/turntable.gd" id="turntable"]
+
+[sub_resource type="Resource" id="paper0"]
+script = ExtResource("sheet")
+id = &"jade"
+color = 0
+cells = Array[Vector2i]([Vector2i(1, 2), Vector2i(1, 3), Vector2i(1, 4), Vector2i(2, 4)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 0), Vector2i(2, 1)])
+
+[sub_resource type="Resource" id="paper1"]
+script = ExtResource("sheet")
+id = &"orange"
+color = 1
+cells = Array[Vector2i]([Vector2i(5, 2), Vector2i(5, 1), Vector2i(5, 0), Vector2i(4, 0)])
+required = true
+target = Array[Vector2i]([Vector2i(4, 4), Vector2i(4, 3), Vector2i(3, 4)])
+
+[sub_resource type="Resource" id="turntable"]
+script = ExtResource("turntable")
+id = &"turntable"
+pivot = Vector2i(3, 2)
+clockwise = true
+
+[resource]
+script = ExtResource("base")
+id = "ocean_002"
+title = "两岸来信"
+difficulty = "简单"
+minimum = 3
+hint = "两张纸都从水域外折入。青纸还要收短一格。"
+board_size = Vector2i(7, 5)
+sheets = Array[ExtResource("sheet")]([SubResource("paper0"), SubResource("paper1")])
+devices = Array[ExtResource("dev")]([SubResource("turntable")])

@@ -83,7 +83,7 @@ func plate_checks(levels: Array) -> void:
 
 
 func _initialize() -> void:
-	var levels := Catalog.all()
+	var levels := Catalog.from_chapters([preload("res://levels/forest/chapter.tres")])
 	expect(levels.size()==10,"chapter size")
 	for i in levels.size():
 		var item: Dictionary = levels[i]

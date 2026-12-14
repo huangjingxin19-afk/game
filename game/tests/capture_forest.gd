@@ -29,6 +29,8 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	for i in game.levels.size():
+		if game.levels[i].chapter_id != "forest":
+			continue
 		assert(game.levels[i].art.id=="forest" and game.levels[i].chapter_id=="forest")
 		game._open_level(i)
 		var id: String = game.levels[i].id

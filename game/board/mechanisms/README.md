@@ -6,7 +6,7 @@
 
 1. `levels/devices/device_set.gd` 将新资源或旧字段编译为初始状态。失败时 `to_level()` 返回空字典，原因见 `device_error`。关卡结果的 `device_ids` 保存资源 ID 到机关种类的映射。旧关卡不必补填 ID。
 2. `board/fold_rules.gd` 的 `resolve_fold` 检查纸张、可折性、边界、格线墙和空洞。手势、求解器和动作重放都经过同一入口。失败保留原状态，以 `reason` 及可用的 `blocked_cell`、`blocked_edge` 反馈碰撞。
-3. `resolver.gd` 先处理裁剪垫、传送、同色合并和连接，再转盘、藤蔓压板，最后剪刀。旋转和剪切不回头触发前序机关。成功时 `landed` 为折叠落地快照，`state` 为最终结果，`steps` 依次包含 fold、可选 turn、vine 和 scissors。裁剪和传送使用折叠本身的 cuts、transfer_from 和 transfer_to 绘制。
+3. `resolver.gd` 先处理裁剪垫、传送、同色合并和连接，再转盘、海浪、藤蔓压板，最后剪刀。旋转和剪切不回头触发前序机关。成功时 `landed` 为折叠落地快照，`state` 为最终结果，`steps` 依次包含 fold、可选 turn、wave、vine 和 scissors。裁剪和传送使用折叠本身的 cuts、transfer_from 和 transfer_to 绘制。
 4. `board/session.gd` 拒绝过期预览，每次提交只增一条历史和动作。判胜与存档读取最终状态。撤销直接恢复上一步快照。界面调用一次 `take_steps()` 取出演出，读档不再播放。
 5. `presentation/mechanism_player.gd` 持有操作锁，负责收起旧折页及顺序播放。取消时传入棋盘及已提交状态，旧播放返回 false，调用方停止旧结算界面。剪刀只改显示副本。绘制上下层、遮挡和切口由 `mechanism_layers.gd` 协调。
 
@@ -19,9 +19,12 @@
 | PaperScissors | start、direction、trigger_range | 格线顶点、四向单位向量、-1 感应到边缘，0 不主动触发 |
 | PaperWall | start、end | 两个格线顶点，每段单独命名，可多段 |
 | VinePlate | cell、gates | 独立空格，关联一个或多个 PaperWall 的 ID。任意纸落稳压住后永久开路，下一折生效 |
+| PaperWave | cell、direction、grade | 初始空格、四向单位向量、1～3 格最大推距 |
 | PaperTurntable | pivot、button、clockwise | 不设按钮为漩涡，设置盘外按钮为纸轮。两者共用单实例限额 |
 
-坐标从零开始。数组顺序不决定触发顺序。墙和压板可多实例，其他机关每类最多一个。不要给使用 devices 的关卡同时填写非默认旧字段。换主题不改变机关的触发方式。吹风机仅通过 `blower.gd` 的 preview 提供查询，未加入正式结算。
+坐标从零开始。数组顺序不决定触发顺序。墙和压板可多实例，其他机关每类最多一个。不要给使用 devices 的关卡同时填写非默认旧字段。换主题不改变机关的触发方式。天空吹风机仍只提供预演。
+
+海浪检查折前和旋转后浪格是否由空变为有纸。来浪通道不得有墙或纸。复用 blower.gd 逐格查询，只推命中的青纸或橙纸连通片。墙使整片提前停止，推距为零、出界、穿过空洞或最终覆盖其他纸张及裁剪垫时拒绝本折。经过漩涡不重复触发。海浪和传送门不能混用。演出直接消费同一份计划，存档和撤销沿用整折记录。
 
 ## 浅海剪刀与云端传送
 

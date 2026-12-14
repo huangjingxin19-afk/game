@@ -291,7 +291,7 @@ static func result_stats(u: Dictionary, actual: int, minimum: int, last: bool, s
 	u.overlay_note.text = "所有关卡，全部完成！" if last else ("刚刚好的每一折！" if actual == minimum else "又完成了一道折纸谜题！")
 	if forest_clear:
 		u.overlay_title.text = "森林章节完成"
-		u.overlay_note.text = "森林遗迹十关全部完成！海洋与天空敬请期待。"
+		u.overlay_note.text = "森林遗迹十关全部完成！下一站，浅海浮台。"
 	if not save_failed and not last and actual != minimum:
 		_badge_style(u.dialog_ribbon, "PixelPrimary")
 	if save_failed:

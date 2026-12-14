@@ -11,6 +11,7 @@ func cancel(board: Control, final_state: Dictionary) -> void:
 	board.animation = {}
 	board.pending_fold = {}
 	board.motion.reset()
+	board.clear_push()
 	board.rotor.finish()
 	board.vine.reset()
 	board.scissors.park(final_state)
@@ -59,6 +60,18 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 					elapsed += board.get_process_delta_time()
 					frame.call(minf(1.0, elapsed/board.animation_duration))
 				board.animation = {}
+			"wave":
+				var w: Dictionary = board.state.wave
+				var motion := preload("blower/push_motion.gd").new()
+				motion.prepare_plan(board.state, "ocean", w.cell, w.direction, w.grade, step.data)
+				board.push = motion
+				motion.speed = 1.6
+				motion.start()
+				while board.push == motion and motion.flow.elapsed < motion.flow.duration():
+					await tree.process_frame
+					if not is_instance_valid(board) or token != _generation:
+						return false
+				board.clear_push()
 			"vine":
 				board.vine.active = step.indices
 				board.vine.phase = 0.0

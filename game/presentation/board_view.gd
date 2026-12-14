@@ -205,6 +205,8 @@ func _draw() -> void:
 		if visible_fold.has("entry_from"):
 			entry = Rules.NONE
 	_draw_goal_fills(stacks)
+	if state.has("wave"):
+		preload("wave_art.gd").draw(self)
 	var visible := layers.sheets(self, stacks, entry, lifting)
 	stacks = visible.stacks
 	entry = visible.entry
@@ -550,6 +552,8 @@ func _draw_preview() -> void:
 				draw_line(Vector2(source.position.x, edge_y), Vector2(source.end.x, edge_y), stroke, 3, false)
 		if not Rect2i(Vector2i.ZERO, state.size).has_point(move.to):
 			continue
+		if preview.has("wave"):
+			continue
 		if preview.has("turn") and paper in preview.turn.cargo.get(move.final, []):
 			continue
 		if paper >= 2 and preview.valid:
@@ -557,6 +561,8 @@ func _draw_preview() -> void:
 			draw_rect(_cell_rect(move.to,2),PAPER[paper],false,2)
 		else:
 			draw_texture_rect(GHOST_TEX[paper] if preview.valid else INVALID_TEX, _cell_rect(move.to, 0.0), false)
+	if preview.has("wave"):
+		preload("wave_art.gd").forecast(self,preview.wave)
 	for cell: Vector2i in preview.cuts:
 		draw_texture_rect(CUT_HIT_TEX, _cell_rect(cell), false)
 	if preview.transfer_from != Rules.NONE:

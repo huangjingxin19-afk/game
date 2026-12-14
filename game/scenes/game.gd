@@ -153,6 +153,9 @@ func _open_level(index: int, confirm := false) -> void:
 	selection = Rules.AUTO
 	_persist()
 	_resume_game(confirm)
+	var level := levels[index]
+	if modal == "" and not completed_ids.has(level.id) and level.get("intro","") != "":
+		_notify_player(level.intro)
 
 
 func _settings() -> void:
@@ -384,7 +387,7 @@ func _show_result(new_completion := false) -> void:
 		actions.append(["下一关", _next])
 	actions.append(["重玩", _restart])
 	actions.append(["返回选关", _leave_result])
-	var forest_clear: bool = last and levels[level_index].chapter_id == "forest"
+	var forest_clear: bool = levels[level_index].chapter_id == "forest" and (level_index + 1 == levels.size() or levels[level_index+1].chapter_id != "forest")
 	_show_dialog("result", "全部关卡完成" if last else "关卡完成", "", actions)
 	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum,
 			last, save_failed, forest_clear)
@@ -538,6 +541,9 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			var result := candidate
 			if accepted and result.get("valid", false):
 				_play_fold(result)
+			elif accepted and result.get("reason","") in ["wave_blocked","wave_occupied"]:
+				_cancel(true)
+				_notify_player("浪的落点被占住了" if result.reason == "wave_occupied" else "检查来浪方向和推移空间")
 			elif accepted and result.get("reason","") == "wall":
 				game_audio.play_cue(&"wood_block")
 				_cancel(true)
