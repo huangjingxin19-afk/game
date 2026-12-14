@@ -81,7 +81,7 @@ func run() -> void:
 	book.detail("折纸",Index.SKINS["折纸"][0],"one_side")
 	book.toggle()
 	book.demo.player.seek(book.demo,2.6)
-	expect(book.demo.obstruction.hit.get("blocked_cell")==Vector2i(3,1),"missing paper marked")
+	expect(book.demo.preview.valid and book.demo.obstruction.hit.is_empty(),"valid crease preview")
 	await snap("one_side")
 	book.detail("墙壁",Index.SKINS["墙壁"][0])
 	await process_frame
@@ -117,6 +117,7 @@ func run() -> void:
 		book.demo.set_process(false)
 		var start := 0.0
 		for clip in player.clips:
+			expect(clip.fold.valid,id+" only successful actions")
 			for t in [0.2,2.55-clip.skip,3.25-clip.skip,clip.landing+0.35-clip.skip,clip.length-0.1]:
 				player.seek(book.demo,start+t)
 				book.demo.queue_redraw()
@@ -168,7 +169,17 @@ func run() -> void:
 	expect(game.modal=="pause" and before==FileAccess.get_file_as_string(path),"return unchanged")
 	var count: int = book.guides.size()
 	game._close_dialog()
-	for n in [0,1,2,3,4,5,6,7,10,12,13,15,16,20,21,22,23,26,27,28]:
+	for n in 3:
+		game._open_level(n)
+		await process_frame
+		expect(game.modal=="" and not game.coach.visible,"completed opening level")
+		game._pause()
+		game._open_atlas()
+		book.open_related(book.index.relevant.front())
+		expect(book.demo.player.guide.id==["fold_goal","crease","colors"][n],"opening replay")
+		book.dismiss()
+		game._close_dialog()
+	for n in [3,4,5,6,7,10,12,13,15,16,20,21,22,23,26,27,28]:
 		game._open_level(n)
 		await process_frame
 		var guide_id: String = game.levels[n].tutorial_ids[0]

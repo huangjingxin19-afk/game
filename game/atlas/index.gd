@@ -29,12 +29,12 @@ const SKINS := {
 	"风之纸轮":[["wheel",2,"sky_007"]]
 }
 const EXTRAS := {
-	"fold_goal":[["选折痕","crease","forest_002"],["无法折叠","one_side","forest_002"]],
-	"vortex":[["停留","vortex_stay","ocean_001"],["受阻","vortex_stop","ocean_002"]],
+	"fold_goal":[["选折痕","crease","forest_002"],["折痕两侧","one_side","forest_002"]],
+	"vortex":[["停留","vortex_stay","ocean_001"],["落点","vortex_stop","ocean_002"]],
 	"gust":[["一档","wave","sky_004"],["三档","wave3","sky_004"],["来向","incoming","sky_004"],["遇墙","stop","sky_005"]],
 	"crab":[["分别折叠","split","ocean_003"],["碰墙","cutwall","ocean_004"]],
 	"reef_wall":[["挡剪","cutwall","ocean_004"],["挡浪","reef","ocean_007"]],
-	"wave":[["二档","wave2","ocean_006"],["三档","wave3","ocean_006"],["受阻","reef","ocean_007"],["遇墙","stop","ocean_007"]],
+	"wave":[["二档","wave2","ocean_006"],["三档","wave3","ocean_006"],["开路","reef","ocean_007"],["遇墙","stop","ocean_007"]],
 	"star":[["隔空折叠","distant","sky_002"]],
 	"wheel":[["范围","wheel_range","sky_008"],["转动星门","ride","sky_009"]],
 	"carrier":[["转动星门","ride","sky_009"]]
@@ -147,6 +147,10 @@ func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> v
 		relevant.append("裁剪")
 	if not s.get("helpers",{}).is_empty():
 		relevant.append("辅助纸")
+	if level.id=="forest_002":
+		_prioritize("折纸","crease")
+	elif level.id=="forest_003":
+		_prioritize("双色目标")
 	for id in level.tutorial_ids:
 		for key in SKINS:
 			var choice := preferred(key)

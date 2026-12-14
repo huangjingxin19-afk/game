@@ -6,7 +6,6 @@
 [ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
 [ext_resource type="Script" path="res://levels/devices/wave.gd" id="wave"]
 [ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
-[ext_resource type="Script" path="res://tutorial/blocked_step.gd" id="blocked_step"]
 [ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
 [ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
 [ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
@@ -50,15 +49,6 @@ devices = Array[ExtResource("device")]([SubResource("wave"), SubResource("wall")
 bake_hints = false
 
 [sub_resource type="Resource" id="step0"]
-script = ExtResource("blocked_step")
-paper = 0
-start = Vector2i(1, 1)
-direction = Vector2i(1, 0)
-prompt = "试着触发海浪"
-result_note = "橙纸挡住了来浪"
-hold = 1.6
-
-[sub_resource type="Resource" id="step1"]
 script = ExtResource("tutorial_step")
 paper = 1
 start = Vector2i(0, 0)
@@ -67,13 +57,13 @@ prompt = "把橙纸折到下方"
 result_note = "来浪的路通了"
 hold = 1.6
 
-[sub_resource type="Resource" id="step2"]
+[sub_resource type="Resource" id="step1"]
 script = ExtResource("sky_step")
 paper = 0
 start = Vector2i(1, 1)
 direction = Vector2i(1, 0)
-prompt = "再让青纸落到浪格"
-result_note = "三档浪被礁石挡住，只推了一格"
+prompt = "让青纸落到浪格"
+result_note = "借助礁石，青纸刚好停在目标上"
 hold = 2.6
 
 [resource]
@@ -84,4 +74,4 @@ icon = ExtResource("icon")
 note = "来浪方向要留空。前方有礁石时，整张纸会提前停在礁石前。"
 initial_prompt = "先看左边的来浪方向"
 example = SubResource("example")
-steps = [SubResource("step0"), SubResource("step1"), SubResource("step2")]
+steps = [SubResource("step0"), SubResource("step1")]

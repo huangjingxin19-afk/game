@@ -26,8 +26,11 @@ func expect(ok: bool, note: String) -> void:
 		failures += 1
 
 
-func spawn() -> void:
+func spawn(test_card := true) -> void:
 	game = Game.instantiate()
+	# Exercise the popup lifecycle in isolation without changing the campaign.
+	if test_card:
+		game.levels[0].tutorial_ids.assign(["fold_goal"])
 	game.store = Store.new(game.levels, path)
 	root.add_child(game)
 	await process_frame
@@ -60,26 +63,62 @@ func checkpoint(name: String) -> void:
 
 
 func record() -> void:
-	for i in 190:
-		if i == 14:
-			game.pixel_nodes.level_map.skip_intro()
-			click(game.home_start)
-		if i == 108:
-			expect(game.tutorials.card.demo.success, "real-time win")
-		if i == 150:
-			expect(not game.tutorials.card.demo.success and game.tutorials.card.demo.player.elapsed < 0.8, "real-time repeat")
-		if i == 152:
-			click(game.tutorials.card.continue_button)
-		if i == 157:
-			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(1,1)),true)
-		if i >= 158 and i <= 170:
+	game.pixel_nodes.level_map.skip_intro()
+	click(game.home_start)
+	await process_frame
+	expect(game.modal=="" and game.coach.lesson==0,"direct entry")
+	var point: Vector2 = game.board.get_global_transform_with_canvas()*game.board._center(Vector2i(1,1))
+	var tip: Vector2 = game.board.get_global_transform_with_canvas()*game.board._center(Vector2i(2,1))
+	if capture.is_empty():
+		touch(point,true)
+		await process_frame
+		touch(point,false)
+		await process_frame
+		await process_frame
+		expect(not game.coach.visible and game.session.history.is_empty(),"tap yields without a fold")
+		await create_timer(1.7).timeout
+		expect(game.coach.pointing,"gesture resumes after idle")
+	for i in 186:
+		if i==72:
+			expect(game.coach.pointing and game.session.history.is_empty(),"idle demonstration never plays")
+		if i==100:
+			touch(point,true)
+		if i==109:
+			expect(game.gesture.active and not game.coach.pointing and game.coach.text.text=="向右滑动","take over")
+		if i>=112 and i<=129:
 			var motion := InputEventScreenDrag.new()
 			motion.index = 1
-			motion.position = game.board.get_global_transform_with_canvas() * (game.board._center(Vector2i(1,1)) + Vector2.RIGHT * game.board.tile() * (i-157)/14.0)
+			motion.position = point.lerp(tip,(i-112)/17.0)
 			root.push_input(motion,true)
-		if i == 171:
-			touch(game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(3,2)),false)
+		if i==139:
+			expect(game.coach.text.text=="松开手指，完成折叠" and game.session.history.is_empty(),"release instruction")
+			touch(tip,false)
 		await checkpoint("%03d" % i)
+	if capture.is_empty() and game.animating:
+		await create_timer(1.5).timeout
+	expect(game.session.won() and game.session.history.size()==1 and game.modal=="result","real fold")
+	game._restart()
+	await checkpoint("replay")
+	expect(game.coach.lesson==-1 and not game.coach.visible,"already completed")
+	game._open_level(1)
+	await checkpoint("second")
+	game.coach.elapsed=5.1
+	await checkpoint("idle")
+	await process_frame
+	expect(game.modal=="" and game.coach.pointing,"delayed nudge")
+	game.completed_ids[game.levels[1].id]=true
+	game._open_level(2)
+	await checkpoint("cyan")
+	await process_frame
+	expect(game.modal=="" and game.coach.highlight==0,"cyan pairing")
+	game.coach.elapsed=2.7
+	await checkpoint("orange")
+	await process_frame
+	expect(game.coach.highlight==1,"orange pairing")
+	game._pause()
+	await process_frame
+	await process_frame
+	expect(not game.coach.visible,"pause hides guide")
 
 
 func cleanup() -> void:
@@ -91,10 +130,10 @@ func cleanup() -> void:
 
 
 func run() -> void:
-	if not capture.is_empty():
-		await spawn()
-		await record()
-		await cleanup()
+	await spawn(false)
+	await record()
+	await cleanup()
+	capture = ""
 	var old_file := FileAccess.open(path, FileAccess.WRITE)
 	old_file.store_string(JSON.stringify({"version":5,"completed_levels":[],"current_level_id":"level_001",
 		"layout_revision":1,"paper":-1,"moves":[]}))
@@ -109,7 +148,7 @@ func run() -> void:
 	expect(game.modal == "tutorial" and card.visible, "first entry")
 	expect(card.get_global_rect().encloses(card.continue_button.get_global_rect()),"visible primary button")
 	expect(card.get_global_rect().encloses(card.close_button.get_global_rect()),"visible close button")
-	expect(game.board.tutorial_cell == Vector2i(1,1), "forest arrow retained")
+	expect(game.board.tutorial_cell == Rules.NONE, "no static arrow behind card")
 	expect(game.pause_button.disabled and game.hint_button.disabled, "controls locked")
 	var snapshot: Dictionary = game.session.state.duplicate(true)
 	var saved := FileAccess.get_file_as_string(path)
@@ -225,8 +264,7 @@ func run() -> void:
 	expect(game.modal == "" and game.store.load_progress().read_guides.has("fold_goal"),"primary action")
 	game.completed_ids[game.levels[0].id] = true
 	game._open_level(1)
-	expect(game.modal=="tutorial" and game.tutorials.card.demo.player.guide.id=="crease","crease first encounter")
-	game.tutorials.close()
+	expect(game.modal=="" and game.coach.lesson==1,"no second popup")
 	game._pause()
 	expect(game.modal == "pause" and game.overlay_actions.get_child_count()==4,"atlas always available")
 	for i in 12:

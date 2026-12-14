@@ -6,7 +6,6 @@
 [ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
 [ext_resource type="Script" path="res://levels/devices/wave.gd" id="wave"]
 [ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
-[ext_resource type="Script" path="res://tutorial/blocked_step.gd" id="blocked_step"]
 [ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
 [ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
 [ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]

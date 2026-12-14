@@ -57,6 +57,7 @@ var overlay_actions: VBoxContainer
 var overlay_title: Label
 var overlay_note: Label
 var atlas := preload("res://atlas/book.gd").new()
+var coach := preload("res://tutorial/board_coach.gd").new()
 var tutorials := preload("res://tutorial/tutorial_manager.gd").new()
 var modal := ""
 var save_failed := false
@@ -66,6 +67,7 @@ func _ready() -> void:
 	hint_table = HintTable.new(levels)
 	add_child(game_audio)
 	_create_layout()
+	coach.attach(self)
 	tutorials.attach(self)
 	tutorials.acknowledged.connect(_persist)
 	tutorials.finished.connect(_finish_tutorial)
@@ -260,6 +262,7 @@ func _resume_game(confirm := false) -> void:
 	if game_audio.music.stream != art.music:
 		game_audio.music.stream = art.music
 	_set_page(game_page)
+	coach.begin(levels[level_index].id)
 	_cancel()
 	_refresh()
 	if confirm:
@@ -442,6 +445,8 @@ func _show_result(new_completion := false) -> void:
 	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum,
 			last, save_failed, forest_clear)
 	if new_completion:
+		if map_unlock and levels[level_index].id=="forest_001" and not save_failed:
+			overlay_title.text = "刚好盖满，成功啦！"
 		if last and levels[level_index].chapter_id == "sky":
 			overlay.add_child(preload("res://presentation/sky_finale.gd").new())
 		elif forest_clear:
@@ -497,13 +502,6 @@ func _refresh() -> void:
 	board.queue_redraw()
 
 
-func _tutorial_cell() -> Vector2i:
-	if levels[level_index].id == "forest_001" and session.history.is_empty():
-		board.tutorial_direction = Vector2i.RIGHT
-		return Vector2i(1,1)
-	return Rules.NONE
-
-
 func _hint() -> String:
 	if hint_result.has("undo"):
 		return "请撤销 %d 步再试" % hint_result.undo
@@ -543,7 +541,7 @@ func _clear_hint() -> void:
 
 
 func _sync_hint_display() -> void:
-	board.tutorial_cell = _tutorial_cell() if hint_result.is_empty() else Rules.NONE
+	board.tutorial_cell = Rules.NONE
 	board.help_cell = hint_result.get("cell", Rules.NONE)
 	board.help_paper = hint_result.get("paper", Rules.AUTO)
 	board.help_direction = hint_result.direction if hint_stage == 2 else Vector2i.ZERO
