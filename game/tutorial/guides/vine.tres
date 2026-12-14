@@ -1,24 +1,75 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
-[ext_resource type="Resource" path="res://levels/forest/forest_008.tres" id="2"]
-[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
-[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
+[ext_resource type="Script" path="res://levels/devices/plate.gd" id="plate"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 0), Vector2i(3, 0)])
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("sheet")
+id = &"p3"
+color = 3
+cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(0, 3), Vector2i(1, 3)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="wall"]
+script = ExtResource("wall")
+id = &"wall"
+start = Vector2i(3, 0)
+end = Vector2i(3, 1)
+
+[sub_resource type="Resource" id="plate"]
+script = ExtResource("plate")
+id = &"plate"
+cell = Vector2i(1, 2)
+gates = Array[StringName]([&"wall"])
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_vine"
+board_size = Vector2i(5, 4)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p3")])
+devices = Array[ExtResource("device")]([SubResource("wall"), SubResource("plate")])
+bake_hints = false
 
 [sub_resource type="Resource" id="step0"]
-script = ExtResource("3")
+script = ExtResource("tutorial_step")
 paper = 3
-start = Vector2i(2, 4)
+start = Vector2i(0, 2)
 direction = Vector2i(1, 0)
-prompt = "向右折黄纸，压住叶纹"
-result_note = "路开了，青纸可以通过了"
+prompt = "把黄纸折到叶纹上"
+result_note = "倒木沉下，通路打开了"
+hold = 1.6
+
+[sub_resource type="Resource" id="step1"]
+script = ExtResource("tutorial_step")
+paper = 3
+start = Vector2i(1, 2)
+direction = Vector2i(0, 1)
+prompt = "把黄纸折离叶纹"
+result_note = "压板松开，倒木也不会升起"
+hold = 1.6
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("data")
 id = "vine"
 title = "藤蔓压板"
-icon = ExtResource("4")
-note = "黄纸不用找终点。任意纸压住叶纹，倒木就会沉下，移开也不会升起。"
+icon = ExtResource("icon")
+note = "任意纸压住叶纹，连接的倒木就会沉下。移开纸张，路仍然开着。"
 initial_prompt = "顺着藤蔓找到倒木"
-example = ExtResource("2")
-steps = Array[ExtResource("3")]([SubResource("step0")])
+example = SubResource("example")
+steps = [SubResource("step0"), SubResource("step1")]

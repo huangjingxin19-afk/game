@@ -1,32 +1,61 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
-[ext_resource type="Resource" path="res://levels/forest/forest_003.tres" id="2"]
-[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
-[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(1, 0)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 0)])
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("sheet")
+id = &"p1"
+color = 1
+cells = Array[Vector2i]([Vector2i(2, 2), Vector2i(3, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 2)])
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_colors"
+board_size = Vector2i(4, 3)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1")])
+devices = Array[ExtResource("device")]([])
+bake_hints = false
 
 [sub_resource type="Resource" id="step0"]
-script = ExtResource("3")
+script = ExtResource("tutorial_step")
 paper = 0
-start = Vector2i(0, 1)
+start = Vector2i(0, 0)
 direction = Vector2i(1, 0)
 prompt = "把青纸向右折"
-result_note = "青纸到位了"
+result_note = "青纸盖住了圆圈"
+hold = 1.6
 
 [sub_resource type="Resource" id="step1"]
-script = ExtResource("3")
+script = ExtResource("tutorial_step")
 paper = 1
-start = Vector2i(4, 2)
+start = Vector2i(3, 2)
 direction = Vector2i(-1, 0)
 prompt = "把橙纸向左折"
-result_note = "两种颜色都到位了"
+result_note = "两张纸都到位了"
+hold = 1.6
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("data")
 id = "colors"
-title = "两片树叶"
-icon = ExtResource("4")
-note = "青纸找圆圈，橙纸找菱形。两种颜色都要刚好盖满。"
-initial_prompt = "两片树叶，先折哪片都行"
-example = ExtResource("2")
-steps = Array[ExtResource("3")]([SubResource("step0"), SubResource("step1")])
+title = "双色目标"
+icon = ExtResource("icon")
+note = "青纸找圆圈，橙纸找菱形。两种颜色都要刚好盖满，先折哪张都可以。"
+initial_prompt = "看清两种目标"
+example = SubResource("example")
+steps = [SubResource("step0"), SubResource("step1")]

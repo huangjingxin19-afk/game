@@ -1,0 +1,75 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
+[ext_resource type="Script" path="res://levels/devices/plate.gd" id="plate"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 0), Vector2i(3, 0)])
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("sheet")
+id = &"p2"
+color = 2
+cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="wall"]
+script = ExtResource("wall")
+id = &"wall"
+start = Vector2i(3, 0)
+end = Vector2i(3, 1)
+
+[sub_resource type="Resource" id="plate"]
+script = ExtResource("plate")
+id = &"plate"
+cell = Vector2i(3, 2)
+gates = Array[StringName]([&"wall"])
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_helper"
+board_size = Vector2i(5, 3)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p2")])
+devices = Array[ExtResource("device")]([SubResource("wall"), SubResource("plate")])
+bake_hints = false
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("tutorial_step")
+paper = 2
+start = Vector2i(1, 2)
+direction = Vector2i(1, 0)
+prompt = "让紫纸压住叶纹"
+result_note = "紫纸没有目标，也能帮忙开路"
+hold = 1.6
+
+[sub_resource type="Resource" id="step1"]
+script = ExtResource("tutorial_step")
+paper = 0
+start = Vector2i(1, 0)
+direction = Vector2i(1, 0)
+prompt = "让青纸穿过打开的路"
+result_note = "青纸到位就能过关"
+hold = 1.6
+
+[resource]
+script = ExtResource("data")
+id = "helper"
+title = "辅助纸"
+icon = ExtResource("icon")
+note = "带小叶子的纸可以触发机关，不需要归位。没有叶子的纸仍要盖住目标。"
+initial_prompt = "找到带叶子的紫纸"
+example = SubResource("example")
+steps = [SubResource("step0"), SubResource("step1")]

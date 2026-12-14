@@ -10,7 +10,7 @@ func render(board, clip: Dictionary, time: float) -> void:
 	elif time >= 2.9 and board.scissors.start(clip.fold.steps):
 		board.scissors.tick(time-2.9)
 		if board.scissors.active:
-			note = "绕过左边，从红线开始剪"
+			note = "沿红线剪开纸张"
 	board.render_fold(self,clip,time,note)
 	if time >= 1.4 and time < 2.9:
 		board.pointer_time = -1.0

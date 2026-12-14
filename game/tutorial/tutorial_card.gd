@@ -11,6 +11,7 @@ var demo := Demo.new()
 var title: Label
 var note: Label
 var icon: TextureRect
+var stamp := preload("res://atlas/stamp.gd").new()
 var continue_button: Button
 
 
@@ -37,6 +38,10 @@ func build(on_continue: Callable, on_close: Callable) -> void:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	header.add_child(icon)
+	icon.add_child(stamp)
+	stamp.size = Vector2(68,60)
+	stamp.scale = Vector2.ONE*0.72
+	stamp.position = Vector2(0,3)
 	title = UI.label(header, "", 23)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UI.display_font(title)
@@ -82,7 +87,11 @@ func present(player, art: Resource, has_next: bool, replay: bool) -> void:
 	var guide = player.guide
 	title.text = guide.title
 	note.text = guide.note
-	icon.texture = guide.icon
+	stamp.key = {"reef":"reef_wall","distant":"star"}.get(guide.id,guide.id)
+	stamp.stage_art = art
+	stamp.visible = stamp.key in ["colors","layers","vine","log","bridge","clip","vortex","wave","reef_wall","crab","star","carrier","gust","wheel"]
+	stamp.queue_redraw()
+	icon.texture = null if stamp.visible else guide.icon
 	continue_button.text = "下一条" if has_next else ("返回暂停" if replay else "开始折纸")
 	demo.play(player, art)
 	show()

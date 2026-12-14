@@ -1,0 +1,50 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/turntable.gd" id="turntable"]
+[ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(0, 3), Vector2i(0, 4), Vector2i(1, 4)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 0)])
+
+[sub_resource type="Resource" id="turntable"]
+script = ExtResource("turntable")
+id = &"turntable"
+pivot = Vector2i(2, 2)
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_vortex"
+board_size = Vector2i(5, 5)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+devices = Array[ExtResource("device")]([SubResource("turntable")])
+bake_hints = false
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("sky_step")
+paper = 0
+start = Vector2i(0, 4)
+direction = Vector2i(0, -1)
+prompt = "向上折，让一角入水"
+result_note = "整张纸一起转了四分之一圈"
+hold = 2.6
+
+[resource]
+script = ExtResource("data")
+id = "vortex"
+title = "潮汐漩涡"
+icon = ExtResource("icon")
+note = "纸角刚进入水域，整张相连的纸就会旋转四分之一圈。留在里面不会再转。"
+initial_prompt = "留意伸进漩涡的纸角"
+example = SubResource("example")
+steps = [SubResource("step0")]

@@ -1,0 +1,50 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/cutter.gd" id="cutter"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 1)])
+
+[sub_resource type="Resource" id="cutter"]
+script = ExtResource("cutter")
+id = &"cutter"
+cell = Vector2i(1, 0)
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_storm"
+board_size = Vector2i(4, 3)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+devices = Array[ExtResource("device")]([SubResource("cutter")])
+bake_hints = false
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("tutorial_step")
+paper = 0
+start = Vector2i(0, 1)
+direction = Vector2i(1, 0)
+prompt = "向右折，让纸角落入机关"
+result_note = "只有碰到机关的纸格消失了"
+hold = 1.6
+
+[resource]
+script = ExtResource("data")
+id = "storm"
+title = "碎纸雷云"
+icon = ExtResource("icon")
+note = "落到碎纸雷云上的那一格会消失。让多出的纸角落在这里。"
+initial_prompt = "找到多出来的纸角"
+example = SubResource("example")
+steps = [SubResource("step0")]

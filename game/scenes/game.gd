@@ -55,6 +55,7 @@ var overlay: ColorRect
 var overlay_actions: VBoxContainer
 var overlay_title: Label
 var overlay_note: Label
+var atlas := preload("res://atlas/book.gd").new()
 var tutorials := preload("res://tutorial/tutorial_manager.gd").new()
 var modal := ""
 var save_failed := false
@@ -75,6 +76,12 @@ func _ready() -> void:
 		session = loaded.session
 		selection = loaded.paper
 		layout_reset = loaded.get("layout_reset", false)
+	add_child(atlas)
+	atlas.guides = tutorials.guides
+	atlas.index.restore(store.path,completed_ids,levels[level_index].id if session!=null else "")
+	atlas.closed.connect(_close_atlas)
+	atlas.page_turned.connect(game_audio.play_cue.bind(&"settle"))
+	pixel_nodes.level_map.hud.atlas.pressed.connect(_open_atlas)
 	preferences.restore()
 	pixel_nodes.level_map.motion_enabled = preferences.motion
 	pixel_nodes.level_map.hud.set_muted(preferences.muted)
@@ -121,6 +128,8 @@ func _apply_safe_area() -> void:
 	pixel_nodes.level_map.apply_insets(insets)
 	PixelLayout.inset_dialog(pixel_nodes, insets)
 	tutorials.card.apply_insets(insets)
+	atlas.safe = insets
+	atlas._fit()
 
 
 func _select_level(index: int) -> void:
@@ -207,6 +216,7 @@ func _show_levels() -> void:
 	_close_dialog()
 	_set_page(levels_page)
 	var route = pixel_nodes.level_map
+	_update_book()
 	route.skip_intro()
 	var focus := _home_target()
 	var id: String = levels[focus].id
@@ -238,6 +248,7 @@ func _start_or_continue() -> void:
 func _resume_game(confirm := false) -> void:
 	_close_dialog()
 	pixel_nodes.toast.hide()
+	atlas.index.visit(levels[level_index].id)
 	var art = levels[level_index].art
 	pixel_nodes.background.visible = not art.has_scenery()
 	pixel_nodes.background.stretch_mode = TextureRect.STRETCH_TILE
@@ -371,9 +382,31 @@ func _pause() -> void:
 		["保存", _manual_save.bind(false)],
 		["保存并返回地图", _manual_save.bind(true)],
 	]
-	if not tutorials.available(levels[level_index], true).is_empty():
-		actions.insert(1, ["查看教学", _open_tutorial.bind(true)])
+	actions.insert(1, ["折纸图鉴", _open_atlas])
 	_show_dialog("pause", "已暂停", "已自动记录上一折。" if not save_failed else "自动保存未完成，请重试。", actions)
+
+
+func _update_book() -> void:
+	var hud = pixel_nodes.level_map.hud
+	hud.unseen = atlas.index.fresh()
+	hud.atlas.queue_redraw()
+
+
+func _open_atlas() -> void:
+	if animating or modal not in ["","pause"]: return
+	var playing := game_page.visible
+	overlay.hide()
+	modal = "atlas"
+	pixel_nodes.level_map.block_input(true)
+	atlas.index.theme_index = pixel_nodes.level_map.hud.action.chapter
+	atlas.open(levels[level_index] if playing else {},preferences.motion)
+
+
+func _close_atlas() -> void:
+	_update_book()
+	_close_dialog()
+	if game_page.visible:
+		_pause()
 
 
 func _manual_save(return_home: bool) -> void:
@@ -723,6 +756,8 @@ func _back(quit_from_home := false) -> void:
 	if animating:
 		return
 	match modal:
+		"atlas":
+			atlas.back()
 		"tutorial":
 			tutorials.close()
 		"result":

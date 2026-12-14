@@ -1,24 +1,63 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
-[ext_resource type="Resource" path="res://levels/forest/forest_005.tres" id="2"]
-[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="3"]
-[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://tutorial/blocked_step.gd" id="blocked_step"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 1), Vector2i(3, 1)])
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_bridge"
+board_size = Vector2i(4, 3)
+holes = Array[Vector2i]([Vector2i(2, 0)])
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+devices = Array[ExtResource("device")]([])
+bake_hints = false
 
 [sub_resource type="Resource" id="step0"]
-script = ExtResource("3")
+script = ExtResource("blocked_step")
 paper = 0
 start = Vector2i(1, 1)
+direction = Vector2i(1, 0)
+prompt = "向右折，看看哪里受阻"
+result_note = "纸边碰到了缺口"
+hold = 1.6
+
+[sub_resource type="Resource" id="step1"]
+script = ExtResource("tutorial_step")
+paper = 0
+start = Vector2i(0, 0)
 direction = Vector2i(0, 1)
-prompt = "把上面的纸折到桥面"
-result_note = "纸边和桥面一样宽了"
+prompt = "先把上面的纸角收起来"
+result_note = "现在可以从旁边通过了"
+hold = 1.6
+
+[sub_resource type="Resource" id="step2"]
+script = ExtResource("tutorial_step")
+paper = 0
+start = Vector2i(1, 1)
+direction = Vector2i(1, 0)
+prompt = "再向右折"
+result_note = "顺利通过"
+hold = 1.6
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("data")
 id = "bridge"
-title = "独木桥"
-icon = ExtResource("4")
-note = "缺口不能落纸，也不能跨过。把纸收窄，沿桥面折过去。"
-initial_prompt = "找一找连着两岸的桥面"
-example = ExtResource("2")
-steps = Array[ExtResource("3")]([SubResource("step0")])
+title = "棋盘缺口"
+icon = ExtResource("icon")
+note = "纸张不能跨过缺口。先把伸出的部分收起来，再从旁边通过。"
+initial_prompt = "试着直接向右折"
+example = SubResource("example")
+steps = [SubResource("step0"), SubResource("step1"), SubResource("step2")]

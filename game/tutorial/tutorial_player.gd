@@ -30,6 +30,7 @@ func prepare(data: Data) -> bool:
 		if clip.is_empty() or clip.length <= 0:
 			return false
 		clip.step = step
+		clip.first = clips.is_empty()
 		clips.append(clip)
 		duration += clip.length
 		state = clip.after
@@ -39,6 +40,12 @@ func prepare(data: Data) -> bool:
 
 func seek(board, seconds: float) -> void:
 	elapsed = fposmod(seconds, duration)
+	board.obstruction.clear()
+	board.selected = Rules.NONE
+	board.preview = {}
+	board.clear_push()
+	board.rotor.finish()
+	board.scissors.visible = false
 	var t := elapsed
 	board.paper_opacity = 1.0
 	for clip in clips:

@@ -1,34 +1,69 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
-[ext_resource type="Resource" path="res://levels/sky/sky_003.tres" id="2"]
-[ext_resource type="Script" path="res://tutorial/sky_step.gd" id="3"]
-[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/portal.gd" id="portal"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(4, 0), Vector2i(1, 2)])
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("sheet")
+id = &"p1"
+color = 1
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="portal"]
+script = ExtResource("portal")
+id = &"portal"
+entry = Vector2i(2, 1)
+exit = Vector2i(4, 0)
+owner = 1
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_carrier"
+board_size = Vector2i(5, 3)
+holes = Array[Vector2i]([Vector2i(3, 0), Vector2i(3, 2)])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1")])
+devices = Array[ExtResource("device")]([SubResource("portal")])
+bake_hints = false
 
 [sub_resource type="Resource" id="step0"]
-script = ExtResource("3")
+script = ExtResource("tutorial_step")
 paper = 1
-start = Vector2i(2, 1)
+start = Vector2i(2, 0)
 direction = Vector2i(-1, 0)
 prompt = "向左折橙纸，移动入口"
 result_note = "入口跟来了，出口留在原地"
-hold = 2.6
+hold = 1.6
 
 [sub_resource type="Resource" id="step1"]
-script = ExtResource("3")
+script = ExtResource("tutorial_step")
 paper = 0
 start = Vector2i(0, 1)
 direction = Vector2i(1, 0)
-prompt = "向右折，让青纸碰到入口"
-result_note = "青纸穿过星门，橙纸留在这里"
-hold = 2.6
+prompt = "把青纸折进入口"
+result_note = "青纸穿门，橙纸留在原地"
+hold = 1.6
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("data")
 id = "carrier"
 title = "随行星门"
-icon = ExtResource("4")
-note = "入口跟着橙纸移动。把另一张纸折到入口上，它才会穿过星门。"
+icon = ExtResource("icon")
+note = "入口随带星门的纸移动。把另一张纸折到入口上，才能穿过星门。"
 initial_prompt = "看看橙纸上的入口"
-example = ExtResource("2")
-steps = Array[ExtResource("3")]([SubResource("step0"), SubResource("step1")])
+example = SubResource("example")
+steps = [SubResource("step0"), SubResource("step1")]

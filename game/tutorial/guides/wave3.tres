@@ -1,0 +1,52 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/wave.gd" id="wave"]
+[ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(4, 0), Vector2i(4, 1)])
+
+[sub_resource type="Resource" id="wave"]
+script = ExtResource("wave")
+id = &"wave"
+cell = Vector2i(1, 0)
+direction = Vector2i(1, 0)
+grade = 3
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_wave3"
+board_size = Vector2i(6, 3)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+devices = Array[ExtResource("device")]([SubResource("wave")])
+bake_hints = false
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("sky_step")
+paper = 0
+start = Vector2i(0, 1)
+direction = Vector2i(1, 0)
+prompt = "把纸角折到箭头上"
+result_note = "整张纸向右移动了 3 格"
+hold = 2.6
+
+[resource]
+script = ExtResource("data")
+id = "wave3"
+title = "海浪"
+icon = ExtResource("icon")
+note = "箭头指向移动方向，圆点表示最多推几格。整张相连的纸一起移动，遇墙会提前停下。"
+initial_prompt = "3 个圆点，最多推 3 格"
+example = SubResource("example")
+steps = [SubResource("step0")]

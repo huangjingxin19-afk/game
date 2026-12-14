@@ -63,7 +63,7 @@ func render_fold(step, clip: Dictionary, t: float, caption_override := "") -> vo
 		state = clip.before
 		if t < 0.8:
 			glow = sin(PI*t/0.8)
-			note = player.guide.initial_prompt
+			note = player.guide.initial_prompt if clip.first else step.prompt
 	elif t < 2.9:
 		state = clip.during
 		animation = clip.fold
@@ -78,7 +78,7 @@ func render_fold(step, clip: Dictionary, t: float, caption_override := "") -> vo
 			state = clip.fold.landed
 			vine.active = clip.fold.steps.back().indices
 			vine.phase = (t-2.9)/0.86
-		note = step.result_note
+		note = step.prompt if vine.active else step.result_note
 		won = clip.fold.clear
 	if switch_layer and t < 0.8:
 		pointer_at = step.start

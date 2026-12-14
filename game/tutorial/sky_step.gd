@@ -13,10 +13,7 @@ func prepare(before: Dictionary, goals: Array) -> Dictionary:
 		fold.new_matches = []
 		fold.clear = false
 	if fold.has("wave"):
-		var w: Dictionary = before.wave
 		var push := Push.new()
-		push.prepare_plan(fold.landed, "sky", w.cell, w.direction, w.grade, fold.wave)
-		push.paused = true
 		clip.push = push
 	return clip
 
@@ -24,10 +21,15 @@ func prepare(before: Dictionary, goals: Array) -> Dictionary:
 func render(board, clip: Dictionary, time: float) -> void:
 	board.clear_push()
 	board.rotor.finish()
-	board.render_fold(self, clip, time)
+	var t := time - 2.9
+	if clip.has("push") and clip.push.flow == null:
+		var w: Dictionary = clip.before.wave
+		clip.push.prepare_plan(clip.fold.landed,board.stage_art.id,w.cell,w.direction,w.grade,clip.fold.wave)
+		clip.push.paused = true
+	var moving: bool = t >= 0 and ((clip.has("push") and t*1.6 < clip.push.flow.duration()) or (clip.fold.has("turn") and t < (1.06 if clip.before.turntable.button.x>=0 else 0.90)))
+	board.render_fold(self, clip, time, prompt if moving else "")
 	if time < 2.9:
 		return
-	var t := time - 2.9
 	if clip.fold.has("turn"):
 		board.rotor.start(clip.fold.turn)
 		if t < board.rotor.duration():

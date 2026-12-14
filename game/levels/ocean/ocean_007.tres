@@ -37,3 +37,4 @@ hint = "下端碰到短墙，整片纸就会停下。先把青纸向下折。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
 devices = Array[ExtResource("dev")]([SubResource("wall"), SubResource("wave")])
+tutorial_ids = Array[String](["reef"])

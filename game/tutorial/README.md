@@ -1,10 +1,10 @@
 # 自动演示教学
 
-基础教学沿用用户提供的道具引导模块的弹窗和分段演示方式，将内容、播放器和阅读进度分开。森林章有七项教学，依次在第 1、3、4、5、6、7、8 关演示折纸、双色目标、倒木、缺口、裁剪、切层和压板。初次进入对应关卡时展示，未关闭就退出会再次出现。在暂停菜单选择「查看教学」可从头重播，关闭后回到暂停。
+基础教学沿用用户提供的道具引导模块的弹窗和分段演示方式，将内容、播放器和阅读进度分开。森林章有七项教学，依次在第 1、3、4、5、6、7、8 关演示折纸、双色目标、倒木、缺口、裁剪、切层和压板。初次进入对应关卡时展示，未关闭就退出会再次出现。浅海章在第 11、13、16、17 关展示，天空章在第 21、22、23、24、27 关展示。可从地图左下角或暂停菜单打开「折纸图鉴」。
 
 ## 增加教学
 
-1. 用 Godot 复制 guides/fold_goal.tres，修改永久 id、标题、图标、说明、initial_prompt。example 可以引用正式关卡资源，也可以使用独立示例。编辑前核对资源是否共享。
+1. 用 Godot 复制 guides/fold_goal.tres，修改永久 id、标题、图标、说明、initial_prompt。example 使用内嵌的独立示例，避免透露正式关卡解法。
 2. 在 example 指定 LevelData。坐标从零开始，先列后行。独立示例不登记到正式章节。为每次折叠配置 paper、start、direction、prompt、result_note 和结果停留秒数 hold。
 3. 在 catalog.tres 的 guides 数组加入新资源。在相关正式关卡的 tutorial_ids 数组中按顺序填入对应的教学 ID。多关可引用同一 ID，首次阅读后不再自动弹出。未知 ID 会被跳过。
 4. require_win 为真时，末步必须满足真实过关条件。普通机关讲解可关闭该选项。教学播放无循环音效。演示依次展示目标、手势、翻折、反馈和复位，不会提交玩家操作。
@@ -12,7 +12,13 @@
 
 ## 扩展特殊步骤
 
-普通折叠直接复用 TutorialStep。特殊动作可继承 tutorial_step.gd，重写 prepare(before, goals) 和 render(board, clip, time)。前者不改输入，返回包含 after 和 length 的字典，拒绝时返回空字典。后者按片段内时间绘制，须支持跳转、重复和复位。多步使用前一步 after，播放器在正式显示前预检全部步骤。剪刀结算、碰墙回弹、海浪等尚需专用步骤。
+普通折叠直接复用 TutorialStep。特殊动作可继承 tutorial_step.gd，重写 prepare(before, goals) 和 render(board, clip, time)。前者不改输入，返回包含 after 和 length 的字典，拒绝时返回空字典。后者按片段内时间绘制，须支持跳转、重复和复位。多步使用前一步 after，播放器在正式显示前预检全部步骤。螃蟹剪使用 crab_step，阻挡示例使用 blocked_step，风浪和转盘使用 sky_step。
+
+## 图鉴
+
+在 atlas/index.gd 的 ITEMS 添加条目，SKINS 注册教学 ID、主题序号和首次遇到的关卡 ID。规则相同的外观共用一个条目，未上线的外观留空关卡 ID。EXTRAS 可为已开放的外观添加多个示例，每个示例可单独指定开放关卡。图标绘制见 atlas/stamp.gd。暂停时按关卡主题选中外观，底部可直达相关条目。
+
+图鉴按玩法计数，章节印章统计该主题已上线的外观。访问和查看记录保存在存档旁的 .atlas.cfg 文件，兼容旧存档的已完成关卡和当前对局。图鉴的查看记录与自动教学互不影响。
 
 ## 已读记录和测试
 
@@ -20,6 +26,7 @@
 
 ~~~sh
 godot --path game res://tests/tutorial_lab.tscn
+godot --path game --resolution 430x820 --fixed-fps 30 --script res://tests/atlas_check.gd -- --capture
 godot --headless --path game --script res://tests/tutorial_check.gd
 godot --path game --resolution 430x820 --fixed-fps 24 --script res://tests/tutorial_check.gd -- --capture=D:/test/.runtime/guide-capture
 ~~~

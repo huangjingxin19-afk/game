@@ -2,20 +2,34 @@
 
 [ext_resource type="Script" path="res://tutorial/tutorial_catalog.gd" id="1"]
 [ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="2"]
-[ext_resource type="Resource" path="res://tutorial/guides/fold_goal.tres" id="3"]
+[ext_resource type="Resource" path="res://tutorial/guides/fold_goal.tres" id="fold_goal"]
+[ext_resource type="Resource" path="res://tutorial/guides/crab.tres" id="crab"]
 [ext_resource type="Resource" path="res://tutorial/guides/colors.tres" id="colors"]
+[ext_resource type="Resource" path="res://tutorial/guides/overlap.tres" id="overlap"]
+[ext_resource type="Resource" path="res://tutorial/guides/layers.tres" id="layers"]
+[ext_resource type="Resource" path="res://tutorial/guides/helper.tres" id="helper"]
+[ext_resource type="Resource" path="res://tutorial/guides/vine.tres" id="vine"]
 [ext_resource type="Resource" path="res://tutorial/guides/log.tres" id="log"]
 [ext_resource type="Resource" path="res://tutorial/guides/bridge.tres" id="bridge"]
+[ext_resource type="Resource" path="res://tutorial/guides/cliff.tres" id="cliff"]
 [ext_resource type="Resource" path="res://tutorial/guides/clip.tres" id="clip"]
-[ext_resource type="Resource" path="res://tutorial/guides/layers.tres" id="layers"]
-[ext_resource type="Resource" path="res://tutorial/guides/vine.tres" id="vine"]
-
-[ext_resource type="Resource" path="res://tutorial/guides/crab.tres" id="crab"]
-
-[ext_resource type="Resource" path="res://tutorial/guides/star.tres" id="star"]
-[ext_resource type="Resource" path="res://tutorial/guides/carrier.tres" id="carrier"]
+[ext_resource type="Resource" path="res://tutorial/guides/storm.tres" id="storm"]
+[ext_resource type="Resource" path="res://tutorial/guides/shell.tres" id="shell"]
+[ext_resource type="Resource" path="res://tutorial/guides/vortex.tres" id="vortex"]
+[ext_resource type="Resource" path="res://tutorial/guides/wave.tres" id="wave"]
+[ext_resource type="Resource" path="res://tutorial/guides/wave2.tres" id="wave2"]
+[ext_resource type="Resource" path="res://tutorial/guides/wave3.tres" id="wave3"]
 [ext_resource type="Resource" path="res://tutorial/guides/gust.tres" id="gust"]
+[ext_resource type="Resource" path="res://tutorial/guides/reef.tres" id="reef"]
+[ext_resource type="Resource" path="res://tutorial/guides/cutwall.tres" id="cutwall"]
+[ext_resource type="Resource" path="res://tutorial/guides/split.tres" id="split"]
+[ext_resource type="Resource" path="res://tutorial/guides/star.tres" id="star"]
+[ext_resource type="Resource" path="res://tutorial/guides/distant.tres" id="distant"]
+[ext_resource type="Resource" path="res://tutorial/guides/carrier.tres" id="carrier"]
 [ext_resource type="Resource" path="res://tutorial/guides/wheel.tres" id="wheel"]
+[ext_resource type="Resource" path="res://tutorial/guides/ride.tres" id="ride"]
+
+[ext_resource type="Resource" path="res://tutorial/guides/reef_wall.tres" id="reef_wall"]
 [resource]
 script = ExtResource("1")
-guides = Array[ExtResource("2")]([ExtResource("3"), ExtResource("colors"), ExtResource("log"), ExtResource("bridge"), ExtResource("clip"), ExtResource("layers"), ExtResource("vine"), ExtResource("crab"), ExtResource("star"), ExtResource("carrier"), ExtResource("gust"), ExtResource("wheel")])
+guides = Array[ExtResource("2")]([ExtResource("fold_goal"), ExtResource("crab"), ExtResource("colors"), ExtResource("overlap"), ExtResource("layers"), ExtResource("helper"), ExtResource("vine"), ExtResource("log"), ExtResource("bridge"), ExtResource("cliff"), ExtResource("clip"), ExtResource("storm"), ExtResource("shell"), ExtResource("vortex"), ExtResource("wave"), ExtResource("wave2"), ExtResource("wave3"), ExtResource("gust"), ExtResource("reef"), ExtResource("cutwall"), ExtResource("split"), ExtResource("star"), ExtResource("distant"), ExtResource("carrier"), ExtResource("wheel"), ExtResource("ride"), ExtResource("reef_wall")])

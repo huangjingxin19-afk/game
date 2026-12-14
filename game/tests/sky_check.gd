@@ -125,7 +125,7 @@ func run() -> void:
 			game._next()
 		expect(game.level_index==i,"next sky level")
 		await process_frame
-		if i in [20,22,23,26]:
+		if i in [20,21,22,23,26]:
 			expect(game.modal=="tutorial",l.id+" tutorial")
 			if game.modal=="tutorial":
 				var demo = game.tutorials.card.demo
@@ -137,9 +137,10 @@ func run() -> void:
 						await capture(l.id+"-tutorial")
 				game.tutorials.close()
 				game._pause()
-				game._open_tutorial(true)
-				expect(game.modal == "tutorial" and game.tutorials.replay, "pause replay")
-				game.tutorials.close()
+				game._open_atlas()
+				game.atlas.open_related(game.atlas.index.relevant.front())
+				expect(game.modal == "atlas" and game.atlas.demo.player.guide.id==l.tutorial_ids[0], "pause replay")
+				game.atlas.dismiss()
 				game._close_dialog()
 				game._refresh()
 				expect(game.tutorials.available(l,false).is_empty() and game.tutorials.available(l,true).size()==1,"replay")
@@ -221,7 +222,7 @@ func run() -> void:
 	OS.delay_msec(150)
 	game.queue_free()
 	await process_frame
-	for suffix in ["",".tmp",".bak"]:
+	for suffix in ["",".tmp",".bak",".atlas.cfg"]:
 		if FileAccess.file_exists(path+suffix):
 			DirAccess.remove_absolute(path+suffix)
 	print("Sky checks ",checks," failures ",failures)

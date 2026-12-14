@@ -1,0 +1,58 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/scissors.gd" id="scissors"]
+[ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
+[ext_resource type="Script" path="res://tutorial/crab_step.gd" id="crab_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 1)])
+
+[sub_resource type="Resource" id="scissors"]
+script = ExtResource("scissors")
+id = &"scissors"
+start = Vector2i(2, 2)
+direction = Vector2i(1, 0)
+
+[sub_resource type="Resource" id="wall"]
+script = ExtResource("wall")
+id = &"wall"
+start = Vector2i(4, 2)
+end = Vector2i(4, 3)
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_cutwall"
+board_size = Vector2i(5, 4)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+devices = Array[ExtResource("device")]([SubResource("scissors"), SubResource("wall")])
+bake_hints = false
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("crab_step")
+paper = 0
+start = Vector2i(0, 1)
+direction = Vector2i(1, 0)
+prompt = "向右折，看看红线在哪里停"
+result_note = "左边没剪开，纸仍然相连"
+hold = 5.4
+
+[resource]
+script = ExtResource("data")
+id = "cutwall"
+title = "礁石挡剪"
+icon = ExtResource("icon")
+note = "螃蟹碰到墙头就停。如果还有一段没剪开，整张纸仍然相连。"
+initial_prompt = "看看剪线旁的礁石"
+example = SubResource("example")
+steps = [SubResource("step0")]

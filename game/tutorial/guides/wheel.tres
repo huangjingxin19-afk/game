@@ -1,34 +1,88 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
-[ext_resource type="Resource" path="res://levels/sky/sky_007.tres" id="2"]
-[ext_resource type="Script" path="res://tutorial/sky_step.gd" id="3"]
-[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/turntable.gd" id="turntable"]
+[ext_resource type="Script" path="res://tutorial/blocked_step.gd" id="blocked_step"]
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
+[ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(2, 0), Vector2i(3, 0), Vector2i(3, 1), Vector2i(4, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(5, 2), Vector2i(5, 1), Vector2i(4, 1)])
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("sheet")
+id = &"p1"
+color = 1
+cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(0, 3), Vector2i(1, 3)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="turntable"]
+script = ExtResource("turntable")
+id = &"turntable"
+pivot = Vector2i(4, 1)
+button = Vector2i(1, 2)
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("base")
+id = "demo_wheel"
+board_size = Vector2i(6, 4)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1")])
+devices = Array[ExtResource("device")]([SubResource("turntable")])
+bake_hints = false
 
 [sub_resource type="Resource" id="step0"]
-script = ExtResource("3")
+script = ExtResource("blocked_step")
 paper = 1
-start = Vector2i(0, 3)
+start = Vector2i(0, 2)
 direction = Vector2i(1, 0)
-prompt = "向右折橙纸，压住云朵"
-result_note = "纸轮顺时针转了四分之一圈"
-hold = 2.6
+prompt = "试着按下云朵"
+result_note = "这部分纸还在风车外"
+hold = 1.6
 
 [sub_resource type="Resource" id="step1"]
-script = ExtResource("3")
+script = ExtResource("tutorial_step")
+paper = 0
+start = Vector2i(2, 0)
+direction = Vector2i(1, 0)
+prompt = "先收回伸出的纸角"
+result_note = "整张纸都在云边内了"
+hold = 1.6
+
+[sub_resource type="Resource" id="step2"]
+script = ExtResource("sky_step")
 paper = 1
-start = Vector2i(1, 3)
+start = Vector2i(0, 2)
+direction = Vector2i(1, 0)
+prompt = "按下云朵"
+result_note = "纸轮转了四分之一圈"
+hold = 2.6
+
+[sub_resource type="Resource" id="step3"]
+script = ExtResource("sky_step")
+paper = 1
+start = Vector2i(1, 2)
 direction = Vector2i(0, 1)
-prompt = "向下折，让云朵弹起"
-result_note = "再转一次，一共转了半圈"
+prompt = "让云朵弹起"
+result_note = "两次共转了半圈"
 hold = 2.6
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("data")
 id = "wheel"
 title = "风之纸轮"
-icon = ExtResource("4")
-note = "把纸完整收进纸轮。压下云朵转四分之一圈，松开再沿同一方向转一次。"
-initial_prompt = "找到纸轮旁的云朵"
-example = ExtResource("2")
-steps = Array[ExtResource("3")]([SubResource("step0"), SubResource("step1")])
+icon = ExtResource("icon")
+note = "纸要完整收进云边内。压下云朵旋转四分之一圈，松开再向同一方向转一次。"
+initial_prompt = "看清云边围出的九格"
+example = SubResource("example")
+steps = [SubResource("step0"), SubResource("step1"), SubResource("step2"), SubResource("step3")]
