@@ -15,6 +15,13 @@ const MUSIC_VOLUME := -18.0
 const RESULT_MUSIC_VOLUME := -27.0
 const SFX_POOL_SIZE := 8
 const EFFECTS := {
+	&"atlas_tab": [preload("res://assets/fold_audio/atlas_tab.wav"), -14.0],
+	&"atlas_new": [preload("res://assets/fold_audio/atlas_new.wav"), -16.0],
+	&"atlas_stamp": [preload("res://assets/fold_audio/atlas_stamp.wav"), -13.0],
+	&"atlas_complete": [preload("res://assets/fold_audio/atlas_complete.wav"), -17.0],
+	&"chapter_unlock": [preload("res://assets/fold_audio/chapter_unlock.wav"), -16.0],
+	&"final_paper": [preload("res://assets/fold_audio/final_paper.wav"), -9.0],
+	&"guide_speed": [preload("res://assets/fold_audio/guide_speed.wav"), -14.0],
 	&"paper_crease": [preload("res://assets/fold_audio/paper_crease.wav"), -11.0],
 	&"paper_overlap": [preload("res://assets/fold_audio/paper_overlap.wav"), -11.0],
 	&"paper_stack_fold": [preload("res://assets/fold_audio/paper_stack_fold.wav"), -11.0],
@@ -81,6 +88,9 @@ var map_audio := MapAudio.new()
 var music := AudioStreamPlayer.new()
 var outgoing := AudioStreamPlayer.new()
 var ending := AudioStreamPlayer.new()
+var accent := AudioStreamPlayer.new()
+var accent_id := &""
+const SPEED_PITCH := {0.5: 0.89, 1.0: 1.0, 1.5: 1.09, 2.0: 1.18}
 var transition: Tween
 var effects: Array[AudioStreamPlayer] = []
 var drag := AudioStreamPlayer.new()
@@ -93,6 +103,9 @@ var music_fade: Tween
 
 func _ready() -> void:
 	add_child(map_audio)
+	accent.bus = &"SFX"
+	accent.finished.connect(_accent_finished)
+	add_child(accent)
 	drag.stream = preload("res://assets/fold_audio/paper_drag.wav")
 	drag.bus = &"SFX"
 	add_child(drag)
@@ -118,6 +131,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	accent.stop()
 	drag.stop()
 	map_audio.stop()
 	music.stop()
@@ -151,6 +165,8 @@ func skip_intro() -> void:
 
 
 func switch_music(track: AudioStream) -> void:
+	accent.stop()
+	accent_id = &""
 	if track != MAP_MUSIC:
 		map_audio.stop()
 	if music.playing and music.stream == track:
@@ -183,6 +199,8 @@ func play_result(last: bool, chapter_end: bool, chapter: String) -> void:
 		return
 	ending.stream = FINALE if last else CHAPTER_MUSIC.get(chapter, CHAPTER)
 	ending.play()
+	if last and chapter == "sky":
+		play_cue(&"final_paper")
 	cue_played.emit(&"all_clear" if last else &"chapter_clear")
 
 
@@ -204,6 +222,9 @@ func set_music(enabled: bool) -> void:
 func duck_music(enabled: bool) -> void:
 	if not enabled:
 		ending.stop()
+		if accent_id == &"final_paper":
+			accent.stop()
+			accent_id = &""
 	if ducked == enabled:
 		return
 	ducked = enabled
@@ -242,7 +263,50 @@ func end_drag(rebound := false) -> void:
 		play_cue(&"paper_rebound")
 
 
+func play_speed(rate: float) -> void:
+	_play_effect(&"guide_speed", SPEED_PITCH.get(rate, 1.0))
+
+
+func _album_mix(quiet: bool) -> void:
+	if not music.playing:
+		return
+	if music_fade and music_fade.is_valid():
+		music_fade.kill()
+	var normal := MapAudio.MELODY if music.stream == MAP_MUSIC else db_to_linear(MUSIC_VOLUME)
+	music_fade = create_tween()
+	music_fade.tween_property(music, "volume_linear", normal * (0.2 if quiet else 1.0), 0.28)
+
+
+func stop_album_reward() -> void:
+	if accent_id in [&"atlas_stamp", &"atlas_complete"]:
+		accent.stop()
+		accent_id = &""
+		_album_mix(false)
+
+
+func _accent_finished() -> void:
+	if accent_id == &"atlas_stamp":
+		play_cue(&"atlas_complete")
+	else:
+		if accent_id == &"atlas_complete":
+			_album_mix(false)
+		accent_id = &""
+
+
 func play_cue(cue: StringName) -> void:
+	if cue in [&"atlas_stamp", &"atlas_complete", &"final_paper", &"chapter_unlock"]:
+		if cue == &"atlas_stamp":
+			_album_mix(true)
+		accent_id = cue
+		accent.stream = EFFECTS[cue][0]
+		accent.volume_db = EFFECTS[cue][1]
+		accent.play()
+		cue_played.emit(cue)
+		return
+	_play_effect(cue, 1.0)
+
+
+func _play_effect(cue: StringName, pitch: float) -> void:
 	if cue not in EFFECTS and cue not in cutter_streams:
 		if not String(cue).begins_with("cut_"):
 			push_error("Unknown sound: " + str(cue))
@@ -259,6 +323,7 @@ func play_cue(cue: StringName) -> void:
 	next_effect = (slot + 1) % effects.size()
 	player.stop()
 	player.stream = cutter_streams.get(cue, settings[0])
+	player.pitch_scale = pitch
 	player.volume_db = settings[1]
 	player.play()
 	cue_played.emit(cue)
@@ -270,5 +335,6 @@ func suspend_playback(suspended: bool) -> void:
 	music.stream_paused = suspended
 	outgoing.stream_paused = suspended
 	ending.stream_paused = suspended
+	accent.stream_paused = suspended
 	for player in effects:
 		player.stream_paused = suspended

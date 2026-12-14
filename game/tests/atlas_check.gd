@@ -51,6 +51,29 @@ func run() -> void:
 	expect(game.modal=="atlas" and book.visible,"map button")
 	await snap("new")
 	game._back()
+	var cues := []
+	game.game_audio.cue_played.connect(func(cue): cues.append(cue))
+	for i in 8:
+		book.index.visit(game.levels[i].id)
+	book.index.restore(path, {}, "")
+	game._open_atlas()
+	await create_timer(0.5, true, false, true).timeout
+	expect(cues == [&"atlas_stamp", &"atlas_complete"], "collection chime follows the stamp")
+	book.dismiss()
+	book.index.restore(path, {}, "")
+	cues.clear()
+	game._open_atlas()
+	expect(cues == [&"ui_guide_open"], "no duplicate stamp after restore")
+	cues.clear()
+	book.directory(1)
+	book.directory(1)
+	expect(cues == [&"atlas_tab"], "one tab sound without page turn")
+	cues.clear()
+	book.detail("墙壁",Index.SKINS["墙壁"][0])
+	book.back()
+	book.detail("墙壁",Index.SKINS["墙壁"][0])
+	expect(cues == [&"atlas_new", &"ui_guide_page", &"ui_guide_page"], "only first view plays discovery")
+	book.dismiss()
 	for level in game.levels:
 		game.completed_ids[level.id] = true
 	book.index.restore(path,game.completed_ids,"")
@@ -91,8 +114,10 @@ func run() -> void:
 	expect(book.demo.playback_rate==1.0,"default speed")
 	for i in [2,3,0,1,2,3]:
 		var rate: float = [0.5,1.0,1.5,2.0][i]
+		cues.clear()
 		click(book.speed_button)
 		await process_frame
+		expect(cues == [&"guide_speed"], "one sound per rate change")
 		expect(book.paused and book.demo.player.elapsed==elapsed,"speed preserves pause and position")
 		expect(book.demo.playback_rate==rate and game.tutorials.card.demo.playback_rate==rate,"shared rate")
 		expect(book.speed_button.text.ends_with(str(rate).trim_suffix(".0")+"×") and game.tutorials.card.speed.buttons[i].button_pressed,"selection")

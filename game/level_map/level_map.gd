@@ -249,7 +249,8 @@ func _process(delta: float) -> void:
 		var previous := hero.elapsed
 		hero.elapsed = minf(1,hero.elapsed+delta/0.85)
 		if hero.elapsed == 1.0:
-			sound_cue.emit(&"ui_unlock")
+			var first: bool = progress.slots[progress.active].get("chapter_number", 0) == 1
+			sound_cue.emit(&"chapter_unlock" if first else &"ui_unlock")
 		elif previous < 0.4 and hero.elapsed >= 0.4:
 			sound_cue.emit(&"map_step")
 		stage.queue_redraw()

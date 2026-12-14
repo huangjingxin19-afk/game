@@ -286,9 +286,9 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 			else:
 				cues.clear()
 				_click_button(game.overlay_actions.get_child(0))
-				_expect(cues == [&"confirm"] and game.game_audio.music.stream == game.levels[index].art.music and game.game_audio.music.stream.loop,
-					"Next level plays the chapter theme")
 				var same: bool = game.levels[index-1].chapter_id == game.levels[index].chapter_id
+				_expect(cues == [&"confirm" if same else &"chapter_unlock"] and game.game_audio.music.stream == game.levels[index].art.music and game.game_audio.music.stream.loop,
+					"Next level plays the chapter theme")
 				_expect((game.game_audio.music.get_stream_playback() == music_playback) == same, "Only change music across chapters")
 				music_playback = game.game_audio.music.get_stream_playback()
 		await process_frame
@@ -345,6 +345,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 					reward = &"chapter_clear"
 					var path_end := "clear_%s.wav" % game.levels[index].chapter_id
 					_expect(game.game_audio.ending.playing and game.game_audio.ending.stream.resource_path.ends_with(path_end), "Unique chapter ending")
+				_expect(cues.count(&"final_paper") == int(reward == &"all_clear"), "Paper drift only on final win")
 				_expect(cues.count(reward) == 1 and cues.count(&"goal") == 0 and cues.back() == reward,
 					"A winning fold plays its fanfare once, after the landing effects")
 		_expect(game.session.won(), "Screen route clears level %d" % (index + 1))

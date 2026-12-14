@@ -39,6 +39,7 @@ const NOTES := {
 }
 var visited := {}
 var seen := {}
+var pending_stamps := {}
 var path := ""
 var relevant := []
 var theme_index := 0
@@ -48,10 +49,12 @@ func restore(save_path: String, completed: Dictionary, current_id: String) -> vo
 	path = save_path+".atlas.cfg"
 	visited = {}
 	seen = {}
+	pending_stamps = {}
 	var data := ConfigFile.new()
 	if data.load(path)==OK:
 		seen = data.get_value("atlas","seen",{})
 		visited = data.get_value("atlas","visited",{})
+		pending_stamps = data.get_value("atlas","pending_stamps",{})
 	visited.merge(completed)
 	if current_id != "":
 		visited[current_id] = true
@@ -61,14 +64,31 @@ func _save() -> void:
 	var data := ConfigFile.new()
 	data.set_value("atlas","seen",seen)
 	data.set_value("atlas","visited",visited)
+	data.set_value("atlas","pending_stamps",pending_stamps)
 	if data.save(path)!=OK:
 		push_warning("图鉴阅读记录未保存")
 
 
 func visit(id: String) -> void:
 	if not visited.has(id):
+		# Only newly completed collections earn a sound. Restoring old progress is silent.
+		var before := []
+		for theme in THEMES.size():
+			before.append(stamp(theme))
 		visited[id] = true
+		for theme in THEMES.size():
+			if not before[theme] and stamp(theme):
+				pending_stamps[theme] = true
 		_save()
+
+
+func take_stamps() -> bool:
+	if pending_stamps.is_empty():
+		return false
+	# All three badges appear together on the directory page.
+	pending_stamps.clear()
+	_save()
+	return true
 
 
 func unlocked(skin: Array) -> bool:

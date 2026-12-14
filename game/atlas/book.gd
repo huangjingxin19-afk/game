@@ -1,6 +1,6 @@
 extends ColorRect
 signal closed
-signal page_turned
+signal sound_cue(cue: StringName)
 const Index = preload("index.gd")
 const UI = preload("res://ui_pixel/components/pixel_ui.gd")
 const Stamp = preload("stamp.gd")
@@ -125,7 +125,7 @@ func _speed_text() -> String:
 	return "倍速 "+str(demo.playback_rate).trim_suffix(".0")+"×"
 
 
-func _reset(turn := true) -> void:
+func _reset(turn := true, cue := &"ui_guide_page") -> void:
 	demo.stop()
 	for n in content.get_children():
 		content.remove_child(n)
@@ -134,7 +134,7 @@ func _reset(turn := true) -> void:
 	entries.clear()
 	tabs.clear()
 	if turn:
-		page_turned.emit()
+		sound_cue.emit(cue)
 	flip = 0.0 if turn and motion else 1.0
 	book_fold.queue_redraw()
 
@@ -224,7 +224,9 @@ func dismiss() -> void:
 
 
 func directory(section: int,turn:=true) -> void:
-	_reset(turn)
+	if turn and item == "" and tab == section:
+		return
+	_reset(turn, &"atlas_tab" if item == "" else &"ui_guide_page")
 	item = ""
 	tab = section
 	_label("折纸图鉴",74,13,246,40,26)
@@ -307,7 +309,7 @@ func detail(key: String, choice: Array) -> void:
 	var player := Player.new()
 	if not player.prepare(guide):
 		return
-	_reset()
+	_reset(true, &"atlas_new" if index.skin_fresh(id) else &"ui_guide_page")
 	item = key
 	skin = choice
 	index.viewed(id)

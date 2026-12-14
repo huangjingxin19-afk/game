@@ -83,13 +83,14 @@ func _ready() -> void:
 	atlas.guides = tutorials.guides
 	atlas.index.restore(store.path,completed_ids,levels[level_index].id if session!=null else "")
 	atlas.closed.connect(_close_atlas)
-	atlas.page_turned.connect(game_audio.play_cue.bind(&"ui_guide_page"))
+	atlas.sound_cue.connect(game_audio.play_cue)
 	pixel_nodes.level_map.sound_cue.connect(game_audio.play_cue)
 	pixel_nodes.level_map.intro_started.connect(game_audio.start_intro)
 	pixel_nodes.level_map.intro_skipped.connect(game_audio.skip_intro)
 	pixel_nodes.level_map.chapter_changed.connect(game_audio.map_audio.change_chapter)
 	pixel_nodes.level_map.hud.atlas.pressed.connect(_open_atlas)
 	preferences.restore()
+	preferences.demo_speed_changed.connect(game_audio.play_speed)
 	atlas.bind_settings(preferences)
 	tutorials.card.speed.bind_settings(preferences,tutorials.card.demo)
 	pixel_nodes.level_map.motion_enabled = preferences.motion
@@ -163,6 +164,7 @@ func _unlocked(index: int) -> bool:
 func _open_level(index: int, confirm := false) -> void:
 	if not _unlocked(index):
 		return
+	var chapter_unlock: bool = map_unlock and modal == "result" and index == level_index + 1 and levels[index].chapter_id != levels[level_index].chapter_id
 	_clear_hint()
 	layout_reset = false
 	map_unlock = false
@@ -171,7 +173,7 @@ func _open_level(index: int, confirm := false) -> void:
 	playback.cancel(board, session.state)
 	selection = Rules.AUTO
 	_persist()
-	_resume_game(confirm)
+	_resume_game(confirm, chapter_unlock)
 	var level := levels[index]
 	if modal == "" and not completed_ids.has(level.id) and level.get("intro","") != "":
 		_notify_player(level.intro)
@@ -260,7 +262,7 @@ func _start_or_continue() -> void:
 	_select_level(_home_target())
 
 
-func _resume_game(confirm := false) -> void:
+func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	if modal == "pause":
 		game_audio.play_cue(&"ui_pause_close")
 	last_block = ""
@@ -277,7 +279,9 @@ func _resume_game(confirm := false) -> void:
 	coach.begin(levels[level_index].id)
 	_cancel()
 	_refresh()
-	if confirm:
+	if chapter_unlock:
+		game_audio.play_cue(&"chapter_unlock")
+	elif confirm:
 		game_audio.play_cue(&"confirm")
 	if session.won():
 		_show_result()
@@ -419,7 +423,10 @@ func _open_atlas() -> void:
 	if animating or modal not in ["","pause"]: return
 	var playing := game_page.visible
 	overlay.hide()
-	game_audio.play_cue(&"ui_guide_open")
+	if atlas.index.take_stamps():
+		game_audio.play_cue(&"atlas_stamp")
+	else:
+		game_audio.play_cue(&"ui_guide_open")
 	modal = "atlas"
 	pixel_nodes.level_map.block_input(true)
 	atlas.index.theme_index = pixel_nodes.level_map.hud.action.chapter
@@ -427,6 +434,7 @@ func _open_atlas() -> void:
 
 
 func _close_atlas() -> void:
+	game_audio.stop_album_reward()
 	game_audio.play_cue(&"ui_guide_close")
 	_update_book()
 	_close_dialog()
