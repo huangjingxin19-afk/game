@@ -255,7 +255,7 @@ func _set_page(page: VBoxContainer) -> void:
 		pixel_nodes.background.texture = PixelUI.texture("decor/background_tile.png")
 	for column in [levels_page, game_page]:
 		column.visible = column == page
-	game_audio.switch_music(levels[level_index].art.music if page == game_page else GameAudio.MAP_MUSIC)
+	game_audio.switch_music(levels[level_index].get("music", levels[level_index].art.music) if page == game_page else GameAudio.MAP_MUSIC)
 
 
 func _start_or_continue() -> void:
@@ -423,6 +423,7 @@ func _open_atlas() -> void:
 	if animating or modal not in ["","pause"]: return
 	var playing := game_page.visible
 	overlay.hide()
+	game_audio.open_book()
 	if atlas.index.take_stamps():
 		game_audio.play_cue(&"atlas_stamp")
 	else:
@@ -434,7 +435,7 @@ func _open_atlas() -> void:
 
 
 func _close_atlas() -> void:
-	game_audio.stop_album_reward()
+	game_audio.close_book()
 	game_audio.play_cue(&"ui_guide_close")
 	_update_book()
 	_close_dialog()
@@ -480,7 +481,7 @@ func _show_result(new_completion := false) -> void:
 		elif forest_clear:
 			overlay.add_child(preload("res://presentation/forest_leaves.gd").new())
 		var chapter_end: bool = level_index + 1 == levels.size() or levels[level_index + 1].chapter_id != levels[level_index].chapter_id
-		game_audio.play_result(last, chapter_end, levels[level_index].chapter_id)
+		game_audio.play_result(last, chapter_end, levels[level_index].chapter_id, map_unlock)
 	overlay_actions.get_child(0).grab_focus()
 
 

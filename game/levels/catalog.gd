@@ -19,7 +19,9 @@ static func from_chapters(chapters: Array) -> Array[Dictionary]:
 			push_error("Invalid chapter: " + chapter.id)
 			return []
 		sections[chapter.id] = true
+		var number := 0
 		for resource in chapter.levels:
+			number += 1
 			if resource == null:
 				push_error("Missing level in " + chapter.id)
 				return []
@@ -32,6 +34,9 @@ static func from_chapters(chapters: Array) -> Array[Dictionary]:
 			level.chapter_id = chapter.id
 			level.chapter_title = chapter.title
 			level.art = resource.theme_override if resource.theme_override else chapter.art
+			level.music = level.art.music
+			if not resource.theme_override and chapter.second_music and number >= chapter.second_music_from:
+				level.music = chapter.second_music
 			result.append(level)
 	return result
 

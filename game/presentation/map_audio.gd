@@ -16,6 +16,7 @@ var beds: Array[AudioStreamPlayer] = []
 var opening := AudioStreamPlayer.new()
 var crossing := AudioStreamPlayer.new()
 var chapter := -1
+var quiet := false
 var fade: Tween
 var intro_fade: Tween
 
@@ -41,6 +42,23 @@ func change_chapter(index: int, accent := false) -> void:
 	chapter = index
 	var edge := maxi(previous, chapter)
 	var duration := 0.85 if previous < 0 else (2.6 if edge == 1 else 2.7)
+	_mix_beds(duration)
+	if accent and previous >= 0 and abs(previous - chapter) == 1 and not crossing.playing:
+		crossing.stream = SHORE if edge == 1 else BREEZE
+		crossing.volume_linear = MIX * (0.30 if edge == 1 else 0.32)
+		crossing.play()
+
+
+func set_quiet(value: bool) -> void:
+	if quiet == value:
+		return
+	quiet = value
+	if chapter >= 0:
+		_mix_beds(0.45)
+
+
+func _mix_beds(duration: float) -> void:
+	var gain := MIX * (0.18 if quiet else 1.0)
 	if fade and fade.is_valid():
 		fade.kill()
 	fade = create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
@@ -50,14 +68,10 @@ func change_chapter(index: int, accent := false) -> void:
 			if not player.playing:
 				player.volume_linear = 0.0
 				player.play()
-			fade.tween_property(player, "volume_linear", MIX * GAINS[i], duration).set_ease(Tween.EASE_OUT)
+			fade.tween_property(player, "volume_linear", gain * GAINS[i], duration).set_ease(Tween.EASE_OUT)
 		elif player.playing:
 			fade.tween_property(player, "volume_linear", 0.0, duration).set_ease(Tween.EASE_IN)
 			fade.tween_callback(player.stop).set_delay(duration)
-	if accent and previous >= 0 and abs(previous - chapter) == 1 and not crossing.playing:
-		crossing.stream = SHORE if edge == 1 else BREEZE
-		crossing.volume_linear = MIX * (0.30 if edge == 1 else 0.32)
-		crossing.play()
 
 
 func start_intro() -> void:

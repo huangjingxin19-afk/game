@@ -15,8 +15,12 @@
 [ext_resource type="Resource" path="res://levels/forest/forest_010.tres" id="l10"]
 [ext_resource type="Resource" path="res://themes/forest.tres" id="art"]
 
+[ext_resource type="AudioStream" path="res://assets/fold_audio/bgm_forest_b.ogg" id="second_music"]
+
 [resource]
 script = ExtResource("1")
+second_music = ExtResource("second_music")
+second_music_from = 6
 art = ExtResource("art")
 id = "forest"
 title = "森林遗迹"

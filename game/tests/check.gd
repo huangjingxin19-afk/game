@@ -287,9 +287,9 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 				cues.clear()
 				_click_button(game.overlay_actions.get_child(0))
 				var same: bool = game.levels[index-1].chapter_id == game.levels[index].chapter_id
-				_expect(cues == [&"confirm" if same else &"chapter_unlock"] and game.game_audio.music.stream == game.levels[index].art.music and game.game_audio.music.stream.loop,
+				_expect(cues == [&"confirm" if same else &"chapter_unlock"] and game.game_audio.music.stream == game.levels[index].music and game.game_audio.music.stream.loop,
 					"Next level plays the chapter theme")
-				_expect((game.game_audio.music.get_stream_playback() == music_playback) == same, "Only change music across chapters")
+				_expect((game.game_audio.music.get_stream_playback() == music_playback) == (game.levels[index-1].music == game.levels[index].music), "Continue unchanged music")
 				music_playback = game.game_audio.music.get_stream_playback()
 		await process_frame
 		_expect(game.level_index == index and game.game_page.visible, "Next unlocked level opens")
@@ -353,7 +353,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 		if demo:
 			await create_timer(1.05).timeout
 	game._show_levels()
-	_expect(game.game_audio.music.playing and game.game_audio.music.stream == game.game_audio.MAP_MUSIC and not game.game_audio.ending.playing, "Return to map theme")
+	_expect(game.game_audio.music.playing and game.game_audio.music.stream == game.game_audio.MAP_MUSIC and game.game_audio.ending.playing == game.game_audio.celebrating, "Return to map with first-clear music")
 	game.queue_free()
 	await process_frame
 	if not demo:

@@ -11,6 +11,9 @@ const MUSIC = preload("res://assets/fold_audio/bgm_loop_v2.ogg")
 const MAP_MUSIC = preload("res://assets/fold_audio/bgm_map.ogg")
 const CHAPTER = preload("res://assets/fold_audio/chapter_clear.ogg")
 const FINALE = preload("res://assets/fold_audio/final_clear.ogg")
+const BOOK = preload("res://assets/fold_audio/bgm_book.ogg")
+const JOURNEY = preload("res://assets/fold_audio/journey.ogg")
+const BOOK_VOLUME := -21.0
 const MUSIC_VOLUME := -18.0
 const RESULT_MUSIC_VOLUME := -27.0
 const SFX_POOL_SIZE := 8
@@ -88,6 +91,11 @@ var map_audio := MapAudio.new()
 var music := AudioStreamPlayer.new()
 var outgoing := AudioStreamPlayer.new()
 var ending := AudioStreamPlayer.new()
+var book := AudioStreamPlayer.new()
+var book_open := false
+var celebrating := false
+var book_fade: Tween
+var ending_fade: Tween
 var accent := AudioStreamPlayer.new()
 var accent_id := &""
 const SPEED_PITCH := {0.5: 0.89, 1.0: 1.0, 1.5: 1.09, 2.0: 1.18}
@@ -119,7 +127,9 @@ func _ready() -> void:
 	music.stream = MUSIC
 	music.volume_db = MUSIC_VOLUME
 	add_child(music)
-	for player in [outgoing, ending]:
+	book.stream = BOOK
+	ending.finished.connect(_ending_finished)
+	for player in [outgoing, ending, book]:
 		player.bus = &"Music"
 		add_child(player)
 	ending.volume_db = -12.0
@@ -137,6 +147,7 @@ func _exit_tree() -> void:
 	music.stop()
 	outgoing.stop()
 	ending.stop()
+	book.stop()
 	for player in effects:
 		player.stop()
 
@@ -144,6 +155,7 @@ func _exit_tree() -> void:
 func start_intro() -> void:
 	if music.stream != MAP_MUSIC:
 		return
+	_cancel_journey()
 	map_audio.start_intro()
 	if music_fade and music_fade.is_valid():
 		music_fade.kill()
@@ -158,45 +170,95 @@ func skip_intro() -> void:
 	map_audio.stop_intro()
 	if music.stream != MAP_MUSIC:
 		return
+	_fade_main(0.65)
+
+
+func _main_gain() -> float:
+	if book_open or celebrating:
+		return 0.0
+	if music.stream == MAP_MUSIC:
+		return MapAudio.MELODY
+	return db_to_linear(RESULT_MUSIC_VOLUME if ducked else MUSIC_VOLUME)
+
+
+func _fade_main(duration: float) -> void:
 	if music_fade and music_fade.is_valid():
 		music_fade.kill()
 	music_fade = create_tween()
-	music_fade.tween_property(music, "volume_linear", MapAudio.MELODY, 0.65)
+	music_fade.tween_property(music, "volume_linear", _main_gain(), duration)
 
 
 func switch_music(track: AudioStream) -> void:
-	accent.stop()
-	accent_id = &""
 	if track != MAP_MUSIC:
+		_cancel_journey()
 		map_audio.stop()
+	if not celebrating:
+		accent.stop()
+		accent_id = &""
 	if music.playing and music.stream == track:
 		return
-	if transition and transition.is_valid():
-		transition.kill()
-	if music_fade and music_fade.is_valid():
-		music_fade.kill()
+	var between_levels := music.playing and music.stream != MAP_MUSIC and track != MAP_MUSIC
 	outgoing.stop()
 	var previous := music
 	music = outgoing
 	outgoing = previous
 	music.stream = track if track else MUSIC
-	music.volume_db = -48.0
+	music.volume_linear = 0.0
 	music.play()
-	transition = create_tween()
-	# At intro skip, the outgoing player can still be at zero (-INF dB).
-	transition.tween_property(outgoing, "volume_linear", 0.0, 0.4)
-	transition.tween_callback(outgoing.stop)
-	music_fade = create_tween()
-	if track == MAP_MUSIC:
-		music_fade.tween_property(music, "volume_linear", MapAudio.MELODY, 0.85)
-	else:
-		music_fade.tween_property(music, "volume_db", RESULT_MUSIC_VOLUME if ducked else MUSIC_VOLUME, 0.45)
+	_fade_outgoing(1.5 if between_levels else 0.4)
+	_fade_main(1.5 if between_levels else (0.85 if track == MAP_MUSIC else 0.45))
 
 
-func play_result(last: bool, chapter_end: bool, chapter: String) -> void:
+func _fade_outgoing(duration: float) -> void:
+	if transition and transition.is_valid():
+		transition.kill()
+	if outgoing.playing:
+		transition = create_tween()
+		transition.tween_property(outgoing, "volume_linear", 0.0, duration)
+		transition.tween_callback(outgoing.stop)
+
+
+func open_book() -> void:
+	if book_open:
+		return
+	book_open = true
+	_cancel_journey()
+	map_audio.set_quiet(true)
+	_fade_outgoing(0.35)
+	_fade_main(0.35)
+	# Keep the original decoder and playhead for the return to the map or puzzle.
+	music_fade.tween_callback(music.set_stream_paused.bind(true))
+	book.volume_linear = 0.0
+	book.play()
+	_album_mix(false)
+
+
+func close_book() -> void:
+	if not book_open:
+		return
+	stop_album_reward()
+	book_open = false
+	book_fade.kill()
+	book_fade = create_tween()
+	book_fade.tween_property(book, "volume_linear", 0.0, 0.35)
+	book_fade.tween_callback(book.stop)
+	music.stream_paused = false
+	map_audio.set_quiet(false)
+	_fade_main(0.45)
+
+
+func play_result(last: bool, chapter_end: bool, chapter: String, first_clear := false) -> void:
 	if not last and not chapter_end:
 		play_cue(&"level_clear")
 		return
+	if ending_fade and ending_fade.is_valid():
+		ending_fade.kill()
+	celebrating = last and first_clear
+	if celebrating:
+		map_audio.set_quiet(true)
+		_fade_outgoing(0.5)
+		_fade_main(0.5)
+	ending.volume_db = -12.0
 	ending.stream = FINALE if last else CHAPTER_MUSIC.get(chapter, CHAPTER)
 	ending.play()
 	if last and chapter == "sky":
@@ -204,8 +266,39 @@ func play_result(last: bool, chapter_end: bool, chapter: String) -> void:
 	cue_played.emit(&"all_clear" if last else &"chapter_clear")
 
 
+# The first clear owns the music across the result -> map transition.
+func _ending_finished() -> void:
+	if not celebrating:
+		return
+	if ending.stream == FINALE:
+		ending.stream = JOURNEY
+		ending.volume_db = MUSIC_VOLUME
+		ending.play()
+	else:
+		celebrating = false
+		map_audio.set_quiet(false)
+		_fade_main(0.9)
+
+
+func _cancel_journey() -> void:
+	if not celebrating:
+		return
+	celebrating = false
+	ending_fade = create_tween()
+	ending_fade.tween_property(ending, "volume_linear", 0.0, 0.4)
+	ending_fade.tween_callback(ending.stop)
+	if accent_id == &"final_paper":
+		accent.stop()
+		accent_id = &""
+	map_audio.set_quiet(book_open)
+	_fade_main(0.45)
+
+
 func set_music(enabled: bool) -> void:
 	if not enabled:
+		close_book()
+		_cancel_journey()
+		book.stop()
 		map_audio.stop()
 		outgoing.stop()
 		ending.stop()
@@ -220,7 +313,7 @@ func set_music(enabled: bool) -> void:
 
 
 func duck_music(enabled: bool) -> void:
-	if not enabled:
+	if not enabled and not celebrating and not (ending_fade and ending_fade.is_valid()):
 		ending.stop()
 		if accent_id == &"final_paper":
 			accent.stop()
@@ -228,14 +321,7 @@ func duck_music(enabled: bool) -> void:
 	if ducked == enabled:
 		return
 	ducked = enabled
-	if music_fade != null and music_fade.is_valid():
-		music_fade.kill()
-	var target := RESULT_MUSIC_VOLUME if enabled else MUSIC_VOLUME
-	if music.playing:
-		music_fade = create_tween()
-		music_fade.tween_property(music, "volume_db", target, 0.15)
-	else:
-		music.volume_db = target
+	_fade_main(0.15)
 
 
 # One friction stroke per lift. Holding still never retriggers the sample.
@@ -268,13 +354,13 @@ func play_speed(rate: float) -> void:
 
 
 func _album_mix(quiet: bool) -> void:
-	if not music.playing:
+	if not book_open:
 		return
-	if music_fade and music_fade.is_valid():
-		music_fade.kill()
-	var normal := MapAudio.MELODY if music.stream == MAP_MUSIC else db_to_linear(MUSIC_VOLUME)
-	music_fade = create_tween()
-	music_fade.tween_property(music, "volume_linear", normal * (0.2 if quiet else 1.0), 0.28)
+	if book_fade and book_fade.is_valid():
+		book_fade.kill()
+	book_fade = create_tween()
+	var gain := db_to_linear(BOOK_VOLUME) * (0.2 if quiet else 1.0)
+	book_fade.tween_property(book, "volume_linear", gain, 0.28)
 
 
 func stop_album_reward() -> void:
@@ -332,7 +418,8 @@ func _play_effect(cue: StringName, pitch: float) -> void:
 func suspend_playback(suspended: bool) -> void:
 	map_audio.suspend(suspended)
 	drag.stream_paused = suspended
-	music.stream_paused = suspended
+	book.stream_paused = suspended
+	music.stream_paused = suspended or book_open
 	outgoing.stream_paused = suspended
 	ending.stream_paused = suspended
 	accent.stream_paused = suspended
