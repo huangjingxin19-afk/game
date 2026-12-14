@@ -46,7 +46,7 @@ func _process(delta: float) -> void:
 		player.seek(self, player.elapsed + delta)
 
 
-func render_fold(step, clip: Dictionary, t: float) -> void:
+func render_fold(step, clip: Dictionary, t: float, caption_override := "") -> void:
 	animation = {}
 	vine.reset()
 	chosen_layer = Rules.AUTO
@@ -86,6 +86,8 @@ func render_fold(step, clip: Dictionary, t: float) -> void:
 		pointer_at = step.start
 		swipe = step.direction
 		pointer_time = t - 0.8
+	if caption_override != "":
+		note = caption_override
 	if note != caption or won != success:
 		caption = note
 		success = won

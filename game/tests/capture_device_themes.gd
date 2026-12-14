@@ -111,12 +111,12 @@ func scissors(d: Vector2i, name_tag: String, blocked := false) -> void:
 					level.cyan.append(orient(Vector2i(x,y), d))
 		grip = orient(grip, d)
 		level.cyan.append(grip)
-	await show_board(level, OCEAN, name_tag, "救生圈剪", "礁石阻挡" if blocked else "沿线剪开")
+	await show_board(level, OCEAN, name_tag, "螃蟹剪", "礁石阻挡" if blocked else "沿线剪开")
 	var jaws = board.scissors
 	var saw_approach := false
 	var saw_close := false
 	var saw_exit := false
-	for i in 155:
+	for i in 245:
 		gesture(i - 21, grip, fold)
 		await frame(i)
 		if jaws.active:
@@ -126,7 +126,7 @@ func scissors(d: Vector2i, name_tag: String, blocked := false) -> void:
 	expect(not game.animating and saw_close and jaws.visible, "cut settles")
 	expect(game.session.actions.size() == 1 and game.session.actions[0][5] == (3 if blocked else 2), "actual cuts")
 	if blocked:
-		expect(jaws.blocked_edge != Vector4i.ZERO and not saw_exit, "stop at wall")
+		expect(jaws.blocked_edge != Vector4i.ZERO and saw_exit, "stop at wall and return")
 	else:
 		expect(saw_approach and saw_exit and jaws.aperture == 1.0, "cycle before paper and reopen after")
 

@@ -129,6 +129,11 @@ func track_drag(fold: Dictionary, lift: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if scissors.ocean and scissors.visible and not scissors.active and is_visible_in_tree():
+		var closed := scissors.idle_time > 3.65
+		scissors.idle_time = fmod(scissors.idle_time+delta,3.85)
+		if closed != (scissors.idle_time > 3.65):
+			queue_redraw()
 	if state.has("turntable") and (rotor.active or is_visible_in_tree()):
 		var frame := floori(rotor.clock * 24)
 		rotor.advance(delta, preview.has("turn"))
@@ -247,6 +252,10 @@ func _draw() -> void:
 				if not drawn.has(cell):
 					drawn[cell] = true
 					_draw_goal_cell(cell, true, moving_decal_bounds)
+	if scissors.ocean and state.has("scissors") and not scissors.active:
+		var predicted: Dictionary = preview if not preview.is_empty() else animation
+		if predicted.get("cut_count",0)>0:
+			scissors.Crab.forecast(self,predicted.steps.back().bites)
 	layers.obstacles(self)
 	vine.draw(self)
 
@@ -256,6 +265,8 @@ func apply_art(art: Resource) -> void:
 	stage_art = art
 	portal.configure(art.id)
 	scissors.ocean = art.id == "ocean"
+	if not scissors.active:
+		scissors.park(state)
 	frame_style.texture = art.frame
 	cell_colors = [art.light_cell, art.dark_cell]
 	queue_redraw()

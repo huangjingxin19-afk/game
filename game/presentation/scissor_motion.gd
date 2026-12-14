@@ -1,12 +1,18 @@
 extends RefCounted
 
 const ATLAS = preload("res://assets/board_pixel/scissors_hinge.png")
-const OCEAN_ATLAS = preload("res://assets/board_pixel/scissors_ocean.png")
+const Crab = preload("res://presentation/crab_art.gd")
 const Links = preload("res://board/scissor_links.gd")
 const WIDTH := 1.88
 const TIP := 0.65
 
 var ocean := false
+var idle_time := 0.0
+var diving := false
+var submersion := 0.0
+const SINK := 0.42
+const SURFACE := 0.44
+const REACH := 0.46
 var speed := 2.8 # grid units per second
 var frequency := 3.0 # jaw cycles per second, excluding carriage travel
 var opening := 1.0 # fraction of the baked 2..26 degree half angle
@@ -40,6 +46,10 @@ const RELAX_TIME := 0.37
 
 func park(state: Dictionary) -> void:
 	_clip = {}
+	phase = ""
+	idle_time = 0.0
+	diving = false
+	submersion = 0.0
 	_index = 0
 	shown_state = state
 	blocked_edge = Vector4i.ZERO
@@ -50,7 +60,7 @@ func park(state: Dictionary) -> void:
 	visible = state.has("scissors")
 	if visible:
 		direction = state.scissors.direction
-		position = Vector2(state.scissors.start) - Vector2(direction) * TIP
+		position = Crab.home(state) if ocean else Vector2(state.scissors.start) - Vector2(direction) * TIP
 		aperture = 1.0
 
 
@@ -65,8 +75,13 @@ func start(steps: Array) -> bool:
 	shown_state.links = clip.before.links.duplicate(true)
 	vertex = clip.bites[0].vertex
 	active = true
-	approach = shown_state.scissors.start
-	_next_approach()
+	if ocean:
+		approach = vertex
+		diving = Crab.needs_dive(shown_state,vertex)
+		_travel("approach",Vector2(vertex)-Vector2(direction)*REACH)
+	else:
+		approach = shown_state.scissors.start
+		_next_approach()
 	return true
 
 
@@ -85,6 +100,11 @@ func _travel(label: String, destination: Vector2) -> void:
 	target = destination
 	duration = maxf(0.001, origin.distance_to(target) / maxf(0.05, speed))
 	initial_aperture = aperture
+	if ocean and label in ["approach","exit"]:
+		duration = clampf(origin.distance_to(target)*0.16,0.32,0.94)
+		if diving:
+			duration = maxf(0.56,duration) + SINK + SURFACE
+		return
 	# Fit whole half-strokes to free travel, ending closed for feed or open at rest.
 	var half_cycle := 0.5 / maxf(frequency, 0.05)
 	if label == "advance":
@@ -98,7 +118,11 @@ func _travel(label: String, destination: Vector2) -> void:
 
 func _begin_feed() -> void:
 	vertex = _clip.bites[_index].vertex
-	_travel("advance", Vector2(vertex))
+	if ocean:
+		_travel("advance", Vector2(vertex)-Vector2(direction)*REACH)
+		duration = 0.13
+	else:
+		_travel("advance", Vector2(vertex))
 
 
 func tick(delta: float) -> void:
@@ -109,12 +133,22 @@ func tick(delta: float) -> void:
 		if phase != "close":
 			lip_strength = maxf(0, lip_strength - consumed / RELAX_TIME)
 		var t := clampf(elapsed / duration, 0, 1)
-		if phase in ["approach", "exit"]:
+		if ocean and phase in ["approach","exit"]:
+			var glide := t
+			if diving:
+				# Keep the shell in place while it passes through the waterline.
+				submersion = smoothstep(0,SINK,elapsed) * smoothstep(0,SURFACE,duration-elapsed)
+				glide = clampf((elapsed-SINK)/(duration-SINK-SURFACE),0,1)
+			position = origin.lerp(target,lerpf(glide,smoothstep(0,1,glide),0.45))
+			aperture = 1.0 - 0.65*sin(PI*t)
+		elif phase in ["approach", "exit"]:
 			position = origin.lerp(target, t)
 			aperture = 0.5 + (initial_aperture - 0.5) * cos(PI * half_strokes * t)
 		elif phase == "advance":
 			position = origin.lerp(target, smoothstep(0.0, 1.0, t))
-			if initial_aperture > 0.5:
+			if ocean:
+				aperture = lerpf(initial_aperture,1.0,smoothstep(0,1,t))
+			elif initial_aperture > 0.5:
 				# Already at the paper edge: squeeze slightly as the tips engage.
 				aperture = 1.0 - 0.45 * pow(sin(PI * t), 2)
 			else:
@@ -124,7 +158,11 @@ func tick(delta: float) -> void:
 			lip_front = 1.0 - aperture
 			if not lifted_colors.is_empty():
 				lip_strength = smoothstep(0.0, 0.66, lip_front)
-			position = Vector2(vertex) + Vector2(direction) * (1.0 - TIP) * lip_front
+			if ocean:
+				position = Vector2(vertex) + Vector2(direction) * (lip_front-REACH)
+				aperture = 1.0-smoothstep(0.28,0.96,t)
+			else:
+				position = Vector2(vertex) + Vector2(direction) * (1.0 - TIP) * lip_front
 		if elapsed < duration:
 			return
 		match phase:
@@ -137,7 +175,7 @@ func tick(delta: float) -> void:
 				lip_front = 0.0
 				phase = "close"
 				elapsed = 0.0
-				duration = maxf(0.5 / maxf(0.05, frequency), (1.0 - TIP) / maxf(speed, 0.05))
+				duration = 0.33 if ocean else maxf(0.5 / maxf(0.05, frequency), (1.0 - TIP) / maxf(speed, 0.05))
 			"close":
 				var bite: Dictionary = _clip.bites[_index]
 				for color in bite.colors:
@@ -145,7 +183,7 @@ func tick(delta: float) -> void:
 				_index += 1
 				if _index < _clip.bites.size():
 					_begin_feed()
-				elif _clip.stop != "edge":
+				elif ocean or _clip.stop != "edge":
 					blocked_edge = _clip.edge
 					phase = "settle"
 					elapsed = 0.0
@@ -154,8 +192,11 @@ func tick(delta: float) -> void:
 					var extra := 1.0 - TIP if _clip.short_exit else 0.98
 					_travel("exit", Vector2(vertex + direction) + Vector2(direction) * extra)
 			"settle":
-				_clip = {}
-				active = false
+				if ocean:
+					_travel("exit",Crab.home(shown_state))
+				else:
+					_clip = {}
+					active = false
 			"exit":
 				_clip = {}
 				aperture = 1.0
@@ -177,12 +218,17 @@ func draw_range(board: Control) -> void:
 	var start: Vector2 = board.board_rect().position + Vector2(board.state.scissors.start) * board.tile()
 	var end := start + axis * length * float(board.tile())
 	var tick := axis.orthogonal() * 4.0
-	var ink := Color("#477c89") if ocean else Color("#81619a")
+	var ink := Color("#226b84") if ocean else Color("#81619a")
 	var light := Color("#fff6dc") if ocean else Color("#d9bfec")
-	board.draw_dashed_line(start, end, ink, 2.0, 5.0)
-	board.draw_dashed_line(start, end, light, 1.0, 5.0)
+	board.draw_dashed_line(start, end, light if ocean else ink, 4.0 if ocean else 2.0, 5.0)
+	board.draw_dashed_line(start, end, ink if ocean else light, 2.0 if ocean else 1.0, 5.0)
 	board.draw_line(end - tick, end + tick, board.INK, 3.0)
 	board.draw_line(end - tick, end + tick, light, 1.0)
+	if ocean:
+		for side: int in [-1,1]:
+			var wing := start + tick*side
+			board.draw_line(wing,start+axis*5,ink,4)
+			board.draw_line(wing,start+axis*5,light,1.5)
 
 
 func draw_half(board: Control, above: bool) -> void:
@@ -190,10 +236,15 @@ func draw_half(board: Control, above: bool) -> void:
 		return
 	var cell: float = board.tile()
 	var center: Vector2 = board.board_rect().position + position * cell
+	if ocean:
+		if above and active and not _clip.is_empty():
+			Crab.forecast(board,_clip.bites,_index,lip_front if phase=="close" else 0.0)
+		Crab.draw(board,self,center,above)
+		return
 	var extent := Vector2.ONE * WIDTH * cell
 	board.draw_set_transform(center.round(), Vector2(direction).angle(), Vector2.ONE)
 	var frame := roundi(16 * clampf(aperture * opening, 0, 1))
-	board.draw_texture_rect_region(OCEAN_ATLAS if ocean else ATLAS, Rect2(-extent / 2, extent), Rect2(frame * 80, int(above) * 80, 80, 80))
+	board.draw_texture_rect_region(ATLAS, Rect2(-extent / 2, extent), Rect2(frame * 80, int(above) * 80, 80, 80))
 	board.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 

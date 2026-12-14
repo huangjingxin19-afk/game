@@ -354,14 +354,19 @@ func _occlusion(theme: Resource = null) -> void:
 	if theme != null:
 		board.size.y = 460
 		board.apply_art(theme)
-		expect(probe.ocean and probe.OCEAN_ATLAS.get_size() == Vector2(1360,160), "ocean atlas")
+		expect(probe.ocean, "ocean crab")
 	probe.park(board.state)
+	if probe.ocean:
+		expect(probe.position==Vector2(0,3),"crab waits on rim")
 	var counts := []
 	for x in [1.15,1.85,2.3,3.2,6.0]:
 		probe.position = Vector2(x,3)
 		counts.append(await _pixels(board,probe))
 	print("Visible lower-pass pixels outside / entering / handle entering / inside / exited: ",counts)
-	expect(counts[0] > counts[1] and counts[1] > counts[2] and counts[2] > 0,"gradual lower pass occlusion")
+	if probe.ocean:
+		expect(counts[0] > counts[1] and counts[1] > counts[2] and counts[2]==0,"short crab shadow disappears under paper")
+	else:
+		expect(counts[0] > counts[1] and counts[1] > counts[2] and counts[2] > 0,"gradual lower pass occlusion")
 	expect(counts[3] == 0 and absi(counts[0]-counts[4]) < 12,"blocked inside and restored exterior silhouette")
 	probe.position = Vector2(6, 3)
 	probe.lower = true

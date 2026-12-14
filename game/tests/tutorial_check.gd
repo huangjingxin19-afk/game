@@ -221,6 +221,24 @@ func run() -> void:
 	game._open_level(1)
 	game._pause()
 	expect(game.modal == "pause" and game.overlay_actions.get_child_count()==3,"no empty replay button")
+	for i in 12:
+		game.completed_ids[game.levels[i].id] = true
+	game._open_level(12)
+	var lab = game.tutorials.card.demo
+	expect(game.modal=="tutorial" and lab.player.guide.id=="crab","crab first encounter")
+	var initial = game.session.state.duplicate(true)
+	lab.player.seek(lab,2.4)
+	expect(lab.animation.cut_count==2 and lab.animation.steps.back().bites[0].vertex==Vector2i(2,2),"preview only planned cut")
+	lab.player.seek(lab,3.0)
+	expect(lab.scissors.diving and lab.scissors.active,"dive past paper")
+	lab.player.seek(lab,7.9)
+	expect(Rules.Scissors.segment(lab.state,Vector2i(1,2)).colors==[0],"travel lane intact")
+	expect(Rules.Scissors.segment(lab.state,Vector2i(2,2)).colors.is_empty(),"marked lane opens")
+	lab.player.seek(lab,lab.player.duration+0.2)
+	expect(not lab.scissors.active and lab.state==lab.player.clips[0].before,"loop resets")
+	lab.player.seek(lab,4.7)
+	game.tutorials.close()
+	expect(game.session.state==initial and game.session.history.is_empty(),"mid-cut close isolated")
 	await cleanup()
 	# A fixed frame rate can run much faster than the audio thread during recording.
 	var deadline := Time.get_ticks_msec() + 400

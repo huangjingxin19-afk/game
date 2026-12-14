@@ -1,0 +1,32 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="2"]
+[ext_resource type="Script" path="res://tutorial/crab_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+
+[sub_resource type="Resource" id="example"]
+script = ExtResource("2")
+id = "crab_demo"
+board_size = Vector2i(6, 4)
+cyan = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)])
+scissors_start = Vector2i(2, 2)
+scissors_direction = Vector2i(1, 0)
+
+[sub_resource type="Resource" id="step"]
+script = ExtResource("3")
+start = Vector2i(0, 1)
+direction = Vector2i(1, 0)
+prompt = "向右拖，先别松手"
+result_note = "左边还连着，右边剪开了"
+hold = 5.4
+
+[resource]
+script = ExtResource("1")
+id = "crab"
+title = "螃蟹剪"
+icon = ExtResource("4")
+note = "蓝虚线是感应范围。拖动看红线，松手只剪两点之间。没有红线就不剪。"
+initial_prompt = "先找到蓝色虚线"
+example = SubResource("example")
+steps = Array[ExtResource("3")]([SubResource("step")])
