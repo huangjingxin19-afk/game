@@ -47,8 +47,13 @@ func run() -> void:
 	root.add_child(game)
 	await process_frame
 	var home = game.pixel_nodes.level_map
+	var mix = game.game_audio.map_audio
+	expect(mix.opening.playing and mix.chapter == 0 and mix.beds[0].playing, "start with opening and forest")
+	for bed in mix.beds:
+		expect(bed.stream.loop and bed.bus == &"Music", "ambient loop on muted music bus")
 	expect(home.intro.visible and game.levels_page.visible, "cold start on map")
 	click(Vector2(215,415))
+	expect(not mix.opening.playing, "skip also ends opening music")
 	expect(not home.intro.visible and game.session == null, "skip consumes click")
 	await snap("forest")
 	expect(home.hud.action.label == "开始游戏" and home.hud.action.destination == "森林 01","fresh action")
@@ -75,6 +80,7 @@ func run() -> void:
 	game._show_levels()
 	var route = game.pixel_nodes.level_map
 	expect(route.progress.totals == [10,10,10] and route.progress.active == 0,"fresh progress")
+	var map_playback = game.game_audio.music.get_stream_playback()
 	var first: Vector2 = route.markers[0].get_global_rect().get_center()
 	click(route.markers[1].get_global_rect().get_center())
 	expect(route.message.contains("前面") and game.session == null,"locked")
@@ -87,6 +93,8 @@ func run() -> void:
 	for i in [14,24]:
 		route.camera.locate(route.points[i])
 		route._place()
+		expect(mix.chapter == i/10 and mix.beds[mix.chapter].playing, "environment follows visible chapter")
+		expect(map_playback == game.game_audio.music.get_stream_playback(), "map music continues")
 		expect(route.hud.action.chapter == i/10 and route.hud.action.destination == "森林 01","skin follows camera, destination stays")
 		route.message = ""
 		await snap("ocean" if i == 14 else "sky")
@@ -94,6 +102,7 @@ func run() -> void:
 		expect(route.message.contains("前面") and game.session == null,"locked chapter")
 	click(route.hud.locate.get_global_rect().get_center())
 	expect(route.camera.offset == route.camera.bottom, "locate")
+	expect(mix.chapter == 0 and mix.beds[0].playing, "rapid return restores forest")
 	click(route.hud.gear.get_global_rect().get_center())
 	expect(game.modal == "settings" and not route.is_processing(),"settings")
 	game._back()
@@ -110,6 +119,9 @@ func run() -> void:
 	route._locate()
 	touch(first,true)
 	touch(first,false)
+	expect(mix.chapter == -1 and not mix.crossing.playing, "stop map when entering level")
+	for bed in mix.beds:
+		expect(not bed.playing, "no ambient leak")
 	expect(game.game_page.visible and game.level_index == 0 and not route.is_processing(),"open by touch")
 	if game.session != null:
 		await process_frame

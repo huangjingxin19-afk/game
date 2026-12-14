@@ -2,6 +2,11 @@ extends Node
 
 signal cue_played(cue: StringName)
 
+const MapAudio = preload("res://presentation/map_audio.gd")
+const CHAPTER_MUSIC := {
+	"forest": preload("res://assets/fold_audio/clear_forest.wav"),
+	"ocean": preload("res://assets/fold_audio/clear_ocean.wav"),
+}
 const MUSIC = preload("res://assets/fold_audio/bgm_loop_v2.ogg")
 const MAP_MUSIC = preload("res://assets/fold_audio/bgm_map.ogg")
 const CHAPTER = preload("res://assets/fold_audio/chapter_clear.ogg")
@@ -66,6 +71,7 @@ const EFFECTS := {
 
 # Optional variants are loaded once. The generic cut remains available in partial builds.
 var cutter_streams := {}
+var map_audio := MapAudio.new()
 var music := AudioStreamPlayer.new()
 var outgoing := AudioStreamPlayer.new()
 var ending := AudioStreamPlayer.new()
@@ -77,6 +83,7 @@ var music_fade: Tween
 
 
 func _ready() -> void:
+	add_child(map_audio)
 	for cue in [&"cut_forest", &"cut_ocean", &"cut_sky"]:
 		var path := "res://assets/fold_audio/%s.wav" % cue
 		if ResourceLoader.exists(path):
@@ -99,6 +106,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	map_audio.stop()
 	music.stop()
 	outgoing.stop()
 	ending.stop()
@@ -106,7 +114,32 @@ func _exit_tree() -> void:
 		player.stop()
 
 
+func start_intro() -> void:
+	if music.stream != MAP_MUSIC:
+		return
+	map_audio.start_intro()
+	if music_fade and music_fade.is_valid():
+		music_fade.kill()
+	music_fade = create_tween()
+	music_fade.tween_property(music, "volume_linear", 0.0, 0.12)
+	music_fade.tween_interval(1.34)
+	music_fade.tween_callback(music.seek.bind(0.0))
+	music_fade.tween_property(music, "volume_linear", MapAudio.MELODY, 3.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func skip_intro() -> void:
+	map_audio.stop_intro()
+	if music.stream != MAP_MUSIC:
+		return
+	if music_fade and music_fade.is_valid():
+		music_fade.kill()
+	music_fade = create_tween()
+	music_fade.tween_property(music, "volume_linear", MapAudio.MELODY, 0.65)
+
+
 func switch_music(track: AudioStream) -> void:
+	if track != MAP_MUSIC:
+		map_audio.stop()
 	if music.playing and music.stream == track:
 		return
 	if transition and transition.is_valid():
@@ -124,20 +157,24 @@ func switch_music(track: AudioStream) -> void:
 	transition.tween_property(outgoing, "volume_db", -55.0, 0.4)
 	transition.tween_callback(outgoing.stop)
 	music_fade = create_tween()
-	music_fade.tween_property(music, "volume_db", RESULT_MUSIC_VOLUME if ducked else MUSIC_VOLUME, 0.45)
+	if track == MAP_MUSIC:
+		music_fade.tween_property(music, "volume_linear", MapAudio.MELODY, 0.85)
+	else:
+		music_fade.tween_property(music, "volume_db", RESULT_MUSIC_VOLUME if ducked else MUSIC_VOLUME, 0.45)
 
 
-func play_result(last: bool, chapter_end: bool) -> void:
+func play_result(last: bool, chapter_end: bool, chapter: String) -> void:
 	if not last and not chapter_end:
 		play_cue(&"level_clear")
 		return
-	ending.stream = FINALE if last else CHAPTER
+	ending.stream = FINALE if last else CHAPTER_MUSIC.get(chapter, CHAPTER)
 	ending.play()
 	cue_played.emit(&"all_clear" if last else &"chapter_clear")
 
 
 func set_music(enabled: bool) -> void:
 	if not enabled:
+		map_audio.stop()
 		outgoing.stop()
 		ending.stop()
 	if enabled and not music.playing:
@@ -189,6 +226,7 @@ func play_cue(cue: StringName) -> void:
 
 
 func suspend_playback(suspended: bool) -> void:
+	map_audio.suspend(suspended)
 	music.stream_paused = suspended
 	outgoing.stream_paused = suspended
 	ending.stream_paused = suspended

@@ -343,6 +343,8 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 				var reward := &"all_clear" if index == game.levels.size() - 1 else &"level_clear"
 				if index + 1 < game.levels.size() and game.levels[index].chapter_id != game.levels[index+1].chapter_id:
 					reward = &"chapter_clear"
+					var path_end := "clear_%s.wav" % game.levels[index].chapter_id
+					_expect(game.game_audio.ending.playing and game.game_audio.ending.stream.resource_path.ends_with(path_end), "Unique chapter ending")
 				_expect(cues.count(reward) == 1 and cues.count(&"goal") == 0 and cues.back() == reward,
 					"A winning fold plays its fanfare once, after the landing effects")
 		_expect(game.session.won(), "Screen route clears level %d" % (index + 1))

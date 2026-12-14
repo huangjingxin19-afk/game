@@ -1,5 +1,8 @@
 extends Control
 
+signal intro_started
+signal intro_skipped
+signal chapter_changed(index: int, dragged: bool)
 signal sound_cue(cue: StringName)
 signal level_selected(index: int)
 signal start_requested
@@ -73,12 +76,14 @@ func block_input(value: bool) -> void:
 	_sync_activity()
 
 func play_intro() -> void:
-	sound_cue.emit(&"ui_intro")
+	intro_started.emit()
 	intro.advance(0)
 	hud.lock(locked,true)
 	hud.tick(0,false,0)
 
 func skip_intro() -> void:
+	if intro.visible:
+		intro_skipped.emit()
 	intro.advance(1.5)
 	hud.lock(locked,false)
 	hud.tick(0,false,1.5)
@@ -146,8 +151,8 @@ func _place() -> void:
 	var focus := top + camera.center
 	var previous := chapter
 	chapter = 2 if focus < -890 + (10 if chapter == 2 else -10) else (1 if focus < -166 + (10 if chapter > 0 else -10) else 0)
-	if chapter != previous and camera.dragged and is_visible_in_tree():
-		sound_cue.emit(&"map_transition")
+	if chapter != previous and is_visible_in_tree():
+		chapter_changed.emit(chapter, camera.dragged)
 	hud.update_chapter(chapter,CHAPTERS[chapter].title,progress.counts[chapter],progress.totals[chapter],top+view_height)
 	for i in markers.size():
 		var pos := points[i] - Vector2(0,top+header_end)

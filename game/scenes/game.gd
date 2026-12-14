@@ -85,6 +85,9 @@ func _ready() -> void:
 	atlas.closed.connect(_close_atlas)
 	atlas.page_turned.connect(game_audio.play_cue.bind(&"ui_guide_page"))
 	pixel_nodes.level_map.sound_cue.connect(game_audio.play_cue)
+	pixel_nodes.level_map.intro_started.connect(game_audio.start_intro)
+	pixel_nodes.level_map.intro_skipped.connect(game_audio.skip_intro)
+	pixel_nodes.level_map.chapter_changed.connect(game_audio.map_audio.change_chapter)
 	pixel_nodes.level_map.hud.atlas.pressed.connect(_open_atlas)
 	preferences.restore()
 	atlas.bind_settings(preferences)
@@ -233,6 +236,7 @@ func _show_levels() -> void:
 	var id: String = levels[focus].id
 	var nodes := Catalog.map_nodes(levels, completed_ids, id)
 	route.set_progress(nodes, id, map_unlock and focus == level_index + 1, preserve)
+	game_audio.map_audio.change_chapter(route.chapter)
 	var caption := "开始游戏" if session == null else "继续游戏"
 	if session != null and session.won():
 		caption = "重新挑战" if cleared == levels.size() else "挑战下一关"
@@ -468,7 +472,7 @@ func _show_result(new_completion := false) -> void:
 		elif forest_clear:
 			overlay.add_child(preload("res://presentation/forest_leaves.gd").new())
 		var chapter_end: bool = level_index + 1 == levels.size() or levels[level_index + 1].chapter_id != levels[level_index].chapter_id
-		game_audio.play_result(last, chapter_end)
+		game_audio.play_result(last, chapter_end, levels[level_index].chapter_id)
 	overlay_actions.get_child(0).grab_focus()
 
 
