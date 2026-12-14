@@ -212,6 +212,7 @@ static func inset_dialog(u: Dictionary, insets: Vector4) -> void:
 
 static func update_header(u: Dictionary, index: int, total: int, level: Dictionary, steps: int, save_failed: bool) -> void:
 	var art = level.art
+	u.decor.set_cast(level.state)
 	u.level_number.text = "%s  ·  %02d / %02d" % [art.display_name, index+1, total]
 	u.title_label.text = level.title
 	u.steps_caption.text = "存档失败" if save_failed else "步数"

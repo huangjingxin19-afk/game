@@ -13,6 +13,12 @@ const CORNER_INK := Color("#82AA9166")
 const VIGNETTE_SIZE := Vector2(92, 54)
 
 const Painter = preload("res://presentation/platform_art.gd")
+const FRIENDS := {
+	"forest": preload("res://themes/forest_friends.png"),
+	"ocean": preload("res://themes/ocean_friends.png"),
+	"sky": preload("res://themes/sky_friends.png"),
+}
+var cast := 0
 var painter := Painter.new()
 var plaques: Array[Control] = []
 var page: Control
@@ -42,6 +48,17 @@ func bind_plaques(nodes: Array[Control]) -> void:
 		if c is BaseButton:
 			c.button_down.connect(queue_redraw)
 			c.button_up.connect(queue_redraw)
+
+
+# Keep the cast stable when a piece is clipped, split or temporarily hidden.
+func set_cast(initial: Dictionary) -> void:
+	var mask := 0
+	for stack in initial.stacks.values():
+		for color in stack:
+			mask |= 1 << int(color)
+	if cast != mask:
+		cast = mask
+		queue_redraw()
 
 
 # The two strips with characters scale uniformly. Extend only the outermost
@@ -77,6 +94,14 @@ func _scene(art: Resource) -> void:
 	_band(tex, 100, 177, upper_end, lower_start-upper_end, viewport.x)
 	_band(tex, 277, 73, lower_start, lower_end-lower_start, viewport.x, true)
 	_band(tex, 350, 60, lower_end, viewport.y-lower_end, viewport.x)
+	# Reuse the scenery transform so the foreground stays registered on short screens.
+	if FRIENDS.has(art.id):
+		var friends: Texture2D = FRIENDS[art.id]
+		if art.id == "sky" and cast & 1:
+			_band(friends, 292, 50, upper_start, upper_end-upper_start, viewport.x, true)
+		for color in 4:
+			if cast & (1 << color):
+				_band(friends, color * 73, 73, lower_start, lower_end-lower_start, viewport.x, true)
 	draw_set_transform(-global_position, 0, Vector2(2,2))
 	painter.setup(self, art)
 	for i in plaques.size():
