@@ -15,6 +15,12 @@ const MUSIC_VOLUME := -18.0
 const RESULT_MUSIC_VOLUME := -27.0
 const SFX_POOL_SIZE := 8
 const EFFECTS := {
+	&"paper_crease": [preload("res://assets/fold_audio/paper_crease.wav"), -11.0],
+	&"paper_overlap": [preload("res://assets/fold_audio/paper_overlap.wav"), -11.0],
+	&"paper_stack_fold": [preload("res://assets/fold_audio/paper_stack_fold.wav"), -11.0],
+	&"paper_rebound": [preload("res://assets/fold_audio/paper_rebound.wav"), -11.0],
+	&"paper_separate": [preload("res://assets/fold_audio/paper_separate.wav"), -11.0],
+	&"crab_block": [preload("res://assets/fold_audio/crab_block.wav"), -11.0],
 	&"cloud_button": [preload("res://assets/fold_audio/cloud_button.wav"), -11.0],
 	&"cloud_release": [preload("res://assets/fold_audio/cloud_release.wav"), -11.0],
 	&"crab_bubbles": [preload("res://assets/fold_audio/crab_bubbles.wav"), -11.0],
@@ -77,6 +83,9 @@ var outgoing := AudioStreamPlayer.new()
 var ending := AudioStreamPlayer.new()
 var transition: Tween
 var effects: Array[AudioStreamPlayer] = []
+var drag := AudioStreamPlayer.new()
+var drag_fade: Tween
+var dragging := false
 var next_effect := 0
 var ducked := false
 var music_fade: Tween
@@ -84,6 +93,9 @@ var music_fade: Tween
 
 func _ready() -> void:
 	add_child(map_audio)
+	drag.stream = preload("res://assets/fold_audio/paper_drag.wav")
+	drag.bus = &"SFX"
+	add_child(drag)
 	for cue in [&"cut_forest", &"cut_ocean", &"cut_sky"]:
 		var path := "res://assets/fold_audio/%s.wav" % cue
 		if ResourceLoader.exists(path):
@@ -106,6 +118,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	drag.stop()
 	map_audio.stop()
 	music.stop()
 	outgoing.stop()
@@ -154,7 +167,8 @@ func switch_music(track: AudioStream) -> void:
 	music.volume_db = -48.0
 	music.play()
 	transition = create_tween()
-	transition.tween_property(outgoing, "volume_db", -55.0, 0.4)
+	# At intro skip, the outgoing player can still be at zero (-INF dB).
+	transition.tween_property(outgoing, "volume_linear", 0.0, 0.4)
 	transition.tween_callback(outgoing.stop)
 	music_fade = create_tween()
 	if track == MAP_MUSIC:
@@ -203,6 +217,31 @@ func duck_music(enabled: bool) -> void:
 		music.volume_db = target
 
 
+# One friction stroke per lift. Holding still never retriggers the sample.
+func begin_drag(cells_per_second: float) -> void:
+	if dragging:
+		return
+	if drag_fade and drag_fade.is_valid():
+		drag_fade.kill()
+	dragging = true
+	drag.pitch_scale = lerpf(0.84, 1.28, clampf(cells_per_second / 8.0, 0.0, 1.0))
+	drag.volume_db = -11.0
+	drag.play()
+	cue_played.emit(&"paper_drag")
+
+
+func end_drag(rebound := false) -> void:
+	if not dragging:
+		return
+	dragging = false
+	if drag.playing:
+		drag_fade = create_tween()
+		drag_fade.tween_property(drag, "volume_linear", 0.0, 0.045)
+		drag_fade.tween_callback(drag.stop)
+	if rebound:
+		play_cue(&"paper_rebound")
+
+
 func play_cue(cue: StringName) -> void:
 	if cue not in EFFECTS and cue not in cutter_streams:
 		if not String(cue).begins_with("cut_"):
@@ -227,6 +266,7 @@ func play_cue(cue: StringName) -> void:
 
 func suspend_playback(suspended: bool) -> void:
 	map_audio.suspend(suspended)
+	drag.stream_paused = suspended
 	music.stream_paused = suspended
 	outgoing.stream_paused = suspended
 	ending.stream_paused = suspended

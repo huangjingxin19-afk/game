@@ -37,10 +37,13 @@ func fixture(length: int, direction: Vector2i) -> Dictionary:
 	return {"state":Links.configure(state,start,direction), "goals":[[],[]]}
 
 
-func stroke(session: Session) -> void:
+func stroke(session: Session, ocean := false) -> Array:
 	var motion := Motion.new()
+	motion.ocean = ocean
+	var sounds := []
 	if motion.start(session.take_steps()):
-		motion.tick(100)
+		motion.tick(100, func(cue): sounds.append(cue))
+	return sounds
 
 
 func pieces(state: Dictionary, color := 0) -> int:
@@ -77,7 +80,9 @@ func run() -> void:
 			expect(session.commit(candidate),"valid fold")
 			var landed: Dictionary = candidate.steps.front().state
 			var committed := session.state.duplicate(true)
-			stroke(session)
+			var sounds := stroke(session, true)
+			expect(sounds.count(&"paper_separate") == 1 and not sounds.has(&"crab_block"),"split once after last bite")
+			expect(sounds.count(&"scissors_snip") == length,"one snip per bond")
 			expect(session.actions[0][5] == length,"actual length %s / %d" % [direction,length])
 			expect(session.state == committed and session.state.stacks == landed.stacks,"area, color, layer order")
 			expect(pieces(session.state) == 2,"split")
@@ -90,7 +95,8 @@ func run() -> void:
 	var landed: Dictionary = plan.steps.front().state
 	session.commit(plan)
 	expect(session.actions[0][5] == 3 and session.state != landed, "cut complete without animation")
-	stroke(session)
+	var blocked_sounds := stroke(session, true)
+	expect(blocked_sounds.count(&"crab_block") == 1 and not blocked_sounds.has(&"paper_separate"),"blocked without separation")
 	var partial := session.state
 	expect(partial.stacks == landed.stacks and pieces(partial) == 1,"partial cut remains one sheet")
 	expect(landed.links[0].size() - partial.links[0].size() == 3,"exact blocked prefix")

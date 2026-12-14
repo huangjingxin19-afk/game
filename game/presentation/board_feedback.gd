@@ -11,12 +11,31 @@ const BITE_PHASE := 0.30 # First fully closed frame in ThemeCutter.draw.
 const EXIT_MATCH_PHASE := 0.84
 
 
+# An existing stack at the hinge and a new overlap at landing are distinct.
+static func fold_sound(before: Dictionary, fold: Dictionary) -> Dictionary:
+	var layered := false
+	var overlap := false
+	for move in fold.moves:
+		if before.stacks[move.from].size() > 1:
+			layered = true
+		if fold.landed.stacks.get(move.final, []).size() > 1:
+			overlap = true
+	var landing := &"paper_crease"
+	if fold.transfer_from != Rules.NONE:
+		landing = &"settle"
+	elif overlap:
+		landing = &"paper_overlap"
+	elif layered:
+		landing = &"" # The thick flip already includes its own landing.
+	return {"lift": &"paper_stack_fold" if layered else &"paper_lift", "landing": landing}
+
+
 static func play_feedback(audio: Node, fold: Dictionary, previous: float, current: float, landing: float, theme_id := "") -> void:
-	var cue: StringName = &"settle" if fold.cuts.is_empty() else CUT_CUES.get(theme_id, &"cut")
+	var cue: StringName = fold.get("landing_cue", &"settle") if fold.cuts.is_empty() else CUT_CUES.get(theme_id, &"cut")
 	var impact := landing
 	if not fold.cuts.is_empty() and theme_id in CUT_CUES:
 		impact = lerpf(landing, 1.0, BITE_PHASE)
-	if previous < impact and current >= impact:
+	if cue != &"" and previous < impact and current >= impact:
 		audio.play_cue(cue)
 	if fold.transfer_from != Rules.NONE:
 		var cue_time := lerpf(landing, 1.0, PortalArt.FLIGHT) if theme_id == "sky" else 0.77

@@ -69,12 +69,28 @@ func run() -> void:
 	gesture(Vector2i(1,1),Vector2i.ZERO)
 	expect(cues==[&"paper_layer"],"manual layer selection only")
 	await open(7)
+	var origin: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(2,4))
+	var lifted: Vector2 = game.board.get_global_transform_with_canvas() * (game.board._center(Vector2i(2,4)) + Vector2.RIGHT * game.board.tile() * 0.6)
+	game._touch(0,origin,true,false)
+	game._drag(0,lifted)
+	game._drag(0,lifted)
+	game._drag(0,origin)
+	game._touch(0,origin,false,false)
+	expect(cues == [&"paper_drag",&"paper_rebound"] and game.session.history.is_empty(),"one drag, return without fold")
+	cues.clear()
+	var test_fold := {"transfer_from": Vector2i(-1,-1), "moves":[{"from":Vector2i.ZERO,"final":Vector2i.RIGHT}],
+		"landed":{"stacks":{Vector2i.RIGHT:[0,1]}}}
+	var sound := Feedback.fold_sound({"stacks":{Vector2i.ZERO:[0,1]}}, test_fold)
+	expect(sound.lift == &"paper_stack_fold" and sound.landing == &"paper_overlap", "layer lift and landing")
+	test_fold.landed.stacks[Vector2i.RIGHT] = [0]
+	sound = Feedback.fold_sound({"stacks":{Vector2i.ZERO:[0,1]}}, test_fold)
+	expect(sound.landing == &"", "thick flip contains its own landing")
 	await create_timer(0.25).timeout
 	meter.clear_buffer()
 	gesture(Vector2i(2,4),Vector2i.RIGHT)
 	while game.animating:
 		await process_frame
-	expect(cues==[&"paper_lift",&"settle",&"plate_press",&"vine_travel",&"log_sink"],"vine sequence")
+	expect(cues==[&"paper_drag",&"paper_lift",&"paper_crease",&"plate_press",&"vine_travel",&"log_sink"],"vine sequence")
 	expect(phases.size()==3 and phases[0]==0 and phases[1]>=0.16 and phases[2]>=0.60,"vine timing")
 	print("Vine phases ",phases)
 	var peak := 0.0
@@ -88,7 +104,7 @@ func run() -> void:
 	gesture(Vector2i(4,4),Vector2i.LEFT)
 	while game.animating:
 		await process_frame
-	expect(cues==[&"paper_lift",&"settle"],"no closing sound on release")
+	expect(cues==[&"paper_drag",&"paper_lift",&"paper_crease"],"no closing sound on release")
 	cues.clear()
 	for i in 3:
 		game._undo()
@@ -99,7 +115,7 @@ func run() -> void:
 		await process_frame
 	game.playback.cancel(game.board,game.session.state)
 	await create_timer(0.65).timeout
-	expect(cues==[&"paper_lift",&"settle",&"plate_press"],"cancel stops remaining cues")
+	expect(cues==[&"paper_drag",&"paper_lift",&"paper_crease",&"plate_press"],"cancel stops remaining cues")
 	for theme in ["forest","default","ocean","sky"]:
 		game.levels[5].art = load("res://themes/"+theme+".tres")
 		await open(5)
@@ -107,7 +123,7 @@ func run() -> void:
 		while game.animating:
 			await process_frame
 		var expected := StringName("cut_"+("forest" if theme=="default" else theme))
-		expect(cues==[&"paper_lift",expected,&"level_clear"],"theme "+theme)
+		expect(cues==[&"paper_drag",&"paper_lift",expected,&"level_clear"],"theme "+theme)
 		expect(expected in audio.cutter_streams and audio.cutter_streams[expected].resource_path.ends_with(str(expected)+".wav"),"asset "+theme)
 	var fold := {"cuts":[Vector2i.ZERO,Vector2i.ONE],"transfer_from":Vector2i(-1,-1)}
 	cues.clear()

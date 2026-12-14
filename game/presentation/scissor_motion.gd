@@ -138,6 +138,8 @@ func tick(delta: float, on_cue := Callable()) -> void:
 					on_cue.call(&"crab_bubbles")
 				if diving and elapsed < duration - SURFACE and elapsed + consumed >= duration - SURFACE:
 					on_cue.call(&"crab_surface")
+			if ocean and phase == "settle" and elapsed < 0.16 and elapsed + consumed >= 0.16 and _clip.stop in ["wall", "blocked"]:
+				on_cue.call(&"crab_block")
 			if phase == "close" and elapsed < duration * 0.8 and elapsed + consumed >= duration * 0.8 and not lifted_colors.is_empty():
 				on_cue.call(&"scissors_snip")
 		elapsed += consumed
@@ -192,6 +194,13 @@ func tick(delta: float, on_cue := Callable()) -> void:
 				var bite: Dictionary = _clip.bites[_index]
 				for color in bite.colors:
 					shown_state.links[color].erase(bite.bond)
+				if on_cue.is_valid() and not bite.colors.is_empty():
+					var a := Vector2i(bite.bond.x, bite.bond.y)
+					var b := Vector2i(bite.bond.z, bite.bond.w)
+					for color in bite.colors:
+						if not Links.component(shown_state.links[color], a).has(b):
+							on_cue.call(&"paper_separate")
+							break
 				_index += 1
 				if _index < _clip.bites.size():
 					_begin_feed()

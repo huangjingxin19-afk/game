@@ -608,7 +608,7 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 		if canceled:
 			_cancel(true)
 		elif not pressed:
-			_drag(index, position)
+			_drag(index, position, true)
 			var cell := gesture.cell
 			var picked := gesture.paper
 			var tap := gesture.active and tap_possible and Time.get_ticks_msec()-touch_started < 400 and Vector2i(point.floor()) == cell
@@ -649,7 +649,7 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			_show_gesture()
 
 
-func _drag(index: int, position: Vector2) -> void:
+func _drag(index: int, position: Vector2, releasing := false) -> void:
 	if not gesture.active or gesture.finger != index:
 		return
 	get_viewport().set_input_as_handled()
@@ -674,6 +674,12 @@ func _drag(index: int, position: Vector2) -> void:
 				board.obstruction.show(candidate)
 				_notify_player(board.obstruction.message(candidate,board.stage_art.id == "sky"))
 				obstruction_notice = toast_generation
+	if candidate.get("valid", false):
+		if not releasing and not game_audio.dragging:
+			var seconds := maxf(0.016, (Time.get_ticks_msec() - touch_started) / 1000.0)
+			game_audio.begin_drag(point.distance_to(gesture.origin) / seconds)
+	else:
+		game_audio.end_drag(gesture.direction == Vector2i.ZERO)
 	board.track_drag(candidate, gesture.lift_ratio(point))
 	_show_gesture()
 
@@ -701,6 +707,7 @@ func _clear_obstruction() -> void:
 
 
 func _cancel(animate_return := false) -> void:
+	game_audio.end_drag(animate_return)
 	_clear_obstruction()
 	if animate_return:
 		board.motion.request({})
@@ -731,7 +738,8 @@ func _play_fold(result: Dictionary) -> void:
 	_cancel()
 	if not session.commit(result):
 		return
-	game_audio.play_cue(&"paper_lift")
+	var sound := BoardFeedback.fold_sound(before, result)
+	game_audio.play_cue(sound.lift)
 	selection = Rules.AUTO
 	pixel_nodes.toast.hide()
 	_clear_hint()
@@ -746,6 +754,7 @@ func _play_fold(result: Dictionary) -> void:
 	var steps := session.take_steps()
 	result = result.duplicate()
 	result.state = result.landed
+	result.landing_cue = sound.landing
 	result.new_matches = [] if result.has("turn") else BoardFeedback.new_matches(before, result, session.goals)
 	_mark_moving_entry(before, result)
 	var during := before.duplicate()
