@@ -47,6 +47,7 @@ func run() -> void:
 	await process_frame
 	route.apply_insets(Vector4(0,42,0,20))
 	route._locate()
+	await create_timer(0.55).timeout
 	await shot("tall")
 	game._settings()
 	await shot("settings")

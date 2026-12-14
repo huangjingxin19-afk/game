@@ -11,7 +11,7 @@ var shade := 0.0
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	size = Vector2(176,62)
+	size = Vector2(125,48)
 	flat = true
 	for state in ["normal","pressed","hover","disabled","hover_pressed"]:
 		add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -29,7 +29,7 @@ func tick(delta: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
-	draw_texture(SIGNS[chapter],Vector2(8,3),Color.WHITE.darkened(shade*0.13))
-	draw_texture(ARROW,Vector2(54,19))
-	draw_string(UI.DISPLAY_FONT,Vector2(57,29),label,HORIZONTAL_ALIGNMENT_CENTER,70,12,Color(["584333","41575d","574e69"][chapter]))
-	draw_string(UI.DISPLAY_FONT,Vector2(50,42),destination,HORIZONTAL_ALIGNMENT_CENTER,76,12,Color(["715a43","526c70","706985"][chapter]))
+	draw_texture_rect(SIGNS[chapter],Rect2(-1,-5,127,56),false,Color.WHITE.darkened(shade*0.13))
+	draw_texture(ARROW,Vector2(29,12))
+	draw_string(UI.DISPLAY_FONT,Vector2(32,22),label,HORIZONTAL_ALIGNMENT_CENTER,70,12,Color(["584333","41575d","574e69"][chapter]))
+	draw_string(UI.DISPLAY_FONT,Vector2(25,35),destination,HORIZONTAL_ALIGNMENT_CENTER,76,12,Color(["715a43","526c70","706985"][chapter]))

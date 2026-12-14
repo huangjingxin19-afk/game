@@ -29,7 +29,9 @@ var stage := Control.new()
 var hud := preload("home/home_hud.gd").new()
 var intro := preload("home/home_intro.gd").new()
 var motion_enabled := true
-var pressed_sign := false
+var locating := false
+var locate_start := 0.0
+var locate_time := 0.0
 var insets := Vector4.ZERO
 var view_height := 410.0
 var footer_height := 76.0
@@ -68,6 +70,8 @@ func _ready() -> void:
 
 func _sync_activity() -> void:
 	camera.pointer = -1
+	locating = false
+	hud.hold(null)
 	set_process(is_visible_in_tree() and not locked)
 
 func block_input(value: bool) -> void:
@@ -95,6 +99,7 @@ func notify(text: String) -> void:
 	hud.queue_redraw()
 
 func set_progress(nodes: Array, current_id: String, animate := false, preserve := false) -> void:
+	locating = false
 	progress.refresh(CHAPTERS,nodes,current_id)
 	for i in points.size():
 		markers[i].configure(i,progress.slots[i],i == progress.active)
@@ -115,8 +120,22 @@ func _focus(i: int) -> void:
 
 func _locate() -> void:
 	sound_cue.emit(&"ui_locate")
-	camera.locate(points[progress.active])
+	camera.dragged = false
+	locate_start = camera.offset
+	locate_time = 0.0
+	locating = true
+	if not motion_enabled:
+		_move_home(1.0)
+
+
+func _move_home(delta: float) -> void:
+	locate_time = minf(1, locate_time + delta / 0.45)
+	var target := clampf(points[progress.active].y-camera.center,camera.top,camera.bottom)
+	camera.move_to(lerpf(locate_start,target,smoothstep(0,1,locate_time)))
 	_place()
+	if locate_time >= 1:
+		locating = false
+		markers[progress.active].highlight()
 
 func apply_insets(value: Vector4) -> void:
 	insets = value
@@ -141,6 +160,8 @@ func _resize_map() -> void:
 	intro.zoom = hud_scale
 	footer_height = ceilf((insets.w+76*hud_scale)/scale_factor)
 	stage.size = Vector2(WIDTH,maxf(1,view_height-header_end-footer_height))
+	locating = false
+	hud.hold(null)
 	camera.resize(view_height,header_end,footer_height)
 	_place()
 
@@ -174,26 +195,32 @@ func _choose(i: int) -> void:
 	sound_cue.emit(&"ui_coming" if node.is_empty() else &"ui_locked")
 	notify(CHAPTERS[i/10].title + " · 敬请期待" if node.is_empty() else "请先完成前面的关卡")
 
-func _over_sign(pos: Vector2) -> bool:
-	return not hud.action.disabled and hud.action.get_global_rect().has_point(stage.get_global_transform()*pos)
+func _footer_at(pos: Vector2) -> Button:
+	for button in [hud.action, hud.atlas, hud.locate]:
+		if not button.disabled and button.get_global_rect().has_point(stage.get_global_transform()*pos):
+			return button
+	return null
 
 func _pointer(id: int, pos: Vector2, pressed: bool, cancelled: bool) -> void:
 	if pressed:
 		if camera.pointer != -1:
 			return
+		var button := _footer_at(pos)
+		if not button:
+			locating = false
 		camera.begin(id,pos)
-		pressed_sign = _over_sign(pos)
-		hud.action.held = pressed_sign
+		hud.hold(button)
 	elif camera.pointer == id:
 		camera.motion(id,pos)
 		camera.pointer = -1
-		hud.action.held = false
+		var button: Button = hud.held
+		hud.hold(null)
 		_place()
 		if cancelled or camera.dragged:
 			return
-		if pressed_sign:
-			if _over_sign(pos):
-				start_requested.emit()
+		if button:
+			if _footer_at(pos) == button:
+				button.pressed.emit()
 			return
 		if Rect2(Vector2.ZERO,stage.size).has_point(pos):
 			for i in markers.size():
@@ -214,6 +241,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_pointer(MOUSE,(event.position-origin)/scale_factor,event.pressed,event.canceled)
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			locating = false
 			hud.delay = 0.35
 			camera.move_to(camera.offset + (-38 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 38))
 			_place()
@@ -224,7 +252,8 @@ func _gui_input(event: InputEvent) -> void:
 		if id == camera.pointer:
 			camera.motion(id,(event.position-origin)/scale_factor)
 			if camera.dragged:
-				hud.action.held = false
+				locating = false
+				hud.hold(null)
 				hud.delay = 0.35
 			_place()
 	else:
@@ -242,6 +271,10 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(stage.size.y,available):
 		stage.size.y = available
 		_place()
+	if locating:
+		_move_home(delta)
+	if not progress.slots.is_empty():
+		hud.tick_icons(delta,motion_enabled,not markers[progress.active].visible)
 	if motion_enabled:
 		clock = fposmod(clock + delta*0.6,40)
 		queue_redraw()

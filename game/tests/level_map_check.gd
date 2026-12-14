@@ -90,6 +90,7 @@ func run() -> void:
 	root.push_input(motion,true)
 	touch(motion.position,false)
 	expect(route.camera.offset < 156 and game.session == null, "drag from marker")
+	await create_timer(0.65).timeout
 	for i in [14,24]:
 		route.camera.locate(route.points[i])
 		route._place()
@@ -97,16 +98,35 @@ func run() -> void:
 		expect(map_playback == game.game_audio.music.get_stream_playback(), "map music continues")
 		expect(route.hud.action.chapter == i/10 and route.hud.action.destination == "森林 01","skin follows camera, destination stays")
 		route.message = ""
+		route.hud.notice = ""
 		await snap("ocean" if i == 14 else "sky")
 		click(route.markers[i].get_global_rect().get_center())
 		expect(route.message.contains("前面") and game.session == null,"locked chapter")
+	route.motion_enabled = true
 	click(route.hud.locate.get_global_rect().get_center())
-	expect(route.camera.offset == route.camera.bottom, "locate")
+	expect(route.locating and route.camera.offset < 0, "animated locate starts here")
+	await create_timer(0.55).timeout
+	expect(route.camera.offset == route.camera.bottom and route.markers[0].flash > 0, "locate")
 	expect(mix.chapter == 0 and mix.beds[0].playing, "rapid return restores forest")
 	click(route.hud.gear.get_global_rect().get_center())
 	expect(game.modal == "settings" and not route.is_processing(),"settings")
 	game._back()
 	game._show_levels()
+	for side in [route.hud.atlas,route.hud.locate]:
+		expect(not side.get_global_rect().intersects(route.hud.action.get_global_rect()),"separate buttons")
+		var start: Vector2 = side.get_global_rect().get_center()
+		touch(start,true)
+		motion.position = start + Vector2(0,55)
+		root.push_input(motion,true)
+		await create_timer(0.17).timeout
+		expect(route.hud.atlas.modulate.a < 0.01 and route.hud.locate.disabled,"hide shortcuts")
+		touch(motion.position,false)
+		expect(game.modal == "" and not route.locating,"drag cancels side action")
+		await create_timer(0.65).timeout
+	click(route.hud.atlas.get_global_rect().get_center())
+	expect(game.modal == "atlas", "map shortcut opens atlas")
+	game.atlas.dismiss()
+	expect(game.modal == "", "return to map")
 	var sign: Vector2 = route.hud.action.get_global_rect().get_center()
 	touch(sign,true)
 	motion.position = sign + Vector2(0,65)
@@ -117,6 +137,7 @@ func run() -> void:
 	expect(game.session == null and not route.hud.action.held,"drag from action")
 	await create_timer(0.65).timeout
 	route._locate()
+	await create_timer(0.55).timeout
 	touch(first,true)
 	touch(first,false)
 	expect(mix.chapter == -1 and not mix.crossing.playing, "stop map when entering level")
@@ -184,6 +205,7 @@ func run() -> void:
 		expect(route.hud.action.label == "挑战下一关" and route.hud.action.destination == "浅海 01","ocean target")
 		root.size = Vector2i(430,960)
 		await snap("tall")
+		route.motion_enabled = false
 		route.apply_insets(Vector4(0,42,0,20))
 		expect(route.size.is_equal_approx(game.size), "insets leave full map area")
 		expect(route.stage.clip_contents and route.stage.position.y >= 42, "route clipped below HUD")
@@ -193,7 +215,7 @@ func run() -> void:
 		route._place()
 		expect(route.markers[0].visible and route.camera.offset < 156, "dynamic bottom")
 		click(route.hud.locate.get_global_rect().get_center())
-		expect(route.markers[10].visible, "locate with inset")
+		expect(not route.motion_enabled and route.markers[10].visible, "locate with inset")
 		expect(root.get_visible_rect().encloses(route.markers[10].get_global_rect()), "tall window")
 		click(route.hud.action.get_global_rect().get_center())
 		expect(game.game_page.visible and game.level_index == 10 and not game.session.won(),"start ocean")

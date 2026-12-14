@@ -13,6 +13,10 @@ var sound := Button.new()
 var locate := Button.new()
 var atlas := Button.new()
 var unseen := false
+var held: Button
+var bounced := false
+var hop := 0.0
+var sparkle := 0.0
 var title := ""
 var status := ""
 var notice := ""
@@ -28,9 +32,12 @@ func _ready() -> void:
 	add_child(action)
 	_icon(gear,preload("../assets/home/gear.png"),"设置")
 	_icon(sound,SOUND,"关闭声音")
-	_icon(locate,preload("../assets/home/locate.png"),"定位当前关卡")
+	_icon(locate,null,"定位当前关卡")
 	_icon(atlas,null,"折纸图鉴")
-	atlas.draw.connect(_draw_book)
+	for button in [atlas, locate]:
+		button.size = Vector2(38,44)
+		button.mouse_filter = MOUSE_FILTER_IGNORE
+		button.draw.connect(_draw_shortcut.bind(button))
 	gear.position = Vector2(7,16)
 	sound.position = Vector2(182,16)
 
@@ -50,14 +57,17 @@ func set_muted(value: bool) -> void:
 func layout(height: float) -> void:
 	size = Vector2(215,height)
 	lower_inset = (get_parent().size.y-position.y)/scale.y-height
-	action.position = Vector2(19,roundf(height)-74)
-	atlas.position = Vector2(7,roundf(height)-118)
-	locate.position = Vector2(182,roundf(height)-118)
+	action.position = Vector2(45,roundf(height)-65)
+	atlas.position = Vector2(5,roundf(height)-63)
+	locate.position = Vector2(172,roundf(height)-63)
 	queue_redraw()
 
 func update_chapter(index: int, name_text: String, done: int, total: int, bottom: float) -> void:
 	title = name_text
 	status = "敬请期待" if total == 0 else "%02d / %02d" % [done,total]
+	if action.chapter != index:
+		atlas.queue_redraw()
+		locate.queue_redraw()
 	action.chapter = index
 	action.queue_redraw()
 	bottom_color = Color("b3c98b")
@@ -71,8 +81,8 @@ func lock(value: bool, intro: bool) -> void:
 	opening = intro
 	for button in [gear,sound,locate,atlas,action]:
 		button.disabled = blocked or opening
-		button.mouse_filter = MOUSE_FILTER_IGNORE if opening or button == action else MOUSE_FILTER_STOP
-	action.held = false
+		button.mouse_filter = MOUSE_FILTER_IGNORE if opening or button in [action,atlas,locate] else MOUSE_FILTER_STOP
+	hold(null)
 	queue_redraw()
 
 func tick(delta: float, dragging: bool, elapsed: float) -> void:
@@ -83,6 +93,9 @@ func tick(delta: float, dragging: bool, elapsed: float) -> void:
 	modulate.a = smoothstep(0.77,1.5,elapsed)
 	action.modulate.a = 1.0-smoothstep(0,1,fade)
 	action.disabled = blocked or opening or hiding or fade > 0.28
+	for button in [atlas,locate]:
+		button.modulate.a = action.modulate.a
+		button.disabled = action.disabled
 	action.tick(delta)
 	if fade != last_fade:
 		queue_redraw()
@@ -106,5 +119,84 @@ func _draw() -> void:
 		draw_string(UI.DISPLAY_FONT,Vector2(9,middle+4),notice,HORIZONTAL_ALIGNMENT_CENTER,197,12,UI.INK)
 
 
-func _draw_book() -> void:
-	UI.draw_book(atlas, unseen)
+func hold(button: Button) -> void:
+	if held == button:
+		return
+	if held:
+		held.queue_redraw()
+	held = button
+	action.held = held == action
+	if held:
+		held.queue_redraw()
+
+
+func tick_icons(delta: float, motion: bool, away: bool) -> void:
+	if not away or not motion:
+		if hop > 0:
+			locate.queue_redraw()
+		bounced = false
+		hop = 0
+	if motion and away and not bounced and fade == 0 and delay == 0:
+		bounced = true
+		hop = 0.42
+	if hop > 0:
+		hop = maxf(0,hop-delta)
+		locate.queue_redraw()
+	var lit := sparkle > 2.2
+	sparkle = fposmod(sparkle+delta,2.5) if unseen and motion else 0.0
+	if lit != (sparkle > 2.2):
+		atlas.queue_redraw()
+
+
+func _draw_shortcut(button: Button) -> void:
+	var down := int(held == button or button.button_pressed)
+	var theme_id := action.chapter
+	var ink := Color(["76543f","63513f","665977"][theme_id])
+	var face := Color(["fae5c2","ffefda","fff7f4"][theme_id])
+	var shadow := Color(["bf906a","b48a64","c6bada"][theme_id])
+	var origin := Vector2(0,down)
+	button.draw_set_transform(origin)
+	for layer in [[0,2,38,41,ink],[1,3,36,39,shadow],[2,4,34,36,ink],[3,5,32,34,face]]:
+		var box := Rect2(layer[0],layer[1],layer[2],layer[3])
+		var corner := 4 if theme_id==2 else 2
+		button.draw_rect(box.grow_individual(-corner,0,-corner,0),layer[4])
+		button.draw_rect(box.grow_individual(0,-corner,0,-corner),layer[4])
+	match theme_id:
+		0:
+			for i in 4:
+				button.draw_rect(Rect2(2+i,2+i,5,2),Color("55704a"))
+				button.draw_rect(Rect2(3+i,2+i,3,1),Color("98b872"))
+		1:
+			for x in [3,31]:
+				for y in [3,38]:
+					button.draw_rect(Rect2(x,y,4,3),ink)
+					button.draw_rect(Rect2(x+1,y,2,3),Color("efc887"))
+		2:
+			for x in [10,19,28]:
+				var center := Vector2(x,6 if x==19 else 7)
+				button.draw_circle(center,6,ink)
+				button.draw_circle(center+Vector2.DOWN,5,face)
+			button.draw_rect(Rect2(6,6,26,8),face)
+	if button == atlas:
+		UI.draw_book(button,unseen,Vector2(6,1+down))
+		button.draw_set_transform(origin)
+		if unseen and sparkle>2.2:
+			button.draw_rect(Rect2(26,4,5,1),Color("fffbee"))
+			button.draw_rect(Rect2(28,2,1,5),Color("fffbee"))
+	else:
+		button.draw_set_transform(origin-Vector2(0,roundf(3*sin(PI*hop/0.42))))
+		for i in 7:
+			button.draw_rect(Rect2(12+i,18+i,14-i*2,1),ink)
+			if i < 5:
+				button.draw_rect(Rect2(14+i,18+i,10-i*2,1),Color("df8157"))
+		button.draw_circle(Vector2(19,13),9,ink)
+		button.draw_circle(Vector2(19,13),8,Color("df8157"))
+		button.draw_rect(Rect2(13,7,12,12),ink)
+		button.draw_rect(Rect2(14,8,10,10),Color("a5d6b7"))
+		button.draw_rect(Rect2(15,9,3,1),Color("ffffdb"))
+		for x in [16,21]:
+			button.draw_rect(Rect2(x,12,1,2),UI.INK)
+		button.draw_rect(Rect2(18,15,2,1),UI.INK)
+		button.draw_set_transform(origin)
+	button.draw_string(UI.DISPLAY_FONT,Vector2(0,37),"图鉴" if button==atlas else "定位",HORIZONTAL_ALIGNMENT_CENTER,38,12,Color(INKS[theme_id]))
+	button.draw_set_transform(Vector2.ZERO)

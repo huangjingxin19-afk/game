@@ -11,9 +11,21 @@ const LOCKED = preload("res://ui_pixel/assets/skins/card_locked.png")
 var number: int
 var data: Dictionary
 var current: bool
+var flash := 0.0
+
+func highlight() -> void:
+	flash = 0.55
+	set_process(true)
+
+func _process(delta: float) -> void:
+	flash = maxf(0, flash-delta)
+	queue_redraw()
+	if flash == 0:
+		set_process(false)
 
 func _init() -> void:
 	# The map owns pointer capture so a drag can start on any marker.
+	set_process(false)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flat = true
 	size = Vector2(30,30)
@@ -40,5 +52,7 @@ func _draw() -> void:
 	if done or disabled:
 		draw_circle(Vector2(26,25),6,Color("faf3d8"))
 		draw_texture_rect(CHECK if done else LOCK,Rect2(19,18,14,14),false)
+	if flash > 0:
+		draw_rect(Rect2(0,0,30,30),Color("ffda71",minf(1,flash*4)),false,2)
 	if has_focus():
 		draw_rect(Rect2(0,0,30,30),UI.INK,false,1)
