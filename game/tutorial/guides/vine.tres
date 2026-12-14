@@ -51,7 +51,7 @@ script = ExtResource("tutorial_step")
 paper = 3
 start = Vector2i(0, 2)
 direction = Vector2i(1, 0)
-prompt = "把黄纸折到叶纹上"
+prompt = "把黄纸折到年轮压板上"
 result_note = "倒木沉下，通路打开了"
 hold = 2.2
 
@@ -60,7 +60,7 @@ script = ExtResource("tutorial_step")
 paper = 3
 start = Vector2i(1, 2)
 direction = Vector2i(0, 1)
-prompt = "把黄纸折离叶纹"
+prompt = "把黄纸折离压板"
 result_note = "压板松开，倒木也不会升起"
 hold = 1.35
 
@@ -78,7 +78,7 @@ script = ExtResource("data")
 id = "vine"
 title = "藤蔓压板"
 icon = ExtResource("icon")
-note = "带小叶子的纸不用归位。任意纸压下叶纹就能开路，离开后倒木也不会升起。"
-initial_prompt = "找到带小叶子的黄纸"
+note = "任意一张纸压住年轮压板，藤蔓相连的倒木就会沉下。纸移开后，路仍然通着。"
+initial_prompt = "顺着藤蔓找到年轮压板"
 example = SubResource("example")
 steps = [SubResource("step0"), SubResource("step1"), SubResource("step2")]

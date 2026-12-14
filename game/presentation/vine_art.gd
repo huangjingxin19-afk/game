@@ -56,7 +56,52 @@ func draw(board: Control) -> void:
 		_draw_plate(board,p,press)
 
 
-# A shallow stone tile. The front lip recedes as the leaf is pressed.
+# The same cross-section marks the switch and its gate. Leaves only mark helper sheets.
+const RINGS := [
+	"....######....",
+	"..##++++++##..",
+	".#+::::::::+#.",
+	".#+::####:::#.",
+	"#+::#::::#:::#",
+	"#+:#::##::#::#",
+	"#::#::##::#::#",
+	"#:::#::::#:::#",
+	".#:::####:::#.",
+	".#::::::::::#.",
+	"..##::::::##..",
+	"....######....",
+]
+const BADGE_RINGS := [
+	"..####..",
+	".#++++#.",
+	"#::::::#",
+	"#::##::#",
+	"#::##::#",
+	"#::::::#",
+	".#::::#.",
+	"..####..",
+]
+
+
+func _rings(board: Control, center: Vector2, u: float, press: float, small := false) -> void:
+	var rows := BADGE_RINGS if small else RINGS
+	var origin := center - Vector2(rows[0].length(),rows.size())*u*0.5
+	var bark := Color("91542f").lerp(Color("496439"),press)
+	var wood := Color("efbd76").lerp(Color("d2e39e"),press)
+	for y in rows.size():
+		var row: String = rows[y]
+		var x := 0
+		while x < row.length():
+			var end := x+1
+			while end < row.length() and row[end]==row[x]:
+				end += 1
+			if row[x]!=".":
+				var ink := bark if row[x]=="#" else (Color("fff1bf") if row[x]=="+" else wood)
+				board.draw_rect(Rect2(origin+Vector2(x,y)*u,Vector2(end-x,1)*u),ink)
+			x = end
+
+
+# The front lip recedes as the switch is pressed.
 func _draw_plate(board: Control, p: Vector2, press: float) -> void:
 	var u := maxf(1,roundf(board.tile()/30.0))
 	var drop := roundf(press*2)
@@ -68,7 +113,7 @@ func _draw_plate(board: Control, p: Vector2, press: float) -> void:
 	_slab(board,face,u,10,8,Color("fff4cf").lerp(stone,press))
 	_slab(board,face+Vector2.DOWN*u,u,10,7,stone)
 	board.draw_rect(Rect2(face+Vector2(-8,7)*u,Vector2(16,1)*u),Color("c4bd92"))
-	leaf(board,face-Vector2(u,0),u*2,Color("ac7938").lerp(Color("51754a"),press))
+	_rings(board,face,u,press)
 
 
 func _slab(board: Control, center: Vector2, u: float, w: int, h: int, color: Color) -> void:
@@ -137,4 +182,4 @@ func _gate_badge(board: Control, center: Vector2, t: float) -> void:
 	_slab(board,center,u,4,5,Color("bf8b57"))
 	_slab(board,center-Vector2.DOWN*u,u,4,4,Color("ffe9b2"))
 	_slab(board,center,u,4,4,Color("f6d59b").lerp(GOLD,lit))
-	leaf(board,center-Vector2.RIGHT*u*0.5,u,Color("995d32").lerp(Color("51754a"),lit))
+	_rings(board,center,u,lit,true)
