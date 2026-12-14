@@ -266,7 +266,12 @@ static func update_hint(u: Dictionary, hint: Dictionary, stage: int, blocked: bo
 	var dead := hint.has("undo")
 	var complete := hint.has("paper") and stage == 2
 	u.hint_button.text = "方向" if stage == 1 else ("已提示" if complete else "提示")
-	u.hint_button.disabled = blocked or won or dead or complete
+	if dead:
+		u.hint_button.text = "查看建议"
+	u.hint_button.disabled = blocked or won or complete
+	if u.decor.suggest_undo != dead:
+		u.decor.suggest_undo = dead
+		u.decor.queue_redraw()
 	u.undo_button.disabled = blocked or not can_undo
 
 

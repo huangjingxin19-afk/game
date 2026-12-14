@@ -80,7 +80,11 @@ func block_input(value: bool) -> void:
 	_sync_activity()
 
 func play_intro() -> void:
+	if progress.active >= 0 and not points.is_empty():
+		camera.locate(points[progress.active])
+		_place()
 	intro_started.emit()
+	stage.queue_redraw()
 	intro.advance(0)
 	hud.lock(locked,true)
 	hud.tick(0,false,0)
@@ -88,9 +92,10 @@ func play_intro() -> void:
 func skip_intro() -> void:
 	if intro.visible:
 		intro_skipped.emit()
-	intro.advance(1.5)
+	intro.advance(intro.DURATION)
+	stage.queue_redraw()
 	hud.lock(locked,false)
-	hud.tick(0,false,1.5)
+	hud.tick(0,false,intro.DURATION)
 
 func notify(text: String) -> void:
 	message = text
@@ -169,6 +174,7 @@ func _place() -> void:
 	if progress.slots.is_empty():
 		return
 	var top := roundf(camera.offset)
+	intro.landing = origin + (points[progress.active] + hero.FOOT - Vector2(0,top+header_end))*scale_factor
 	var focus := top + camera.center
 	var previous := chapter
 	chapter = 2 if focus < -890 + (10 if chapter == 2 else -10) else (1 if focus < -166 + (10 if chapter > 0 else -10) else 0)
@@ -326,6 +332,27 @@ func _draw() -> void:
 		Ocean.paint(self,clock,phase)
 	if top < -870:
 		SkyMotion.paint(self,phase)
+	draw_set_transform(Vector2.ZERO)
+	_draw_companions(top,phase)
+
+
+func _draw_companions(top: float, phase: float) -> void:
+	# Match the world landmarks. The figures share the map transform and never capture input.
+	var spots := [
+		[2,1,Vector2(36,305)], [7,3,Vector2(83,24)],
+		[9,2,Vector2(26,-592)], [20,3,Vector2(46,-1037)],
+		[26,1,Vector2(172,-1378)]
+	]
+	for spot in spots:
+		var foot: Vector2 = spot[2]
+		if not in_view(foot.y,24) or not progress.slots[spot[0]].get("unlocked",false):
+			continue
+		if foot.y < -900:
+			foot.y += roundf(2*sin(phase+foot.x))
+			draw_set_transform(Vector2(0,-top)*scale_factor,0,Vector2.ONE*scale_factor)
+			prop(4,foot.x,foot.y+5)
+		hero.Friend.paint(self,spot[1],Vector2(foot.x,foot.y-top)*scale_factor,scale_factor,1.0,true)
 
 func _draw_hero() -> void:
-	hero.paint(stage,roundf(camera.offset)+header_end)
+	if not intro.visible:
+		hero.paint(stage,roundf(camera.offset)+header_end)

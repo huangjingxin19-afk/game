@@ -18,6 +18,7 @@ const FRIENDS := {
 	"ocean": preload("res://themes/ocean_friends.png"),
 	"sky": preload("res://themes/sky_friends.png"),
 }
+var suggest_undo := false
 var cast := 0
 var painter := Painter.new()
 var plaques: Array[Control] = []
@@ -109,7 +110,7 @@ func _scene(art: Resource) -> void:
 		var rect := c.get_global_rect()
 		var pressed := c is BaseButton and (c as BaseButton).button_pressed
 		painter.plaque(roundi(rect.position.x/2), roundi(rect.position.y/2)+int(pressed),
-				roundi(rect.size.x/2), roundi(rect.size.y/2)-int(pressed), i)
+				roundi(rect.size.x/2), roundi(rect.size.y/2)-int(pressed), i, suggest_undo)
 	draw_set_transform(Vector2.ZERO)
 
 

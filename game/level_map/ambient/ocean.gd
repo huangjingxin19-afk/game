@@ -37,7 +37,12 @@ static func paint(c, t: float, phase: float) -> void:
 		c.bar(p.x-12,p.y-43,25,1,"ffeb9d",k)
 		wake(c,p.x,p.y+13,20,t)
 	var bx := 162+8*sin(phase)
-	c.prop(2,bx,-571+2*sin(phase*3+0.4))
+	var by := -571+2*sin(phase*3+0.4)
+	c.prop(2,bx,by)
+	# The boat and its passenger share the same bob and pixel rounding.
+	c.draw_set_transform(Vector2.ZERO)
+	c.hero.Friend.paint(c,0,Vector2(roundf(bx)-13,roundf(by)-roundf(c.camera.offset)-12)*c.scale_factor,c.scale_factor)
+	c.draw_set_transform(Vector2(0,-roundf(c.camera.offset))*c.scale_factor,0,Vector2.ONE*c.scale_factor)
 	wake(c,bx,-570,25,t)
 	c.prop(3,174+7*sin(phase-0.8),-327+2*sin(phase*3))
 	if c.in_view(-166, 15):

@@ -29,12 +29,15 @@ func run() -> void:
 	game._show_levels()
 	var route = game.pixel_nodes.level_map
 	route.play_intro()
-	for i in 52:
+	for i in 72:
 		await shot("intro%03d"%i)
 	await shot("forest")
+	for index in 29:
+		game.completed_ids[game.levels[index].id] = true
+	game._show_levels()
 	for i in 2:
 		var start: float = route.camera.offset
-		var end: float = [-762.0,-1340.0][i]
+		var end: float = [-762.0,-1240.0][i]
 		for j in 68:
 			if j < 42:
 				route.hud.delay = 0.35
@@ -51,6 +54,9 @@ func run() -> void:
 	await shot("tall")
 	game._settings()
 	await shot("settings")
+	game.game_audio.set_music(false)
+	await create_timer(0.7).timeout
+	OS.delay_msec(350)
 	game.queue_free()
 	await process_frame
 	await create_timer(0.4).timeout

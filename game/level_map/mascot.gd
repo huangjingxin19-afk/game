@@ -1,6 +1,7 @@
 extends RefCounted
 
-const HERO = preload("res://ui_pixel/assets/mascots/cyan_idle.png")
+const Friend = preload("paper_friend.gd")
+const FOOT := Vector2(-28,-5)
 var path := Curve2D.new()
 var elapsed := 1.0
 
@@ -29,6 +30,8 @@ func paint(canvas: Control, offset: float) -> void:
 		p = path.sample_baked(path.get_baked_length() * smoothstep(0, 1, elapsed))
 		p.y -= 4 * sin(elapsed * PI)
 	p.y -= offset
-	canvas.draw_texture_rect(HERO, Rect2(p.round() + Vector2(-40, -27), Vector2(24, 25)), false)
+	var foot := p.round()+FOOT
+	canvas.draw_rect(Rect2(foot+Vector2(-10,0),Vector2(20,2)),Color("53473355"))
+	Friend.paint(canvas,0,foot,1.25)
 	for j in 4:
 		canvas.draw_rect(Rect2(p.x - 7 + j * 2, p.y - 22 + j * 2, 13 - j * 4, 2), Color("8d642d"))

@@ -56,13 +56,15 @@ func flower(x, y):
 enum { BANNER, COUNTER, PAUSE, UNDO, RESTART, HINT, BOOK }
 
 
-func plaque(x, y, w, h, role):
+func plaque(x, y, w, h, role, suggest_undo := false):
 	if k == 2 and role == BANNER:
 		x += 4
 		w -= 8
 	var paper = fill if role != HINT else "f4d997"
 	if k == 1 and role in [UNDO, RESTART]:
 		paper = "b6d7d6"
+	if suggest_undo and role == UNDO:
+		paper = "ffe6a1"
 	var d = 2 if k != 2 else 5
 	if k == 1 and role == COUNTER:
 		d = 7

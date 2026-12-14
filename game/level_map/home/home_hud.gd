@@ -6,6 +6,7 @@ const SOUND = preload("../assets/home/sound.png")
 const MUTE = preload("../assets/home/mute.png")
 const INKS = ["43583d","2e5969","5e527c"]
 const TRIM = ["7ba565","65a5b1","9889b6"]
+const Opening = preload("home_intro.gd")
 const Action = preload("home_action.gd")
 var action := Action.new()
 var gear := Button.new()
@@ -90,7 +91,7 @@ func tick(delta: float, dragging: bool, elapsed: float) -> void:
 	var hiding := delay > 0
 	var last_fade := fade
 	fade = move_toward(fade,1.0 if hiding else 0.0,delta*(8 if hiding else 5))
-	modulate.a = smoothstep(0.77,1.5,elapsed)
+	modulate.a = smoothstep(Opening.REVEAL,Opening.DURATION,elapsed)
 	action.modulate.a = 1.0-smoothstep(0,1,fade)
 	action.disabled = blocked or opening or hiding or fade > 0.28
 	for button in [atlas,locate]:

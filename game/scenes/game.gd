@@ -363,6 +363,7 @@ func _notify_player(message: String) -> void:
 func _undo() -> void:
 	if not animating and modal == "":
 		_cancel()
+		var remaining := int(hint_result.get("undo", 0)) - 1
 		if session.undo():
 			last_block = ""
 			game_audio.play_cue(&"paper_undo")
@@ -370,6 +371,9 @@ func _undo() -> void:
 			selection = Rules.AUTO
 			board.scissors.park(session.state)
 			_clear_hint()
+			if remaining > 0:
+				hint_result = {"undo": remaining}
+				_notify_player(_hint())
 			_persist()
 		_refresh()
 
@@ -560,6 +564,10 @@ func _request_hint() -> void:
 	if animating or modal != "" or gesture.active or session.won():
 		return
 	_clear_obstruction()
+	if hint_result.has("undo"):
+		game_audio.play_cue(&"ui_hint")
+		_notify_player(_hint())
+		return
 	if hint_stage == 1 and hint_result.has("paper"):
 		game_audio.play_cue(&"ui_hint")
 		hint_stage = 2
