@@ -33,7 +33,6 @@ func draw(board: Control) -> void:
 	var s: Dictionary = board.state
 	if not s.has("plates"):
 		return
-	var u := maxf(1,roundf(board.tile()/25))
 	for i in s.plates.size():
 		var plate: Dictionary = s.plates[i]
 		var p: Vector2 = board._center(plate.cell).round()
@@ -50,33 +49,92 @@ func draw(board: Control) -> void:
 			var end: Vector2 = board.board_rect().position+board.tile()*Vector2(edge.x+edge.z,edge.y+edge.w)*0.5
 			if not end.is_equal_approx(nearest):
 				continue
-			var count := maxi(6,roundi((absf(end.x-p.x)+absf(end.y-p.y))/u))
-			for j in range(1,count+1):
-				var f := float(j)/count
-				var bend := Vector2(end.x,p.y)
-				var at := p.lerp(bend,f).lerp(bend.lerp(end,f),f)
-				at = (at+Vector2(sin(f*TAU)*u,cos(f*TAU)*u)).snapped(Vector2.ONE*u)
-				var lit := absf(f-clampf((t-TRAVEL_START)/0.46,0,1))<0.12 and t>0.15
-				board.draw_rect(Rect2(at-Vector2.ONE*u,Vector2.ONE*2*u),GOLD if lit else MOSS)
-				if j%12==0:
-					var dir := 1 if j%24==0 else -1
-					board.draw_rect(Rect2(at+Vector2(u*dir,-u*2),Vector2(2*u,u*2)),MOSS if not lit else GOLD)
-					board.draw_rect(Rect2(at+Vector2(2*u*dir,-3*u),Vector2(2*u,u)),INK if not lit else GOLD)
+			_vine(board,p,edge,t)
 			if t < 0.68:
-				board.draw_rect(Rect2(end-Vector2.ONE*4*u,Vector2.ONE*8*u),INK)
-				leaf(board,end,u,GOLD)
-		if plate.cell in s.stacks:
-			p += Vector2(0,board.tile()*0.17*press)
-		var scale := 1.0-press*0.36
-		for layer in 4:
-			var radius := (8-layer)*u*scale
-			var mid := p+Vector2(0,[2,1,0,0][layer]*u*(1.0-press))
-			var color: Color = [INK,Color("94916b"),Color("e5dcae"),Color("869653") if press>0.4 else Color("68744e")][layer]
-			for j in range(-4,5):
-				var half: float = radius*[1.0,1.0,0.91,0.78,0.48][absi(j)]
-				board.draw_rect(Rect2((mid+Vector2(-half,j*radius/5)).round(),Vector2(roundf(2*half),ceilf(radius/5)+1)),color)
-		leaf(board,p,u,Color("fff6bc") if press>0.5 else GOLD)
-		if t>0 and t<0.4:
-			for j in 8:
-				var pos := p+Vector2.RIGHT.rotated(j*PI/4)*u*(7+t*15)
-				board.draw_rect(Rect2(pos.round(),Vector2.ONE*2*u),GOLD)
+				_gate_badge(board,end.round(),t)
+
+		_draw_plate(board,p,press)
+
+
+# A shallow stone tile. The front lip recedes as the leaf is pressed.
+func _draw_plate(board: Control, p: Vector2, press: float) -> void:
+	var u := maxf(1,roundf(board.tile()/30.0))
+	var drop := roundf(press*2)
+	var face := p+Vector2.DOWN*u*(drop-1)
+	var stone := Color("e6e1bc").lerp(Color("b6cb98"),press)
+	_slab(board,p+Vector2.DOWN*u,u,11,10,INK)
+	_slab(board,p+Vector2.DOWN*u,u,10,9,Color("aaa47e"))
+	_slab(board,face,u,11,9,INK)
+	_slab(board,face,u,10,8,Color("fff4cf").lerp(stone,press))
+	_slab(board,face+Vector2.DOWN*u,u,10,7,stone)
+	board.draw_rect(Rect2(face+Vector2(-8,7)*u,Vector2(16,1)*u),Color("c4bd92"))
+	leaf(board,face-Vector2(u,0),u*2,Color("ac7938").lerp(Color("51754a"),press))
+
+
+func _slab(board: Control, center: Vector2, u: float, w: int, h: int, color: Color) -> void:
+	for inset in 3:
+		var half := Vector2(w-inset,h-2+inset)*u
+		board.draw_rect(Rect2(center-half,half*2),color)
+
+
+# Follow the seam above the plate row and meet the near end of the gate.
+func _vine(board: Control, p: Vector2, edge: Vector4i, t: float) -> void:
+	var tile: float = board.tile()
+	var u := maxf(1,roundf(tile/30.0))
+	var origin: Vector2 = board.board_rect().position
+	var a := origin+Vector2(edge.x,edge.y)*tile
+	var b := origin+Vector2(edge.z,edge.w)*tile
+	var end := a if p.distance_to(a)<p.distance_to(b) else b
+	var short := absf(end.y-p.y)<=tile*0.51
+	var y := p.y+signf(end.y-p.y)*(tile*0.5+u*4)
+	if short:
+		y = end.y
+	var r := minf(u*3,absf(end.x-p.x)*0.25)
+	var dx := signf(end.x-p.x)*r
+	var path := PackedVector2Array([p,Vector2(p.x,y+signf(p.y-y)*r),Vector2(p.x+dx,y)])
+	if not short:
+		path.append(Vector2(end.x-dx,y))
+		path.append(Vector2(end.x,y+signf(end.y-y)*r))
+	path.append(end)
+	var total := 0.0
+	for i in path.size()-1:
+		total += path[i].distance_to(path[i+1])
+	var walked := 0.0
+	for i in path.size()-1:
+		var delta := path[i+1]-path[i]
+		var length := delta.length()
+		var normal := delta.normalized().orthogonal()
+		var steps := ceili(length/u)
+		for j in steps:
+			var f := float(j)/steps
+			var distance := walked+length*f
+			var lit := t>0.15 and absf(distance/total-clampf((t-TRAVEL_START)/0.46,0,1))<0.12
+			var bend := roundf(sin(f*TAU)*1.1) if not short and steps>10 else 0.0
+			var at := (path[i]+delta*f+normal*u*bend).snapped(Vector2.ONE*u)
+			var stem := Color("788451")
+			if short and i==2:
+				at.y = roundf(y)
+				board.draw_rect(Rect2(at-Vector2(u,1),Vector2(2*u,2)),GOLD if lit else stem)
+				if j==steps-5:
+					board.draw_rect(Rect2(at+Vector2(-2,1),Vector2(4,4)),MOSS)
+					board.draw_rect(Rect2(at+Vector2(0,3),Vector2(4,3)),Color("a4b670"))
+				continue
+			board.draw_rect(Rect2(at-Vector2.ONE*u,Vector2.ONE*u*2),GOLD if lit else stem)
+			board.draw_rect(Rect2(at-Vector2.ONE*u,Vector2.ONE*u),GOLD if lit else Color("a4b670"))
+			if j%18==8 and steps-j>4 and distance>tile*0.42:
+				var side := normal if j%36==8 else -normal
+				var tip := at+side*u*2
+				board.draw_rect(Rect2(tip-Vector2.ONE*u,Vector2.ONE*3*u),GOLD if lit else MOSS)
+				board.draw_rect(Rect2(tip+side*u+delta.normalized()*u,Vector2.ONE*2*u),GOLD if lit else Color("a4b670"))
+		walked += length
+
+
+
+func _gate_badge(board: Control, center: Vector2, t: float) -> void:
+	var u := maxf(1,roundf(board.tile()/30.0))
+	var lit := smoothstep(0.50,0.62,t)
+	_slab(board,center,u,5,6,INK)
+	_slab(board,center,u,4,5,Color("bf8b57"))
+	_slab(board,center-Vector2.DOWN*u,u,4,4,Color("ffe9b2"))
+	_slab(board,center,u,4,4,Color("f6d59b").lerp(GOLD,lit))
+	leaf(board,center-Vector2.RIGHT*u*0.5,u,Color("995d32").lerp(Color("51754a"),lit))
