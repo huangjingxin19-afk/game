@@ -115,7 +115,8 @@ func check_feedback() -> void:
 		expect(cues == [&"settle",&"portal"],"no early match "+art.id)
 		Feedback.play_feedback(audio,fold,arrival-0.0001,arrival,landing,art.id)
 		Feedback.play_feedback(audio,fold,arrival,1.0,landing,art.id)
-		expect(cues == [&"settle",&"portal",&"goal"],"one arrival cue "+art.id)
+		var expected := [&"settle",&"portal",&"portal_exit",&"goal"] if art == SKY else [&"settle",&"portal",&"goal"]
+		expect(cues == expected,"one arrival cue "+art.id)
 	await create_timer(0.1,true,false,true).timeout
 	audio.free()
 	board.free()

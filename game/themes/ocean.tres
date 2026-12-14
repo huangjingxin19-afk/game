@@ -3,8 +3,11 @@
 [ext_resource type="Script" path="res://themes/theme_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://themes/ocean.png" id="2"]
 
+[ext_resource type="AudioStream" path="res://assets/fold_audio/bgm_ocean.ogg" id="3"]
+
 [resource]
 script = ExtResource("1")
+music = ExtResource("3")
 id = "ocean"
 display_name = "浅海浮台"
 background = ExtResource("2")

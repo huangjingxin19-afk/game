@@ -3,10 +3,52 @@ extends Node
 signal cue_played(cue: StringName)
 
 const MUSIC = preload("res://assets/fold_audio/bgm_loop_v2.ogg")
+const MAP_MUSIC = preload("res://assets/fold_audio/bgm_map.ogg")
+const CHAPTER = preload("res://assets/fold_audio/chapter_clear.ogg")
+const FINALE = preload("res://assets/fold_audio/final_clear.ogg")
 const MUSIC_VOLUME := -18.0
 const RESULT_MUSIC_VOLUME := -27.0
 const SFX_POOL_SIZE := 8
 const EFFECTS := {
+	&"cloud_button": [preload("res://assets/fold_audio/cloud_button.wav"), -11.0],
+	&"cloud_release": [preload("res://assets/fold_audio/cloud_release.wav"), -11.0],
+	&"crab_bubbles": [preload("res://assets/fold_audio/crab_bubbles.wav"), -11.0],
+	&"crab_dive": [preload("res://assets/fold_audio/crab_dive.wav"), -11.0],
+	&"crab_surface": [preload("res://assets/fold_audio/crab_surface.wav"), -11.0],
+	&"crab_walk": [preload("res://assets/fold_audio/crab_walk.wav"), -11.0],
+	&"fold_invalid": [preload("res://assets/fold_audio/fold_invalid.wav"), -11.0],
+	&"gust_impact": [preload("res://assets/fold_audio/gust_impact.wav"), -11.0],
+	&"gust_push": [preload("res://assets/fold_audio/gust_push.wav"), -11.0],
+	&"map_step": [preload("res://assets/fold_audio/map_step.wav"), -15.0],
+	&"map_transition": [preload("res://assets/fold_audio/map_transition.wav"), -15.0],
+	&"paper_lift": [preload("res://assets/fold_audio/paper_lift.wav"), -11.0],
+	&"pinwheel_turn": [preload("res://assets/fold_audio/pinwheel_turn.wav"), -11.0],
+	&"portal_carry": [preload("res://assets/fold_audio/portal_carry.wav"), -11.0],
+	&"portal_exit": [preload("res://assets/fold_audio/portal_exit.wav"), -11.0],
+	&"reef_block": [preload("res://assets/fold_audio/reef_block.wav"), -11.0],
+	&"scissors_snip": [preload("res://assets/fold_audio/scissors_snip.wav"), -11.0],
+	&"sky_block": [preload("res://assets/fold_audio/sky_block.wav"), -11.0],
+	&"tide_impact": [preload("res://assets/fold_audio/tide_impact.wav"), -11.0],
+	&"tide_push": [preload("res://assets/fold_audio/tide_push.wav"), -11.0],
+	&"ui_back": [preload("res://assets/fold_audio/ui_back.wav"), -15.0],
+	&"ui_coming": [preload("res://assets/fold_audio/ui_coming.wav"), -15.0],
+	&"ui_dialog_click": [preload("res://assets/fold_audio/ui_dialog_click.wav"), -15.0],
+	&"ui_guide_close": [preload("res://assets/fold_audio/ui_guide_close.wav"), -15.0],
+	&"ui_guide_open": [preload("res://assets/fold_audio/ui_guide_open.wav"), -15.0],
+	&"ui_guide_page": [preload("res://assets/fold_audio/ui_guide_page.wav"), -15.0],
+	&"ui_hint": [preload("res://assets/fold_audio/ui_hint.wav"), -15.0],
+	&"ui_intro": [preload("res://assets/fold_audio/ui_intro.wav"), -15.0],
+	&"ui_locate": [preload("res://assets/fold_audio/ui_locate.wav"), -15.0],
+	&"ui_locked": [preload("res://assets/fold_audio/ui_locked.wav"), -15.0],
+	&"ui_pause_close": [preload("res://assets/fold_audio/ui_pause_close.wav"), -15.0],
+	&"ui_pause_open": [preload("res://assets/fold_audio/ui_pause_open.wav"), -15.0],
+	&"ui_restart": [preload("res://assets/fold_audio/ui_restart.wav"), -15.0],
+	&"ui_reward": [preload("res://assets/fold_audio/ui_reward.wav"), -15.0],
+	&"ui_save_fail": [preload("res://assets/fold_audio/ui_save_fail.wav"), -15.0],
+	&"ui_save_ok": [preload("res://assets/fold_audio/ui_save_ok.wav"), -15.0],
+	&"ui_toggle": [preload("res://assets/fold_audio/ui_toggle.wav"), -15.0],
+	&"ui_unlock": [preload("res://assets/fold_audio/ui_unlock.wav"), -15.0],
+	&"vortex_spin": [preload("res://assets/fold_audio/vortex_spin.wav"), -11.0],
 	&"wood_block": [preload("res://assets/fold_audio/wood_block.wav"), -11.0],
 	&"paper_layer": [preload("res://assets/fold_audio/paper_layer.wav"), -11.0],
 	&"plate_press": [preload("res://assets/fold_audio/plate_press.wav"), -11.0],
@@ -25,6 +67,9 @@ const EFFECTS := {
 # Optional variants are loaded once. The generic cut remains available in partial builds.
 var cutter_streams := {}
 var music := AudioStreamPlayer.new()
+var outgoing := AudioStreamPlayer.new()
+var ending := AudioStreamPlayer.new()
+var transition: Tween
 var effects: Array[AudioStreamPlayer] = []
 var next_effect := 0
 var ducked := false
@@ -42,6 +87,10 @@ func _ready() -> void:
 	music.stream = MUSIC
 	music.volume_db = MUSIC_VOLUME
 	add_child(music)
+	for player in [outgoing, ending]:
+		player.bus = &"Music"
+		add_child(player)
+	ending.volume_db = -12.0
 	for i in SFX_POOL_SIZE:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"SFX"
@@ -51,11 +100,46 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	music.stop()
+	outgoing.stop()
+	ending.stop()
 	for player in effects:
 		player.stop()
 
 
+func switch_music(track: AudioStream) -> void:
+	if music.playing and music.stream == track:
+		return
+	if transition and transition.is_valid():
+		transition.kill()
+	if music_fade and music_fade.is_valid():
+		music_fade.kill()
+	outgoing.stop()
+	var previous := music
+	music = outgoing
+	outgoing = previous
+	music.stream = track if track else MUSIC
+	music.volume_db = -48.0
+	music.play()
+	transition = create_tween()
+	transition.tween_property(outgoing, "volume_db", -55.0, 0.4)
+	transition.tween_callback(outgoing.stop)
+	music_fade = create_tween()
+	music_fade.tween_property(music, "volume_db", RESULT_MUSIC_VOLUME if ducked else MUSIC_VOLUME, 0.45)
+
+
+func play_result(last: bool, chapter_end: bool) -> void:
+	if not last and not chapter_end:
+		play_cue(&"level_clear")
+		return
+	ending.stream = FINALE if last else CHAPTER
+	ending.play()
+	cue_played.emit(&"all_clear" if last else &"chapter_clear")
+
+
 func set_music(enabled: bool) -> void:
+	if not enabled:
+		outgoing.stop()
+		ending.stop()
 	if enabled and not music.playing:
 		music.play()
 	elif not enabled and music.playing:
@@ -67,6 +151,8 @@ func set_music(enabled: bool) -> void:
 
 
 func duck_music(enabled: bool) -> void:
+	if not enabled:
+		ending.stop()
 	if ducked == enabled:
 		return
 	ducked = enabled
@@ -104,5 +190,7 @@ func play_cue(cue: StringName) -> void:
 
 func suspend_playback(suspended: bool) -> void:
 	music.stream_paused = suspended
+	outgoing.stream_paused = suspended
+	ending.stream_paused = suspended
 	for player in effects:
 		player.stream_paused = suspended

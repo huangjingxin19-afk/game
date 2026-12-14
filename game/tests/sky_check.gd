@@ -216,6 +216,7 @@ func run() -> void:
 		expect(reset.history.is_empty() and reset.state==l.state,"restart")
 	game._show_levels()
 	expect(game.pixel_nodes.level_map.progress.counts == [10,10,10], "three chapters complete")
+	game.game_audio.set_music(false)
 	for effect in game.game_audio.effects:
 		effect.stop()
 	await create_timer(2.5).timeout

@@ -1,5 +1,6 @@
 extends Control
 
+signal sound_cue(cue: StringName)
 signal level_selected(index: int)
 signal start_requested
 signal settings_requested
@@ -72,6 +73,7 @@ func block_input(value: bool) -> void:
 	_sync_activity()
 
 func play_intro() -> void:
+	sound_cue.emit(&"ui_intro")
 	intro.advance(0)
 	hud.lock(locked,true)
 	hud.tick(0,false,0)
@@ -107,6 +109,7 @@ func _focus(i: int) -> void:
 		_place()
 
 func _locate() -> void:
+	sound_cue.emit(&"ui_locate")
 	camera.locate(points[progress.active])
 	_place()
 
@@ -141,7 +144,10 @@ func _place() -> void:
 		return
 	var top := roundf(camera.offset)
 	var focus := top + camera.center
+	var previous := chapter
 	chapter = 2 if focus < -890 + (10 if chapter == 2 else -10) else (1 if focus < -166 + (10 if chapter > 0 else -10) else 0)
+	if chapter != previous and camera.dragged and is_visible_in_tree():
+		sound_cue.emit(&"map_transition")
 	hud.update_chapter(chapter,CHAPTERS[chapter].title,progress.counts[chapter],progress.totals[chapter],top+view_height)
 	for i in markers.size():
 		var pos := points[i] - Vector2(0,top+header_end)
@@ -160,6 +166,7 @@ func _choose(i: int) -> void:
 	if node.get("unlocked",false):
 		level_selected.emit(node.index)
 		return
+	sound_cue.emit(&"ui_coming" if node.is_empty() else &"ui_locked")
 	notify(CHAPTERS[i/10].title + " · 敬请期待" if node.is_empty() else "请先完成前面的关卡")
 
 func _over_sign(pos: Vector2) -> bool:
@@ -234,7 +241,12 @@ func _process(delta: float) -> void:
 		clock = fposmod(clock + delta*0.6,40)
 		queue_redraw()
 	if hero.elapsed < 1.0:
+		var previous := hero.elapsed
 		hero.elapsed = minf(1,hero.elapsed+delta/0.85)
+		if hero.elapsed == 1.0:
+			sound_cue.emit(&"ui_unlock")
+		elif previous < 0.4 and hero.elapsed >= 0.4:
+			sound_cue.emit(&"map_step")
 		stage.queue_redraw()
 	if not intro.visible:
 		remaining = maxf(0,remaining-delta)

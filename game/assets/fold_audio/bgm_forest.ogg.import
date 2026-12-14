@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/bgm_forest.ogg-59f2b3904f92db6805c6ab155bc18b
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

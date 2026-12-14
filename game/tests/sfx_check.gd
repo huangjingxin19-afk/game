@@ -74,7 +74,7 @@ func run() -> void:
 	gesture(Vector2i(2,4),Vector2i.RIGHT)
 	while game.animating:
 		await process_frame
-	expect(cues==[&"settle",&"plate_press",&"vine_travel",&"log_sink"],"vine sequence")
+	expect(cues==[&"paper_lift",&"settle",&"plate_press",&"vine_travel",&"log_sink"],"vine sequence")
 	expect(phases.size()==3 and phases[0]==0 and phases[1]>=0.16 and phases[2]>=0.60,"vine timing")
 	print("Vine phases ",phases)
 	var peak := 0.0
@@ -88,7 +88,7 @@ func run() -> void:
 	gesture(Vector2i(4,4),Vector2i.LEFT)
 	while game.animating:
 		await process_frame
-	expect(cues==[&"settle"],"no closing sound on release")
+	expect(cues==[&"paper_lift",&"settle"],"no closing sound on release")
 	cues.clear()
 	for i in 3:
 		game._undo()
@@ -99,7 +99,7 @@ func run() -> void:
 		await process_frame
 	game.playback.cancel(game.board,game.session.state)
 	await create_timer(0.65).timeout
-	expect(cues==[&"settle",&"plate_press"],"cancel stops remaining cues")
+	expect(cues==[&"paper_lift",&"settle",&"plate_press"],"cancel stops remaining cues")
 	for theme in ["forest","default","ocean","sky"]:
 		game.levels[5].art = load("res://themes/"+theme+".tres")
 		await open(5)
@@ -107,7 +107,7 @@ func run() -> void:
 		while game.animating:
 			await process_frame
 		var expected := StringName("cut_"+("forest" if theme=="default" else theme))
-		expect(cues==[expected,&"level_clear"],"theme "+theme)
+		expect(cues==[&"paper_lift",expected,&"level_clear"],"theme "+theme)
 		expect(expected in audio.cutter_streams and audio.cutter_streams[expected].resource_path.ends_with(str(expected)+".wav"),"asset "+theme)
 	var fold := {"cuts":[Vector2i.ZERO,Vector2i.ONE],"transfer_from":Vector2i(-1,-1)}
 	cues.clear()

@@ -267,7 +267,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 	var cues: Array[StringName] = []
 	game.game_audio.cue_played.connect(func(cue: StringName) -> void: cues.append(cue))
 	await process_frame
-	_expect(not game.game_audio.music.playing, "Home is silent")
+	_expect(game.game_audio.music.playing and game.game_audio.music.stream == game.game_audio.MAP_MUSIC and game.game_audio.music.stream.loop, "Map theme loops")
 	_expect(game.levels_page.visible and game.session == null, "Fresh launch starts at the main menu")
 	game._show_levels()
 	_expect(not game.pixel_nodes.level_map.markers[0].disabled and game.pixel_nodes.level_map.markers[1].disabled and game.pixel_nodes.level_map.markers[4].disabled, "Fresh save only unlocks level 1")
@@ -286,8 +286,11 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 			else:
 				cues.clear()
 				_click_button(game.overlay_actions.get_child(0))
-				_expect(cues == [&"confirm"] and game.game_audio.music.get_stream_playback() == music_playback,
-					"Next-level confirmation preserves the active music stream")
+				_expect(cues == [&"confirm"] and game.game_audio.music.stream == game.levels[index].art.music and game.game_audio.music.stream.loop,
+					"Next level plays the chapter theme")
+				var same: bool = game.levels[index-1].chapter_id == game.levels[index].chapter_id
+				_expect((game.game_audio.music.get_stream_playback() == music_playback) == same, "Only change music across chapters")
+				music_playback = game.game_audio.music.get_stream_playback()
 		await process_frame
 		_expect(game.level_index == index and game.game_page.visible, "Next unlocked level opens")
 		_expect(game.board.uses_scenery() and not game.pixel_nodes.background.visible and game.board.stage_art.id==game.levels[index].chapter_id, "Chapter theme")
@@ -338,6 +341,8 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 			await process_frame
 			if game.session.won():
 				var reward := &"all_clear" if index == game.levels.size() - 1 else &"level_clear"
+				if index + 1 < game.levels.size() and game.levels[index].chapter_id != game.levels[index+1].chapter_id:
+					reward = &"chapter_clear"
 				_expect(cues.count(reward) == 1 and cues.count(&"goal") == 0 and cues.back() == reward,
 					"A winning fold plays its fanfare once, after the landing effects")
 		_expect(game.session.won(), "Screen route clears level %d" % (index + 1))
@@ -345,7 +350,7 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 		if demo:
 			await create_timer(1.05).timeout
 	game._show_levels()
-	_expect(not game.game_audio.music.playing, "Leaving gameplay stops music")
+	_expect(game.game_audio.music.playing and game.game_audio.music.stream == game.game_audio.MAP_MUSIC and not game.game_audio.ending.playing, "Return to map theme")
 	game.queue_free()
 	await process_frame
 	if not demo:

@@ -127,9 +127,19 @@ func _begin_feed() -> void:
 		_travel("advance", Vector2(vertex))
 
 
-func tick(delta: float) -> void:
+func tick(delta: float, on_cue := Callable()) -> void:
 	while active and delta > 0:
 		var consumed := minf(delta, duration - elapsed)
+		if on_cue.is_valid() and consumed > 0:
+			if ocean and phase in ["approach", "exit"]:
+				if elapsed == 0:
+					on_cue.call(&"crab_dive" if diving else &"crab_walk")
+				if diving and elapsed < SINK and elapsed + consumed >= SINK:
+					on_cue.call(&"crab_bubbles")
+				if diving and elapsed < duration - SURFACE and elapsed + consumed >= duration - SURFACE:
+					on_cue.call(&"crab_surface")
+			if phase == "close" and elapsed < duration * 0.8 and elapsed + consumed >= duration * 0.8 and not lifted_colors.is_empty():
+				on_cue.call(&"scissors_snip")
 		elapsed += consumed
 		delta -= consumed
 		if phase != "close":

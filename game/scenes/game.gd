@@ -83,7 +83,8 @@ func _ready() -> void:
 	atlas.guides = tutorials.guides
 	atlas.index.restore(store.path,completed_ids,levels[level_index].id if session!=null else "")
 	atlas.closed.connect(_close_atlas)
-	atlas.page_turned.connect(game_audio.play_cue.bind(&"settle"))
+	atlas.page_turned.connect(game_audio.play_cue.bind(&"ui_guide_page"))
+	pixel_nodes.level_map.sound_cue.connect(game_audio.play_cue)
 	pixel_nodes.level_map.hud.atlas.pressed.connect(_open_atlas)
 	preferences.restore()
 	atlas.bind_settings(preferences)
@@ -174,6 +175,8 @@ func _open_level(index: int, confirm := false) -> void:
 
 
 func _settings() -> void:
+	if modal != "settings":
+		game_audio.play_cue(&"ui_dialog_click")
 	_show_dialog("settings", "游戏设置", "地图与开场动画", [
 		["环境动效  " + ("开启" if preferences.motion else "关闭"), _toggle_motion],
 		["重播开场", _replay_intro],
@@ -182,6 +185,7 @@ func _settings() -> void:
 
 
 func _toggle_motion() -> void:
+	game_audio.play_cue(&"ui_toggle")
 	preferences.motion = not preferences.motion
 	pixel_nodes.level_map.motion_enabled = preferences.motion
 	_settings()
@@ -192,6 +196,8 @@ func _toggle_motion() -> void:
 func _toggle_sound() -> void:
 	preferences.muted = not preferences.muted
 	preferences.apply_audio()
+	if not preferences.muted:
+		game_audio.play_cue(&"ui_toggle")
 	pixel_nodes.level_map.hud.set_muted(preferences.muted)
 	if preferences.save() != OK:
 		pixel_nodes.level_map.notify("设置保存失败，本次仍有效")
@@ -243,7 +249,7 @@ func _set_page(page: VBoxContainer) -> void:
 		pixel_nodes.background.texture = PixelUI.texture("decor/background_tile.png")
 	for column in [levels_page, game_page]:
 		column.visible = column == page
-	game_audio.set_music(page == game_page)
+	game_audio.switch_music(levels[level_index].art.music if page == game_page else GameAudio.MAP_MUSIC)
 
 
 func _start_or_continue() -> void:
@@ -251,6 +257,8 @@ func _start_or_continue() -> void:
 
 
 func _resume_game(confirm := false) -> void:
+	if modal == "pause":
+		game_audio.play_cue(&"ui_pause_close")
 	last_block = ""
 	_close_dialog()
 	pixel_nodes.toast.hide()
@@ -261,8 +269,6 @@ func _resume_game(confirm := false) -> void:
 	pixel_nodes.background.texture = art.background
 	board.apply_art(art)
 	pixel_nodes.decor.queue_redraw()
-	if game_audio.music.stream != art.music:
-		game_audio.music.stream = art.music
 	_set_page(game_page)
 	coach.begin(levels[level_index].id)
 	_cancel()
@@ -281,12 +287,14 @@ func _open_tutorial(replay: bool) -> void:
 		return
 	overlay.hide()
 	_cancel()
+	game_audio.play_cue(&"ui_guide_open")
 	modal = "tutorial"
 	_refresh()
 	tutorials.begin(players, levels[level_index].art, replay)
 
 
 func _finish_tutorial(replay: bool) -> void:
+	game_audio.play_cue(&"ui_guide_close")
 	_close_dialog()
 	_refresh()
 	if replay:
@@ -361,6 +369,7 @@ func _restart() -> void:
 		return
 	map_unlock = false
 	last_block = ""
+	game_audio.play_cue(&"ui_restart")
 	session.restart()
 	board.scissors.park(session.state)
 	_clear_hint()
@@ -386,8 +395,9 @@ func _pause() -> void:
 		return
 	_clear_hint()
 	_cancel()
+	game_audio.play_cue(&"ui_pause_open")
 	var actions := [
-		["继续", _resume_game.bind(true)],
+		["继续", _resume_game],
 		["保存", _manual_save.bind(false)],
 		["保存并返回地图", _manual_save.bind(true)],
 	]
@@ -405,6 +415,7 @@ func _open_atlas() -> void:
 	if animating or modal not in ["","pause"]: return
 	var playing := game_page.visible
 	overlay.hide()
+	game_audio.play_cue(&"ui_guide_open")
 	modal = "atlas"
 	pixel_nodes.level_map.block_input(true)
 	atlas.index.theme_index = pixel_nodes.level_map.hud.action.chapter
@@ -412,6 +423,7 @@ func _open_atlas() -> void:
 
 
 func _close_atlas() -> void:
+	game_audio.play_cue(&"ui_guide_close")
 	_update_book()
 	_close_dialog()
 	if game_page.visible:
@@ -419,7 +431,9 @@ func _close_atlas() -> void:
 
 
 func _manual_save(return_home: bool) -> void:
-	if _persist():
+	var saved := _persist()
+	game_audio.play_cue(&"ui_save_ok" if saved else &"ui_save_fail")
+	if saved:
 		if return_home:
 			_show_levels()
 		else:
@@ -453,11 +467,13 @@ func _show_result(new_completion := false) -> void:
 			overlay.add_child(preload("res://presentation/sky_finale.gd").new())
 		elif forest_clear:
 			overlay.add_child(preload("res://presentation/forest_leaves.gd").new())
-		game_audio.play_cue(&"all_clear" if last else &"level_clear")
+		var chapter_end: bool = level_index + 1 == levels.size() or levels[level_index + 1].chapter_id != levels[level_index].chapter_id
+		game_audio.play_result(last, chapter_end)
 	overlay_actions.get_child(0).grab_focus()
 
 
 func _leave_result() -> void:
+	game_audio.play_cue(&"ui_back")
 	if not save_failed or _persist():
 		_show_levels()
 	else:
@@ -525,12 +541,14 @@ func _request_hint() -> void:
 		return
 	_clear_obstruction()
 	if hint_stage == 1 and hint_result.has("paper"):
+		game_audio.play_cue(&"ui_hint")
 		hint_stage = 2
 		_notify_player(_hint())
 		_show_gesture()
 		return
 	if not hint_result.is_empty():
 		return
+	game_audio.play_cue(&"ui_hint")
 	hint_result = hint_table.suggest(level_index, session.state, session.history)
 	hint_stage = 1 if hint_result.has("paper") else 0
 	_notify_player(_hint())
@@ -596,7 +614,12 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 				_play_fold(result)
 			elif accepted and not result.is_empty():
 				if result.reason == "wall":
-					game_audio.play_cue(&"wood_block")
+					match board.stage_art.id:
+						"sky": game_audio.play_cue(&"sky_block")
+						"ocean": game_audio.play_cue(&"reef_block")
+						_: game_audio.play_cue(&"wood_block")
+				else:
+					game_audio.play_cue(&"fold_invalid")
 				_cancel(true)
 				last_block = result.get("reason","")
 				if last_block=="wave_blocked" and result.has("impact_edge") and not result.get("upstream",false):
@@ -704,6 +727,7 @@ func _play_fold(result: Dictionary) -> void:
 	_cancel()
 	if not session.commit(result):
 		return
+	game_audio.play_cue(&"paper_lift")
 	selection = Rules.AUTO
 	pixel_nodes.toast.hide()
 	_clear_hint()

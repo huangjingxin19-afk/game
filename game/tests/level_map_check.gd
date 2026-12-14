@@ -119,7 +119,7 @@ func run() -> void:
 			game.tutorials.close()
 		game._pause()
 		game._manual_save(true)
-		expect(game.levels_page.visible and not route.intro.visible and not game.game_audio.music.playing, "pause to quiet map")
+		expect(game.levels_page.visible and not route.intro.visible and game.game_audio.music.playing and game.game_audio.music.stream == game.game_audio.MAP_MUSIC, "pause to map theme")
 		click(route.hud.action.get_global_rect().get_center())
 		expect(game.game_page.visible and game.level_index == 0, "resume via action")
 		var hint = game.hint_table.suggest(0,game.session.state,game.session.history)

@@ -67,10 +67,17 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				board.push = motion
 				motion.speed = 1.6
 				motion.start()
+				var sky: bool = board.stage_art != null and board.stage_art.id == "sky"
+				var impacted := false
+				if on_cue.is_valid():
+					on_cue.call(&"gust_push" if sky else &"tide_push")
 				while board.push == motion and motion.flow.elapsed < motion.flow.duration():
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
 						return false
+					if not impacted and motion.impact_time >= 0 and on_cue.is_valid():
+						impacted = true
+						on_cue.call(&"gust_impact" if sky else &"tide_impact")
 				board.clear_push()
 			"vine":
 				board.vine.active = step.indices
@@ -92,6 +99,13 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				board.vine.reset()
 			"turn":
 				board.rotor.start(step.data)
+				if on_cue.is_valid():
+					var button: Vector2i = board.state.turntable.button
+					if button == Vector2i(-1, -1):
+						on_cue.call(&"vortex_spin")
+					else:
+						on_cue.call(&"cloud_button" if board.state.stacks.has(button) else &"cloud_release")
+						on_cue.call(&"pinwheel_turn")
 				while board.rotor.t < board.rotor.duration():
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
@@ -104,7 +118,7 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
 						return false
-					board.scissors.tick(board.get_process_delta_time())
+					board.scissors.tick(board.get_process_delta_time(), on_cue)
 					board.queue_redraw()
 		board.state = step.state
 		board.queue_redraw()

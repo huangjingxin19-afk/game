@@ -23,6 +23,13 @@ static func play_feedback(audio: Node, fold: Dictionary, previous: float, curren
 		if previous < cue_time and current >= cue_time:
 			audio.play_cue(&"portal")
 
+	if theme_id == "sky":
+		var arrival := lerpf(landing, 1.0, EXIT_MATCH_PHASE)
+		if fold.transfer_from != Rules.NONE and previous < arrival and current >= arrival:
+			audio.play_cue(&"portal_exit")
+		if fold.has("entry_from") and previous < landing and current >= landing:
+			audio.play_cue(&"portal_carry")
+
 	var matches: Array = fold.get("new_matches", [])
 	if matches.is_empty() or fold.get("clear", false):
 		return
