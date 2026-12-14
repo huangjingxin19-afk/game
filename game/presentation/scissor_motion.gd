@@ -8,6 +8,7 @@ const TIP := 0.65
 
 var ocean := false
 var idle_time := 0.0
+var anticipation := 0.0
 var diving := false
 var submersion := 0.0
 const SINK := 0.42
@@ -48,6 +49,7 @@ func park(state: Dictionary) -> void:
 	_clip = {}
 	phase = ""
 	idle_time = 0.0
+	anticipation = 0.0
 	diving = false
 	submersion = 0.0
 	_index = 0
@@ -209,26 +211,24 @@ func draw_range(board: Control) -> void:
 	var length := Links.sensor_length(board.state)
 	var d: Vector2i = board.state.scissors.direction
 	for i in length:
-		if Links.wall_at(board.state, board.state.scissors.start + d*i, d) != Vector4i.ZERO:
+		if Links.blocked(board.state, board.state.scissors.start + d*i, d):
 			length = i
 			break
 	if length == 0:
 		return
 	var axis := Vector2(board.state.scissors.direction)
 	var start: Vector2 = board.board_rect().position + Vector2(board.state.scissors.start) * board.tile()
+	if ocean:
+		preload("crab_signal.gd").draw(board,start,axis,length,self)
+		return
 	var end := start + axis * length * float(board.tile())
 	var tick := axis.orthogonal() * 4.0
-	var ink := Color("#226b84") if ocean else Color("#81619a")
-	var light := Color("#fff6dc") if ocean else Color("#d9bfec")
-	board.draw_dashed_line(start, end, light if ocean else ink, 4.0 if ocean else 2.0, 5.0)
-	board.draw_dashed_line(start, end, ink if ocean else light, 2.0 if ocean else 1.0, 5.0)
+	var ink := Color("#81619a")
+	var light := Color("#d9bfec")
+	board.draw_dashed_line(start,end,ink,2.0,5.0)
+	board.draw_dashed_line(start,end,light,1.0,5.0)
 	board.draw_line(end - tick, end + tick, board.INK, 3.0)
 	board.draw_line(end - tick, end + tick, light, 1.0)
-	if ocean:
-		for side: int in [-1,1]:
-			var wing := start + tick*side
-			board.draw_line(wing,start+axis*5,ink,4)
-			board.draw_line(wing,start+axis*5,light,1.5)
 
 
 func draw_half(board: Control, above: bool) -> void:

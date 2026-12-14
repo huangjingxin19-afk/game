@@ -1,5 +1,6 @@
 extends RefCounted
 ## Board-local pixel art. All lengths in the art helpers use 27 units per cell.
+const Platform = preload("cloud_platform.gd")
 const CREAM = "fffdf3"
 const LILAC = "8279a9"
 const ICE = "ceeff2"
@@ -15,6 +16,7 @@ var button: Vector2i
 var turn := {}
 var cue := {}
 var spin := 0.0
+var breeze := 0.0
 var active: bool:
 	get: return not turn.is_empty()
 
@@ -43,6 +45,7 @@ func background(canvas: Control) -> void:
 	unit = board.tile() / 27.0
 	cue = board.preview.get("turn", {})
 	if sky:
+		Platform.base(board, device.pivot)
 		var motion := PI/2*smoothstep(0.23,0.80,t) + 0.055*sin(PI*smoothstep(0.80,1.04,t))
 		# The cargo already occupies its previous landing coordinates.
 		# Only the rotor itself needs the cumulative orientation.
@@ -67,6 +70,7 @@ func advance(delta: float, previewing: bool) -> void:
 		t += delta
 		speed += 5.0*sin(PI*clampf(t/0.88,0,1))
 	spin = fmod(spin + delta*speed, TAU)
+	breeze = fmod(breeze + delta*speed, 4.0)
 
 
 func rise() -> float:
@@ -75,6 +79,8 @@ func rise() -> float:
 
 func draw_moving() -> void:
 	board._draw_papers(turn.rest)
+	if sky:
+		Platform.rim(board,self)
 	var offset := Vector2.ZERO
 	var lift := rise()*2.5*unit
 	if not sky:
@@ -107,15 +113,6 @@ func draw_moving() -> void:
 
 func foreground(stacks: Dictionary) -> void:
 	if sky:
-		# Leave the four corners legible when sheets cover the folded blades.
-		if not active and board.animation.is_empty():
-			var reach: float = board.tile()*1.5-2.0
-			for corner: Vector2 in [Vector2.ONE,Vector2(-1,1),Vector2(1,-1),-Vector2.ONE]:
-				var at := (c+corner*reach).round()
-				for axis: Vector2 in [Vector2.RIGHT,Vector2.DOWN]:
-					var tip: Vector2 = at-corner*axis*roundf(board.tile()*0.23)
-					board.draw_line(at,tip,Color("6b648d"),4)
-					board.draw_line(at,tip,Color("fff5c8"),2)
 		var src: Vector2 = board._center(button)
 		if stacks.has(button):
 			origin_at(src)
@@ -155,6 +152,8 @@ func foreground(stacks: Dictionary) -> void:
 		board.draw_rect(box,tint)
 		board.draw_rect(box,board.PAPER[color],false,2)
 		board.draw_rect(box.grow(-2),Color("fff5b5"),false,2)
+	if sky and not active:
+		Platform.rim(board,self)
 	board = null
 
 

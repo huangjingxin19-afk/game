@@ -14,6 +14,8 @@ func sheets(board: Control, stacks: Dictionary, entry: Vector2i, lifting: bool) 
 		stacks = board.rotor.turn.rest
 		if board.rotor.turn.carries:
 			entry = board.Rules.NONE
+	elif board.state.has("turntable") and board.rotor.sky:
+		board.rotor.Platform.sheets(board,stacks,board.rotor)
 	elif board.push != null and is_same(board.state, board.push.source) and board.animation.is_empty() and not lifting:
 		board.push.draw(board)
 	else:

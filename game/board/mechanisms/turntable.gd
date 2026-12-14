@@ -67,6 +67,7 @@ static func _pinwheel(area: Rect2i, before: Dictionary, landed: Dictionary, butt
 	var moving := []
 	for layer in landed.links:
 		moving.append({})
+	var overhang := {}
 	for cell: Vector2i in landed.stacks:
 		if not area.has_point(cell):
 			continue
@@ -76,8 +77,13 @@ static func _pinwheel(area: Rect2i, before: Dictionary, landed: Dictionary, butt
 			var part := Links.component(landed.links[layer], cell)
 			for other: Vector2i in part:
 				if not area.has_point(other):
-					return _blocked(other, other)
+					overhang[other] = true
 			moving[layer].merge(part)
+	if not overhang.is_empty():
+		var first: Vector2i = overhang.keys()[0]
+		var failure := _blocked(first, first)
+		failure.overhang = overhang
+		return failure
 	return {"moving": moving}
 
 

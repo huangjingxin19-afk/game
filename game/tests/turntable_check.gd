@@ -95,7 +95,11 @@ func check_sky() -> void:
 	expect(ok==OK and saved.has("session") and saved.session.state==s.state, "replay both turns")
 	expect(s.undo() and s.state==pressed and s.undo() and s.state==s.initial, "undo release and press")
 	level.cyan.append(Vector2i(2,2))
-	expect(not Session.new(level.to_level()).preview(1,Vector2i(0,3),Vector2i.RIGHT).valid, "do not tear paper")
+	level.cyan.append(Vector2i(2,3))
+	var blocked := Session.new(level.to_level()).preview(1,Vector2i(0,3),Vector2i.RIGHT)
+	expect(not blocked.valid and blocked.reason=="turn_blocked","do not tear paper")
+	expect(blocked.get("overhang",{})=={Vector2i(2,2):true,Vector2i(2,3):true},
+		"mark every protruding cell and no other sheet")
 
 
 func capture() -> void:

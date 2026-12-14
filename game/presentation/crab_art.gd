@@ -77,7 +77,7 @@ static func forecast(board: Control, cuts: Array, first := 0, progress := 0.0) -
 		if a==b:
 			continue
 		board.draw_line(a,b,Color("fff6d8"),6)
-		board.draw_line(a,b,Color("ce513a"),3)
+		board.draw_line(a,b,Color("b73832"),3)
 		for point in [a,b]:
 			if ends.has(point):
 				ends.erase(point)
@@ -185,7 +185,9 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 					foot = Vector2(-11 if side<0 else 7,-2+j*4+d.y*step)
 				stamp(board,LEG if vertical and pose>0.5 else FOOT,foot,side<0,limit)
 			var hand := Vector2(-13 if side<0 else 6,-7)
-			var sprite := CLOSED if motion.idle_time>3.65 else OPEN
+			var raised: float = motion.anticipation if not motion.active else 0.0
+			hand.y -= roundf(raised*3.0)
+			var sprite := CLOSED if raised==0.0 and fmod(motion.idle_time,3.85)>3.65 else OPEN
 			var mirrored := side>0
 			var flip := false
 			if vertical:

@@ -49,8 +49,8 @@ static func _describe(fold: Dictionary) -> String:
 		"turn_blocked":
 			if fold.has("impact_edge"):
 				return "这段墙挡住了旋转。"
-			if fold.blocked_cell == fold.path_from:
-				return "这张纸伸出了纸轮范围。"
+			if fold.has("overhang"):
+				return "这部分纸还在风车外。"
 			return "纸张转到这里会受阻。"
 		"out_of_bounds": return "纸张会从这里翻出棋盘。"
 		"hole": return "纸张不能落在空洞上，也不能跨过空洞。"
@@ -67,6 +67,14 @@ func draw(board) -> void:
 	var shake := roundf(2.0*sin(elapsed*TAU*8.0)) if released and elapsed < 0.25 else 0.0
 	var ink := Color(CORAL, alpha)
 	var light := Color(LIGHT, alpha)
+	if hit.has("overhang"):
+		for cell: Vector2i in hit.overhang:
+			_mark(board,ink,light,shake,cell)
+	else:
+		_mark(board,ink,light,shake,hit.get("blocked_cell",Rules.NONE))
+
+
+func _mark(board, ink: Color, light: Color, shake: float, cell: Vector2i) -> void:
 	var box: Rect2 = board.board_rect()
 	var tile: float = board.tile()
 	var edge: Vector4i = hit.get("impact_edge", hit.get("blocked_edge", Vector4i.ZERO))
@@ -77,7 +85,7 @@ func draw(board) -> void:
 		pos = box.position + Vector2(edge.x,edge.y)*tile
 		end = box.position + Vector2(edge.z,edge.w)*tile
 	elif hit.has("blocked_cell"):
-		pos = board._center(hit.blocked_cell)
+		pos = board._center(cell)
 		if not box.has_point(pos):
 			rim = true
 			var outside := pos
@@ -97,14 +105,14 @@ func draw(board) -> void:
 	else:
 		pos.x += shake
 		var rect := Rect2(pos-Vector2.ONE*tile*0.5, Vector2.ONE*tile).grow(-3)
-		board.draw_rect(rect,Color(CORAL,0.14*alpha))
+		board.draw_rect(rect,Color(CORAL,0.14*ink.a))
 		for corner in [Vector2.ONE,Vector2(-1,1),Vector2(1,-1),-Vector2.ONE]:
 			var point: Vector2 = (pos+corner*rect.size*0.5).round()
 			for axis in [Vector2.RIGHT,Vector2.DOWN]:
 				var tip: Vector2 = point-corner*axis*roundf(tile*0.22)
 				board.draw_line(point,tip,light,5)
 				board.draw_line(point,tip,ink,3)
-	if hit.has("path_from"):
+	if hit.has("path_from") and not hit.has("overhang"):
 		var start: Vector2 = board._center(hit.path_from)
 		if hit.reason == "turn_blocked" and start != pos:
 			var pivot: Vector2 = board._center(board.state.turntable.pivot)

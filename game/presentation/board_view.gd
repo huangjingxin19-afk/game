@@ -132,9 +132,12 @@ func _process(delta: float) -> void:
 	if obstruction.advance(delta):
 		queue_redraw()
 	if scissors.ocean and scissors.visible and not scissors.active and is_visible_in_tree():
-		var closed := scissors.idle_time > 3.65
-		scissors.idle_time = fmod(scissors.idle_time+delta,3.85)
-		if closed != (scissors.idle_time > 3.65):
+		var frame := floori(scissors.idle_time*24)
+		scissors.idle_time += delta
+		var predicted := preview if not preview.is_empty() else animation
+		var ready: bool = predicted.get("cut_count",0) > 0
+		scissors.anticipation = move_toward(scissors.anticipation,1.0 if ready else 0.0,delta*6.0)
+		if frame != floori(scissors.idle_time*24):
 			queue_redraw()
 	if state.has("turntable") and (rotor.active or is_visible_in_tree()):
 		var frame := floori(rotor.clock * 24)
