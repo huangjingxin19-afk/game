@@ -1,0 +1,43 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/portal.gd" id="portal"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"s0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 2), Vector2i(5, 2)])
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("sheet")
+id = &"s1"
+color = 1
+cells = Array[Vector2i]([Vector2i(2, 1), Vector2i(2, 2), Vector2i(1, 2)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="portal"]
+script = ExtResource("portal")
+id = &"portal"
+entry = Vector2i(2, 1)
+exit = Vector2i(5, 1)
+owner = 1
+
+[resource]
+script = ExtResource("base")
+id = "sky_003"
+title = "会移动的门"
+difficulty = "普通"
+minimum = 3
+hint = "先把橙纸上的入口向左折，再让青纸穿过去。"
+intro = ""
+board_size = Vector2i(6, 5)
+holes = Array[Vector2i]([Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 4), Vector2i(3, 4)])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1")])
+devices = Array[ExtResource("dev")]([SubResource("portal")])
+tutorial_ids = Array[String](["carrier"])

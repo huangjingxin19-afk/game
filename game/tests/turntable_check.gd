@@ -68,10 +68,10 @@ func check_ocean() -> void:
 	level.turn_clockwise = true
 	level.cyan_goal.clear()
 	level.holes = [Vector2i(2,0)]
-	expect(not Session.new(level.to_level()).preview(0,Vector2i(1,4),Vector2i.UP).valid, "hole blocks turn")
+	expect(Session.new(level.to_level()).preview(0,Vector2i(1,4),Vector2i.UP).get("blocked_cell")==Vector2i(2,0), "hole blocks turn")
 	level.holes.clear()
 	level.wall_segments = [Vector4i(1,1,2,1)]
-	expect(not Session.new(level.to_level()).preview(0,Vector2i(1,4),Vector2i.UP).valid, "wall across arc")
+	expect(Session.new(level.to_level()).preview(0,Vector2i(1,4),Vector2i.UP).get("impact_edge")==level.wall_segments[0], "wall across arc")
 	level.wall_segments.clear()
 	level.cyan.append(Vector2i(2,2))
 	expect(not Session.new(level.to_level()).preview(0,Vector2i(1,4),Vector2i.UP).has("turn"), "already in water")

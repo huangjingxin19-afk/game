@@ -34,6 +34,8 @@ func stop() -> void:
 	hide()
 	set_process(false)
 	player = null
+	clear_push()
+	rotor.finish()
 	state = {}
 	animation = {}
 	caption = ""

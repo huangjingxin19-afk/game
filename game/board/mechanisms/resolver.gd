@@ -37,7 +37,7 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 		var turn := Turntable.resolve(state, next, paper_id, piece, result.moves)
 		if not turn.is_empty():
 			if not turn.valid:
-				result.reason = turn.reason
+				result.merge(turn, true)
 				return result
 			next = turn.state
 			turn.erase("state")
@@ -46,8 +46,7 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 	if next.has("wave"):
 		var wave := preload("wave.gd").resolve(state, next)
 		if wave.has("reason"):
-			result.reason = wave.reason
-			result.blocked_cell = wave.blocked_cell
+			result.merge(wave, true)
 			return result
 		if not wave.is_empty():
 			next = wave.state

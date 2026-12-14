@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Resource" path="res://levels/sky/sky_004.tres" id="2"]
+[ext_resource type="Script" path="res://tutorial/sky_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("3")
+paper = 0
+start = Vector2i(1, 1)
+direction = Vector2i(1, 0)
+prompt = "向右折，让纸角碰到风纹"
+result_note = "风把整张青纸送到了右边"
+hold = 2.6
+
+[resource]
+script = ExtResource("1")
+id = "gust"
+title = "云间阵风"
+icon = ExtResource("4")
+note = "折到风纹上，风会推动整张相连的纸。圆点表示最多吹几格，断崖会让纸提前停下。"
+initial_prompt = "两个圆点，向右吹两格"
+example = ExtResource("2")
+steps = Array[ExtResource("3")]([SubResource("step0")])

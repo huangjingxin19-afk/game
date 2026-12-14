@@ -107,6 +107,15 @@ func draw_moving() -> void:
 
 func foreground(stacks: Dictionary) -> void:
 	if sky:
+		# Leave the four corners legible when sheets cover the folded blades.
+		if not active and board.animation.is_empty():
+			var reach: float = board.tile()*1.5-2.0
+			for corner: Vector2 in [Vector2.ONE,Vector2(-1,1),Vector2(1,-1),-Vector2.ONE]:
+				var at := (c+corner*reach).round()
+				for axis: Vector2 in [Vector2.RIGHT,Vector2.DOWN]:
+					var tip: Vector2 = at-corner*axis*roundf(board.tile()*0.23)
+					board.draw_line(at,tip,Color("6b648d"),4)
+					board.draw_line(at,tip,Color("fff5c8"),2)
 		var src: Vector2 = board._center(button)
 		if stacks.has(button):
 			origin_at(src)

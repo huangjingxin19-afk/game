@@ -35,7 +35,6 @@ const ThemeCutter = preload("res://presentation/theme_cutter.gd")
 const CUT_HIT_TEX = preload("res://assets/board_pixel/cut_hit.png")
 const FRAME_TEX = preload("res://assets/board_pixel/board_frame.png")
 const SELECT_TEX = preload("res://assets/board_pixel/selected.png")
-const INVALID_TEX = preload("res://assets/board_pixel/invalid.png")
 const HINT_TEX = preload("res://assets/board_pixel/hint.png")
 const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
 const PushMotion = preload("res://presentation/blower/push_motion.gd")
@@ -76,6 +75,7 @@ var animation_start_angle := 0.0
 var animation_start_velocity := 0.0
 var motion = preload("res://presentation/fold_motion.gd").new()
 var fold_profile := Callable()
+var obstruction := preload("block_feedback.gd").new()
 var moving_decal_bounds := Rect2()
 var fold_projection := FoldRenderer.PROJECTION
 var fold_crease_shadow := FoldRenderer.CREASE_SHADOW
@@ -129,6 +129,8 @@ func track_drag(fold: Dictionary, lift: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if obstruction.advance(delta):
+		queue_redraw()
 	if scissors.ocean and scissors.visible and not scissors.active and is_visible_in_tree():
 		var closed := scissors.idle_time > 3.65
 		scissors.idle_time = fmod(scissors.idle_time+delta,3.85)
@@ -238,10 +240,7 @@ func _draw() -> void:
 		elif tutorial_cell != Rules.NONE:
 			_draw_guide(tutorial_cell, TARGET[Rules.CYAN], tutorial_direction)
 	if selected != Rules.NONE:
-		var invalid: bool = not preview.is_empty() and not preview.valid and not preview.has("blocked_edge")
-		draw_texture_rect(INVALID_TEX if invalid else SELECT_TEX, _cell_rect(selected), false)
-		if invalid and preview.has("blocked_cell"):
-			draw_rect(_cell_rect(preview.blocked_cell).grow(-3), RED, 2)
+		draw_texture_rect(SELECT_TEX, _cell_rect(selected), false)
 	_draw_preview()
 	_draw_animation()
 	layers.foreground(self, stacks)
@@ -258,6 +257,7 @@ func _draw() -> void:
 			scissors.Crab.forecast(self,predicted.steps.back().bites)
 	layers.obstacles(self)
 	vine.draw(self)
+	obstruction.draw(self)
 
 
 func apply_art(art: Resource) -> void:
@@ -548,7 +548,7 @@ func _draw_devices(entry: Vector2i) -> void:
 func _draw_preview() -> void:
 	if preview.is_empty() or preview.has("blocked_edge"):
 		return
-	var stroke := VIOLET if preview.valid else RED
+	var stroke := RED if preview.get("reason") == "one_side" else VIOLET
 	var center := _center(selected)
 	var offset := Vector2(direction) * tile() * 0.5
 	for move: Dictionary in preview.moves:
@@ -567,11 +567,15 @@ func _draw_preview() -> void:
 			continue
 		if preview.has("turn") and paper in preview.turn.cargo.get(move.final, []):
 			continue
-		if paper >= 2 and preview.valid:
+		if not preview.valid:
+			if preview.reason != "one_side" and Rules.Shape.can_land(state, move.to):
+				draw_rect(_cell_rect(move.to,3),Color(PALE[paper],0.36))
+			continue
+		if paper >= 2:
 			draw_rect(_cell_rect(move.to,2),Color(PALE[paper],0.65))
 			draw_rect(_cell_rect(move.to,2),PAPER[paper],false,2)
 		else:
-			draw_texture_rect(GHOST_TEX[paper] if preview.valid else INVALID_TEX, _cell_rect(move.to, 0.0), false)
+			draw_texture_rect(GHOST_TEX[paper], _cell_rect(move.to, 0.0), false)
 	if preview.has("wave"):
 		preload("wave_art.gd").forecast(self,preview.wave)
 	for cell: Vector2i in preview.cuts:

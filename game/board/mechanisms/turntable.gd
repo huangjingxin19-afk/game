@@ -44,8 +44,11 @@ static func _landed_piece(before_piece: Dictionary, moves: Array, links: Diction
 	return {} if remaining.is_empty() else Links.component(links, remaining.keys()[0])
 
 
-static func _blocked() -> Dictionary:
-	return {"valid": false, "reason": "turn_blocked"}
+static func _blocked(cell: Vector2i, origin: Vector2i, edge := Vector4i.ZERO) -> Dictionary:
+	var failure := {"valid":false, "reason":"turn_blocked", "blocked_cell":cell, "path_from":origin}
+	if edge != Vector4i.ZERO:
+		failure.impact_edge = edge
+	return failure
 
 
 static func _vortex(area: Rect2i, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
@@ -73,7 +76,7 @@ static func _pinwheel(area: Rect2i, before: Dictionary, landed: Dictionary, butt
 			var part := Links.component(landed.links[layer], cell)
 			for other: Vector2i in part:
 				if not area.has_point(other):
-					return _blocked()
+					return _blocked(other, other)
 			moving[layer].merge(part)
 	return {"moving": moving}
 
@@ -114,19 +117,20 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 		var d := cell - pivot
 		var target: Vector2i = pivot + Vector2i(-d.y,d.x) * int(device.sign)
 		if not Shape.can_land(landed, target) or target == landed.cutter:
-			return _blocked()
+			return _blocked(target, cell)
 		if not stationary.has(target):
 			stationary[target] = []
 		for layer: int in cargo[cell]:
 			if layer in stationary[target]:
-				return _blocked()
+				return _blocked(target, cell)
 			stationary[target].append(layer)
 			if cell == landed.entry and layer == landed.portal_owner:
 				after.entry = target
 				carries = true
 		targets[cell] = target
-	if not _clear_arc(landed, cargo, pivot, device.sign):
-		return _blocked()
+	var obstruction := _arc_hit(landed, cargo, pivot, device.sign)
+	if not obstruction.is_empty():
+		return obstruction
 	for layer in moving.size():
 		if moving[layer].is_empty():
 			continue
@@ -138,7 +142,7 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 				a = targets[a]
 				b = targets[b]
 			if landed.links[layer][edge] and landed.get("wall_edges",{}).has(Walls.between(a,b)):
-				return _blocked()
+				return _blocked(a, Vector2i(edge.x,edge.y), Walls.between(a,b))
 			rotated[Links.edge(a,b)] = landed.links[layer][edge]
 		after.links[layer] = rotated
 	after.turntable.phase = posmod(int(device.phase) + int(device.sign), 4)
@@ -149,7 +153,7 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 
 ## Follow each cell centre through the quarter-circle, checking both lanes
 ## at a diagonal corner. Sample spacing never exceeds a quarter tile.
-static func _clear_arc(state: Dictionary, cargo: Dictionary, pivot: Vector2i, spin: int) -> bool:
+static func _arc_hit(state: Dictionary, cargo: Dictionary, pivot: Vector2i, spin: int) -> Dictionary:
 	var walls: Dictionary = state.get("wall_edges", {})
 	for cell: Vector2i in cargo:
 		var radius := Vector2(cell-pivot)
@@ -160,12 +164,15 @@ static func _clear_arc(state: Dictionary, cargo: Dictionary, pivot: Vector2i, sp
 			if at == last:
 				continue
 			if not Shape.can_land(state,at):
-				return false
+				return _blocked(at, cell)
 			if at.x != last.x and at.y != last.y:
-				for mid in [Vector2i(last.x,at.y),Vector2i(at.x,last.y)]:
-					if not Shape.can_land(state,mid) or walls.has(Walls.between(last,mid)) or walls.has(Walls.between(mid,at)):
-						return false
+				for mid: Vector2i in [Vector2i(last.x,at.y),Vector2i(at.x,last.y)]:
+					if not Shape.can_land(state,mid):
+						return _blocked(mid, cell)
+					for edge: Vector4i in [Walls.between(last,mid), Walls.between(mid,at)]:
+						if walls.has(edge):
+							return _blocked(mid, cell, edge)
 			elif walls.has(Walls.between(last,at)):
-				return false
+				return _blocked(at, cell, Walls.between(last,at))
 			last = at
-	return true
+	return {}

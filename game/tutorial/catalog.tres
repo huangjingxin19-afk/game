@@ -12,6 +12,10 @@
 
 [ext_resource type="Resource" path="res://tutorial/guides/crab.tres" id="crab"]
 
+[ext_resource type="Resource" path="res://tutorial/guides/star.tres" id="star"]
+[ext_resource type="Resource" path="res://tutorial/guides/carrier.tres" id="carrier"]
+[ext_resource type="Resource" path="res://tutorial/guides/gust.tres" id="gust"]
+[ext_resource type="Resource" path="res://tutorial/guides/wheel.tres" id="wheel"]
 [resource]
 script = ExtResource("1")
-guides = Array[ExtResource("2")]([ExtResource("3"), ExtResource("colors"), ExtResource("log"), ExtResource("bridge"), ExtResource("clip"), ExtResource("layers"), ExtResource("vine"), ExtResource("crab")])
+guides = Array[ExtResource("2")]([ExtResource("3"), ExtResource("colors"), ExtResource("log"), ExtResource("bridge"), ExtResource("clip"), ExtResource("layers"), ExtResource("vine"), ExtResource("crab"), ExtResource("star"), ExtResource("carrier"), ExtResource("gust"), ExtResource("wheel")])

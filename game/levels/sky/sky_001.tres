@@ -1,0 +1,35 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/portal.gd" id="portal"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"s0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 2), Vector2i(4, 1)])
+
+[sub_resource type="Resource" id="portal"]
+script = ExtResource("portal")
+id = &"portal"
+entry = Vector2i(0, 2)
+exit = Vector2i(4, 1)
+owner = -2
+
+[resource]
+script = ExtResource("base")
+id = "sky_001"
+title = "云端来信"
+difficulty = "简单"
+minimum = 2
+hint = "把左上角向下折，穿过星门后再向右收拢。"
+intro = ""
+board_size = Vector2i(5, 5)
+holes = Array[Vector2i]([Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 3), Vector2i(2, 4)])
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+devices = Array[ExtResource("dev")]([SubResource("portal")])
+tutorial_ids = Array[String](["star"])

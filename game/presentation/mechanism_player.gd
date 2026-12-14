@@ -63,7 +63,7 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 			"wave":
 				var w: Dictionary = board.state.wave
 				var motion := preload("blower/push_motion.gd").new()
-				motion.prepare_plan(board.state, "ocean", w.cell, w.direction, w.grade, step.data)
+				motion.prepare_plan(board.state, "sky" if board.stage_art != null and board.stage_art.id == "sky" else "ocean", w.cell, w.direction, w.grade, step.data)
 				board.push = motion
 				motion.speed = 1.6
 				motion.start()

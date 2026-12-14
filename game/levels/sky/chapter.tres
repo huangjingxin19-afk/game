@@ -1,0 +1,23 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/chapter_data.gd" id="1"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="2"]
+[ext_resource type="Resource" path="res://levels/sky/sky_001.tres" id="l1"]
+[ext_resource type="Resource" path="res://levels/sky/sky_002.tres" id="l2"]
+[ext_resource type="Resource" path="res://levels/sky/sky_003.tres" id="l3"]
+[ext_resource type="Resource" path="res://levels/sky/sky_004.tres" id="l4"]
+[ext_resource type="Resource" path="res://levels/sky/sky_005.tres" id="l5"]
+
+[ext_resource type="Resource" path="res://levels/sky/sky_006.tres" id="l6"]
+[ext_resource type="Resource" path="res://levels/sky/sky_007.tres" id="l7"]
+[ext_resource type="Resource" path="res://levels/sky/sky_008.tres" id="l8"]
+[ext_resource type="Resource" path="res://levels/sky/sky_009.tres" id="l9"]
+[ext_resource type="Resource" path="res://levels/sky/sky_010.tres" id="l10"]
+[ext_resource type="Resource" path="res://themes/sky.tres" id="art"]
+
+[resource]
+script = ExtResource("1")
+art = ExtResource("art")
+id = "sky"
+title = "云端秘境"
+levels = Array[ExtResource("2")]([ExtResource("l1"), ExtResource("l2"), ExtResource("l3"), ExtResource("l4"), ExtResource("l5"), ExtResource("l6"), ExtResource("l7"), ExtResource("l8"), ExtResource("l9"), ExtResource("l10")])

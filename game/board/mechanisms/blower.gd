@@ -4,6 +4,12 @@ const Rules = preload("res://board/fold_rules.gd")
 
 
 static func preview(state: Dictionary, hit: Vector2i, direction: Vector2i, grade: int, color: int) -> Dictionary:
+	var plan := inspect_push(state, hit, direction, grade, color)
+	return {} if plan.has("reason") else plan
+
+
+# Keep preview's empty-plan contract for the manual wind lab.
+static func inspect_push(state: Dictionary, hit: Vector2i, direction: Vector2i, grade: int, color: int) -> Dictionary:
 	if color not in [Rules.AUTO, Rules.CYAN, Rules.ORANGE]:
 		return {}
 	if direction not in Rules.DIRECTIONS or grade < 1 or grade > 3:
@@ -44,14 +50,16 @@ static func preview(state: Dictionary, hit: Vector2i, direction: Vector2i, grade
 				break
 		for pos: Vector2i in cells:
 			if not Rules.Shape.can_land(state, pos + direction * n):
-				return {}
+				return {"reason":"wave_blocked", "blocked_cell":pos + direction * n, "path_from":pos}
 	var gap := 0
 	var upstream := hit - direction
 	while Rules.Shape.can_cross(state, upstream):
 		if walls.has(Rules.Walls.between(upstream, upstream + direction)):
-			return {}
+			return {"reason":"wave_blocked", "impact_edge":Rules.Walls.between(upstream, upstream + direction),
+				"upstream":true, "path_from":hit}
 		if state.stacks.has(upstream):
-			return {}
+			return {"reason":"wave_blocked", "blocked_cell":upstream, "upstream":true,
+				"blocking_paper":state.stacks[upstream].back(), "path_from":hit}
 		gap += 1
 		upstream -= direction
 	return {"paper":paper, "cells":cells, "stationary":stationary, "distance":distance,

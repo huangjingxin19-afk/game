@@ -1,6 +1,6 @@
 # 关卡与章节配置
 
-正式关卡顺序由 catalog.gd 的 CHAPTERS 和各章资源内的 levels 数组决定。正式目录登记 forest 和 ocean 两章，共 20 关。旧五关和提示已[归档至 GitHub](https://github.com/huangjingxin19-afk/game/tree/archive/original-five)，不再放入本地关卡或测试目录。关卡编号随顺序生成，永久 ID 不随编号、标题或目录改变。
+正式关卡顺序由 catalog.gd 的 CHAPTERS 和各章资源内的 levels 数组决定。正式目录登记 forest、ocean、sky 三章，共 30 关。旧五关和提示已[归档至 GitHub](https://github.com/huangjingxin19-afk/game/tree/archive/original-five)，不再放入本地关卡或测试目录。关卡编号随顺序生成，永久 ID 不随编号、标题或目录改变。
 
 ## 增加一关
 
@@ -64,8 +64,29 @@ godot --path game --audio-driver Dummy --fixed-fps 30 --resolution 430x820 --scr
 
 用 godot --headless --path game --script res://tests/ocean_check.gd 验证十关参考解、存档重放、撤销和终关机关顺序。
 
+## 云端秘境
+
+[天空目录](sky/chapter.tres)按 sky_001 至 sky_010 排列。旧进度完成浅海后，地图续玩指向第 21 关。带叶片的辅助纸不计入目标，第 30 关黄纸有目标，紫纸为辅助纸。
+
+| 关卡 | 关键操作 | 最少折数 |
+| --- | --- | --- |
+| 21 云端来信、22 隔空折叠 | 固定入口只传送落入的一格，两岛仍可一起折 | 2、2 |
+| 23 会移动的门 | 橙纸带入口，青纸穿门 | 3 |
+| 24 第一缕风、25 借崖停靠、26 雷云之后 | 二档风、三档风借墙停靠、先裁剪再吹动 | 1、3、4 |
+| 27 风车初转、28 再转一次 | 压下旋转，松开再转 | 2、4 |
+| 29 星门轨迹、30 天空之心 | 纸轮带动入口，橙纸穿门，紫纸松开 | 5、6 |
+
+天空使用 PaperWave 的方向与档位，按主题播放阵风。不可与星门同关。纸轮 3×3 范围必须完整，按钮在范围外。教学直接引用第 21、23、24、27 关资源，改动这些关卡时同步核对教学起点和方向。每次修改后重建对应提示表，再运行专项检查。
+
+~~~sh
+godot --headless --path game --fixed-fps 30 --script res://tests/sky_check.gd
+godot --path game --resolution 430x820 --fixed-fps 30 --script res://tests/sky_check.gd -- --capture
+~~~
+
+第二条命令将地图、十关棋盘、教学、机关运动和终章画面写入本地 deliverables/sky。测试使用独立存档。
+
 ## 存档与地图
 
 - v6 延用 v5 的 current_level_id、layout_revision、completed_levels、paper、moves 和教学已读记录。剪刀关每步第六项是本步实际剪切段数。v5 可能只完成部分演出，v6 在动画前已写入最终段数。两者只重放记录的段数，包括零段，旧档另存后也不补剪。v1 至 v4 的下标按原五关对应表转换。布局变化只重置当前局的动作，保留完成记录。新增前置关后，若原来未完成的当前关被锁定，继续游戏会切到第一道未完成的关卡。
 - 地图调用 Catalog.map_nodes(levels, completed_ids, current_id) 获取有序节点。每个节点提供永久 ID、全局下标、章节 ID、章节内序号、主题 ID、标题、难度和完成、解锁、当前状态。玩家可重玩已完成的关和进入第一道未完成的关。地图布点和路线绘制留给后续页面。
-- tests/forest_check.gd 验证森林十关和机关对照。tests/check.gd 验证两章二十关的操作、动画与存档恢复。tests/campaign_check.gd 先检查正式资源，再在内存构建三章共 30 个一步关，演练章节切换、进度与棋盘形状。调试关卡不会写入正式目录或使用玩家存档。带窗口运行并追加 -- --capture=绝对目录 可在 430×820 下保存截图。
+- tests/forest_check.gd 验证森林十关和机关对照。tests/check.gd 验证三章三十关的操作、动画与存档恢复。tests/campaign_check.gd 先检查正式资源，再在内存构建三章共 30 个一步关，演练章节切换、进度与棋盘形状。调试关卡不会写入正式目录或使用玩家存档。带窗口运行并追加 -- --capture=绝对目录 可在 430×820 下保存截图。

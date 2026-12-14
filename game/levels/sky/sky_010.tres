@@ -1,0 +1,72 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/turntable.gd" id="turntable"]
+[ext_resource type="Script" path="res://levels/devices/portal.gd" id="portal"]
+[ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"s0"
+color = 0
+cells = Array[Vector2i]([Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(3, 3)])
+required = true
+target = Array[Vector2i]([Vector2i(4, 4), Vector2i(3, 4), Vector2i(2, 4), Vector2i(3, 3)])
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("sheet")
+id = &"s1"
+color = 1
+cells = Array[Vector2i]([Vector2i(5, 1), Vector2i(5, 2), Vector2i(4, 1), Vector2i(4, 0), Vector2i(6, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 2), Vector2i(5, 2)])
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("sheet")
+id = &"s2"
+color = 2
+cells = Array[Vector2i]([Vector2i(0, 4), Vector2i(0, 5), Vector2i(1, 5)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("sheet")
+id = &"s3"
+color = 3
+cells = Array[Vector2i]([Vector2i(2, 4), Vector2i(2, 5), Vector2i(3, 4), Vector2i(4, 4)])
+required = true
+target = Array[Vector2i]([Vector2i(4, 2), Vector2i(3, 2), Vector2i(2, 2)])
+
+[sub_resource type="Resource" id="turntable"]
+script = ExtResource("turntable")
+id = &"turntable"
+pivot = Vector2i(3, 3)
+button = Vector2i(1, 4)
+
+[sub_resource type="Resource" id="portal"]
+script = ExtResource("portal")
+id = &"portal"
+entry = Vector2i(2, 2)
+exit = Vector2i(1, 2)
+owner = 0
+
+[sub_resource type="Resource" id="wall"]
+script = ExtResource("wall")
+id = &"wall"
+start = Vector2i(2, 5)
+end = Vector2i(2, 6)
+
+[resource]
+script = ExtResource("base")
+id = "sky_010"
+title = "天空之心"
+difficulty = "困难"
+minimum = 6
+hint = "收回黄纸，紫纸压云。橙纸穿门后再让云朵弹起。"
+intro = "黄纸收翼，紫纸引风，青橙双翼在云间相会。"
+board_size = Vector2i(7, 7)
+holes = Array[Vector2i]([Vector2i(3, 0), Vector2i(3, 1), Vector2i(3, 5), Vector2i(0, 6), Vector2i(1, 6), Vector2i(5, 6), Vector2i(6, 6)])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3")])
+devices = Array[ExtResource("dev")]([SubResource("turntable"), SubResource("portal"), SubResource("wall")])

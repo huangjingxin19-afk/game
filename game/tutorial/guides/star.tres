@@ -1,0 +1,25 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
+[ext_resource type="Resource" path="res://levels/sky/sky_001.tres" id="2"]
+[ext_resource type="Script" path="res://tutorial/sky_step.gd" id="3"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("3")
+paper = 0
+start = Vector2i(0, 1)
+direction = Vector2i(0, 1)
+prompt = "把上面的青纸向下折"
+result_note = "只有落进入口的那一格会穿过去"
+hold = 2.6
+
+[resource]
+script = ExtResource("1")
+id = "star"
+title = "云隙星门"
+icon = ExtResource("4")
+note = "折到星门入口的那一格，会从另一座岛上的星光里出现。"
+initial_prompt = "找找两座岛上的星门"
+example = ExtResource("2")
+steps = Array[ExtResource("3")]([SubResource("step0")])

@@ -320,6 +320,10 @@ func _screen_routes(indices: Array, demo: bool) -> void:
 				_expect(is_equal_approx(game.board.animation_duration, 0.329)
 					and is_equal_approx(game.board.animation_duration * game.board.animation_landing, 0.245),
 					"Ordinary fold uses the book timing in the game scene")
+			elif game.board.portal.sky and fold.transfer_from != Rules.NONE:
+				var travel := FoldRenderer.duration(fold)*FoldRenderer.FOLD_END
+				_expect(is_equal_approx(game.board.animation_duration,travel+game.board.portal.SKY_DURATION),
+					"Sky portal leaves time for the traveling cell")
 			elif game.board.themed_cutter() and fold.transfer_from == Rules.NONE:
 				var travel := FoldRenderer.duration(fold)*FoldRenderer.FOLD_END
 				_expect(is_equal_approx(game.board.animation_duration,travel+0.34)

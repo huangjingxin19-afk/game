@@ -8,6 +8,8 @@ static func apply(state: Dictionary, next: Dictionary, move: Dictionary, fold: D
 	elif paper != state.portal_owner and move.to == state.entry:
 		if not Shape.can_land(state, state.exit):
 			fold.reason = "invalid_exit"
+			fold.blocked_cell = state.exit
+			fold.path_from = state.entry
 			return false
 		fold.transfer_from = move.to
 		fold.transfer_to = state.exit

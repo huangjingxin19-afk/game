@@ -27,6 +27,7 @@ var selection := Rules.AUTO
 var tap_possible := false
 var touch_started := 0
 var toast_generation := 0
+var obstruction_notice := -1
 var lift_tween: Tween
 var candidate: Dictionary = {}
 var playback := preload("res://presentation/mechanism_player.gd").new()
@@ -404,7 +405,9 @@ func _show_result(new_completion := false) -> void:
 	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum,
 			last, save_failed, forest_clear)
 	if new_completion:
-		if forest_clear:
+		if last and levels[level_index].chapter_id == "sky":
+			overlay.add_child(preload("res://presentation/sky_finale.gd").new())
+		elif forest_clear:
 			overlay.add_child(preload("res://presentation/forest_leaves.gd").new())
 		game_audio.play_cue(&"all_clear" if last else &"level_clear")
 	overlay_actions.get_child(0).grab_focus()
@@ -483,6 +486,7 @@ func _hint() -> String:
 func _request_hint() -> void:
 	if animating or modal != "" or gesture.active or session.won():
 		return
+	_clear_obstruction()
 	if hint_stage == 1 and hint_result.has("paper"):
 		hint_stage = 2
 		_notify_player(_hint())
@@ -553,12 +557,13 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			var result := candidate
 			if accepted and result.get("valid", false):
 				_play_fold(result)
-			elif accepted and result.get("reason","") in ["wave_blocked","wave_occupied"]:
+			elif accepted and not result.is_empty():
+				if result.reason == "wall":
+					game_audio.play_cue(&"wood_block")
 				_cancel(true)
-				_notify_player("浪的落点被占住了" if result.reason == "wave_occupied" else "检查来浪方向和推移空间")
-			elif accepted and result.get("reason","") == "wall":
-				game_audio.play_cue(&"wood_block")
-				_cancel(true)
+				board.obstruction.show(result, true)
+				_notify_player(board.obstruction.message(result,board.stage_art.id == "sky"))
+				obstruction_notice = toast_generation
 			elif tap and session.state.stacks.get(cell, []).size() > 1:
 				_cancel()
 				var layers: Array = session.state.stacks[cell]
@@ -573,6 +578,7 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 		tap_possible = true
 		touch_started = Time.get_ticks_msec()
 		if gesture.begin(index, point, session.state, selection):
+			_clear_obstruction()
 			_show_gesture()
 
 
@@ -589,6 +595,7 @@ func _drag(index: int, position: Vector2) -> void:
 		_cancel(true)
 		return
 	if gesture.direction != prior:
+		_clear_obstruction()
 		candidate = {} if gesture.direction == Vector2i.ZERO else session.preview(gesture.paper, gesture.cell, gesture.direction)
 		if not candidate.is_empty():
 			candidate.direction = gesture.direction
@@ -596,6 +603,10 @@ func _drag(index: int, position: Vector2) -> void:
 			if candidate.valid or candidate.has("blocked_edge"):
 				candidate.buried = FoldRenderer.buried_cells(session.state, candidate)
 				_mark_moving_entry(session.state, candidate)
+			if not candidate.valid:
+				board.obstruction.show(candidate)
+				_notify_player(board.obstruction.message(candidate,board.stage_art.id == "sky"))
+				obstruction_notice = toast_generation
 	board.track_drag(candidate, gesture.lift_ratio(point))
 	_show_gesture()
 
@@ -609,19 +620,21 @@ func _show_gesture() -> void:
 	board.direction = gesture.direction
 	board.paper = gesture.paper
 	board.preview = candidate
-	if not candidate.is_empty() and not candidate.valid:
-		_notify_player({
-			"out_of_bounds": "这次翻折会出界。",
-			"hole": "纸张不能落在空洞上，也不能跨过空洞。",
-			"turn_blocked": "转盘没有足够空间，请换个方向试试。",
-			"wall": "这次翻折会被墙挡住。",
-			"invalid_exit": "传送出口不可用。"
-		}.get(candidate.reason, "折痕两侧都要有这张纸。"))
 	_sync_hint_display()
 	board.queue_redraw()
 
 
+func _clear_obstruction() -> void:
+	if obstruction_notice == toast_generation:
+		pixel_nodes.toast.hide()
+		obstruction_notice = -1
+	if not board.obstruction.hit.is_empty():
+		board.obstruction.clear()
+		board.queue_redraw()
+
+
 func _cancel(animate_return := false) -> void:
+	_clear_obstruction()
 	if animate_return:
 		board.motion.request({})
 	else:

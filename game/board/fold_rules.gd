@@ -63,7 +63,10 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 			continue
 		var target := cell + direction * (1 - 2 * offset)
 		result.moves.append({"from": cell, "to": target, "final": target})
-		outside = outside or not Shape.inside(state, target)
+		if not outside and not Shape.inside(state, target):
+			outside = true
+			result.blocked_cell = target
+			result.path_from = cell
 	if outside or not stays:
 		result.reason = "out_of_bounds" if outside else "one_side"
 		return result
@@ -80,6 +83,7 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 			if hit != NONE:
 				result.reason = "wall" if Shape.is_valid_cell(state, hit) else "hole"
 				result.blocked_cell = hit
+				result.path_from = move.from
 				return result
 
 	return Resolver.settle(state, result, paper_id, piece, blocker, recorded)

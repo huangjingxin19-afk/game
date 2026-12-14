@@ -34,6 +34,18 @@ func solve() -> Dictionary:
 	return entries
 
 
+# No device creates paper. Once a required color is too small, only undo can help.
+func _enough_paper(state: Dictionary) -> bool:
+	var counts := [0,0,0,0]
+	for stack: Array in state.stacks.values():
+		for paper: int in stack:
+			counts[paper] += 1
+	for paper in goals.size():
+		if counts[paper] < goals[paper].size():
+			return false
+	return true
+
+
 func _expand(state: Dictionary) -> void:
 	var source := HintTable.state_key(state)
 	if Rules.matches(state, goals):
@@ -62,7 +74,7 @@ func _expand(state: Dictionary) -> void:
 					continue
 				creases[crease] = true
 				var result := Rules.resolve_fold(state, paper, cell, direction)
-				if not result.valid:
+				if not result.valid or not _enough_paper(result.state):
 					continue
 				var target := HintTable.state_key(result.state)
 				if target == source:

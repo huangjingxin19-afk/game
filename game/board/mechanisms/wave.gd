@@ -10,9 +10,13 @@ static func resolve(before: Dictionary, landed: Dictionary) -> Dictionary:
 	if before.stacks.has(hit) or not landed.stacks.has(hit):
 		return {}
 	var color: int = landed.stacks[hit].back()
-	var plan := Blower.preview(landed, hit, wave.direction, wave.grade, color)
-	if plan.is_empty() or plan.distance == 0:
+	var plan := Blower.inspect_push(landed, hit, wave.direction, wave.grade, color)
+	if plan.has("reason"):
+		return plan
+	if plan.is_empty():
 		return {"reason":"wave_blocked", "blocked_cell":hit}
+	if plan.distance == 0:
+		return {"reason":"wave_blocked", "impact_edge":plan.blocked_edge, "path_from":hit}
 	var next := landed.duplicate()
 	next.stacks = plan.stationary.duplicate(true)
 	next.links = landed.links.duplicate(true)
@@ -20,7 +24,7 @@ static func resolve(before: Dictionary, landed: Dictionary) -> Dictionary:
 	for cell: Vector2i in plan.cells:
 		var target: Vector2i = cell + wave.direction * plan.distance
 		if next.stacks.has(target) or target == landed.cutter:
-			return {"reason":"wave_occupied", "blocked_cell":target}
+			return {"reason":"wave_occupied", "blocked_cell":target, "path_from":cell}
 		next.stacks[target] = [color]
 		moves.append({"from":cell, "to":target, "final":target})
 	# Translate only the carried component. Keep all prior cuts and layer identities.

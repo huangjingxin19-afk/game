@@ -74,7 +74,7 @@ func run() -> void:
 	expect(not game.preferences.muted and not home.intro.visible,"unmute after skip")
 	game._show_levels()
 	var route = game.pixel_nodes.level_map
-	expect(route.progress.totals == [10,10,0] and route.progress.active == 0,"fresh progress")
+	expect(route.progress.totals == [10,10,10] and route.progress.active == 0,"fresh progress")
 	var first: Vector2 = route.markers[0].get_global_rect().get_center()
 	click(route.markers[1].get_global_rect().get_center())
 	expect(route.message.contains("前面") and game.session == null,"locked")
@@ -91,7 +91,7 @@ func run() -> void:
 		route.message = ""
 		await snap("ocean" if i == 14 else "sky")
 		click(route.markers[i].get_global_rect().get_center())
-		expect(route.message.contains("前面" if i == 14 else "敬请期待") and game.session == null,"placeholder")
+		expect(route.message.contains("前面") and game.session == null,"locked chapter")
 	click(route.hud.locate.get_global_rect().get_center())
 	expect(route.camera.offset == route.camera.bottom, "locate")
 	click(route.hud.gear.get_global_rect().get_center())
