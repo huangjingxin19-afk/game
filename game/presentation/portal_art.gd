@@ -147,7 +147,7 @@ func transfer(board: Control, fold: Dictionary, phase: float) -> void:
 		else:
 			var scale := sqrt(amount) * (1.0 + 0.13 * sin(amount * PI))
 			_packet(board, to, tile * scale, fold)
-			board._draw_goal_cell(fold.transfer_to, true)
+			board._draw_goal_cell(fold.transfer_to, true, Rect2(), fold.state.stacks.get(fold.transfer_to, []))
 			_pulse(board, to, tile * (0.32 + 0.10 * sin(amount * PI)), -amount * 0.65, exit_texture)
 
 
@@ -168,7 +168,7 @@ func _emerge(board: Control, fold: Dictionary, to: Vector2, tile: float, u: floa
 	var lift := sin(PI * u)
 	var scale := smoothstep(0.0, 0.85, u) + 0.12 * lift
 	_packet(board, to + Vector2.UP * lift * tile * 0.10, tile * scale, fold)
-	board._draw_goal_cell(fold.transfer_to, true)
+	board._draw_goal_cell(fold.transfer_to, true, Rect2(), fold.state.stacks.get(fold.transfer_to, []))
 	var burst := roundf(3 * lift)
 	var rect := _rect(board, fold.transfer_to, true, false)
 	board.draw_texture_rect(exit_texture, rect.grow_individual(burst, 0, burst, 0), false)

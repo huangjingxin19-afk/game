@@ -255,7 +255,7 @@ func _draw() -> void:
 			for cell: Vector2i in group:
 				if not drawn.has(cell):
 					drawn[cell] = true
-					_draw_goal_cell(cell, true, moving_decal_bounds)
+					_draw_goal_cell(cell, true, moving_decal_bounds, stacks.get(cell, []))
 	if scissors.ocean and state.has("scissors") and not scissors.active:
 		var predicted: Dictionary = preview if not preview.is_empty() else animation
 		if predicted.get("cut_count",0)>0:
@@ -266,7 +266,9 @@ func _draw() -> void:
 	for plate in state.get("plates", []):
 		var cell: Vector2i = plate.cell
 		var ids := _goal_ids(cell)
-		if not ids.is_empty():
+		if ids.size() > 1:
+			_shared_symbols(_marker_rect(cell), ids, stacks.get(cell, []), moving_decal_bounds)
+		elif not ids.is_empty():
 			_goal_symbols(_marker_rect(cell), ids)
 		var stack: Array = stacks.get(cell, [])
 		if stack.size() > 1:
@@ -471,7 +473,7 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 			var cell := Vector2i(x, y)
 			var covered: bool = _top_at(stacks, cell) != Rules.AUTO \
 				or cell == entry or cell == state.exit or cell == state.cutter
-			_draw_goal_cell(cell, covered)
+			_draw_goal_cell(cell, covered, Rect2(), stacks.get(cell, []))
 	# Keep lower-layer identity above the goal overlay, at the lower right.
 	for cell: Vector2i in stacks:
 		var stack: Array = stacks[cell]
@@ -539,7 +541,50 @@ func _goal_symbols(box: Rect2, ids: Array[int]) -> void:
 		pos.x += size
 
 
-func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2()) -> void:
+# One stamp per requested sheet. The visible stack can differ from the settled
+# state while the paper is lifted, travelling or still emerging from a portal.
+const SHARED_GLYPHS := [
+	["0011100","0111110","1100011","1100011","1100011","0111110","0011100"],
+	["0001000","0011100","0110110","1100011","0110110","0011100","0001000"],
+	["0011100","0011100","1111111","1111111","1111111","0011100","0011100"],
+	["1111111","1111111","1100011","1100011","1100011","1111111","1111111"],
+]
+const GOAL_CHECK := ["0000000","0000011","0000111","1101110","1111100","0111000","0010000"]
+const SMALL_CHECK := ["00001","00011","10110","11100","01000"]
+
+
+func _shared_symbols(rect: Rect2, ids: Array[int], stack: Array, avoid: Rect2) -> void:
+	var n := ids.size()
+	var gap := 1.0 if n > 2 else 2.0
+	var side := floorf(minf(rect.size.y * 0.40, (rect.size.x - 4 - gap * (n - 1)) / n))
+	var width := side * n + gap * (n - 1)
+	var pos := Vector2(rect.get_center().x - width / 2, rect.position.y + 2).round()
+	var rim := maxf(1, roundf(side / 12))
+	var pixels := minf(side, maxf(5, side - 2 * (rim + 1)))
+	var cream := Color("#fff9e4")
+	for id in ids:
+		var badge := Rect2(pos, Vector2.ONE * side)
+		pos.x += side + gap
+		if badge.intersects(avoid):
+			continue
+		var done := stack.has(id)
+		draw_rect(badge, PAPER[id])
+		if not done:
+			draw_rect(badge.grow(-rim), cream)
+		var rows: Array = GOAL_CHECK if done else SHARED_GLYPHS[id]
+		if pixels < 7:
+			rows = SMALL_CHECK if done else GLYPHS[id]
+		var origin := badge.position + Vector2.ONE * floorf((side - pixels) * 0.5)
+		var unit := pixels / rows.size()
+		for y in rows.size():
+			for x in rows.size():
+				if rows[y][x] == "1":
+					var a := (Vector2(x,y) * unit).round()
+					var b := (Vector2(x+1,y+1) * unit).round()
+					draw_rect(Rect2(origin + a, b - a), cream if done else PAPER[id])
+
+
+func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2(), stack: Array = []) -> void:
 	var ids := _goal_ids(cell)
 	if ids.is_empty():
 		return
@@ -558,7 +603,9 @@ func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2()) -> void:
 				var dash := Rect2((edge.position + offset * j).round(), (step - offset * 0.21).round())
 				if not dash.intersects(avoid):
 					draw_rect(dash, PAPER[ids[(side + j) % ids.size()]])
-		if not rect.intersects(avoid) or avoid.position.y > rect.position.y + rect.size.y * 0.36:
+		if ids.size() > 1:
+			_shared_symbols(rect, ids, stack, avoid)
+		elif not rect.intersects(avoid) or avoid.position.y > rect.position.y + rect.size.y * 0.36:
 			_goal_symbols(rect, ids)
 		return
 	var texture: Texture2D = GOAL_OVER[ids[0]] if covered else GOAL_TEX[ids[0]]
