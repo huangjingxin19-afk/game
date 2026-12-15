@@ -54,16 +54,19 @@ static func _blocked(cell: Vector2i, origin: Vector2i, edge := Vector4i.ZERO) ->
 static func _vortex(area: Rect2i, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
 	if _touches(area, piece):
 		return {}
-	var moving := []
-	for layer in landed.links:
-		moving.append({})
-	moving[color] = _landed_piece(piece, moves, landed.links[color])
-	return {"moving": moving} if _touches(area, moving[color]) else {}
+	if not _touches(area, _landed_piece(piece, moves, landed.links[color])):
+		return {}
+	# Entry is edge-triggered. Once active, the current catches every touching piece.
+	return _collect(area, landed, false)
 
 
 static func _pinwheel(area: Rect2i, before: Dictionary, landed: Dictionary, button: Vector2i) -> Dictionary:
 	if before.stacks.has(button) == landed.stacks.has(button):
 		return {}
+	return _collect(area, landed, true)
+
+
+static func _collect(area: Rect2i, landed: Dictionary, require_inside: bool) -> Dictionary:
 	var moving := []
 	for layer in landed.links:
 		moving.append({})
@@ -76,7 +79,7 @@ static func _pinwheel(area: Rect2i, before: Dictionary, landed: Dictionary, butt
 				continue
 			var part := Links.component(landed.links[layer], cell)
 			for other: Vector2i in part:
-				if not area.has_point(other):
+				if require_inside and not area.has_point(other):
 					overhang[other] = true
 			moving[layer].merge(part)
 	if not overhang.is_empty():

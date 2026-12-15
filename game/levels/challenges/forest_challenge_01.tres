@@ -1,0 +1,90 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="dev"]
+[ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
+[ext_resource type="Script" path="res://levels/devices/plate.gd" id="plate"]
+[ext_resource type="Script" path="res://levels/devices/cutter.gd" id="cutter"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"paper0"
+color = 0
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(2, 3), Vector2i(2, 4), Vector2i(2, 5)])
+required = true
+target = Array[Vector2i]([Vector2i(2, 4), Vector2i(3, 4), Vector2i(2, 5)])
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("sheet")
+id = &"paper1"
+color = 1
+cells = Array[Vector2i]([Vector2i(6, 5), Vector2i(6, 4), Vector2i(5, 4), Vector2i(4, 4), Vector2i(4, 3), Vector2i(4, 2), Vector2i(4, 1)])
+required = true
+target = Array[Vector2i]([Vector2i(4, 3), Vector2i(4, 4), Vector2i(3, 4)])
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("sheet")
+id = &"paper2"
+color = 2
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(1, 1), Vector2i(2, 0)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="d0"]
+script = ExtResource("wall")
+id = &"d0"
+start = Vector2i(3, 2)
+end = Vector2i(3, 3)
+
+[sub_resource type="Resource" id="d1"]
+script = ExtResource("wall")
+id = &"d1"
+start = Vector2i(4, 4)
+end = Vector2i(4, 5)
+
+[sub_resource type="Resource" id="d2"]
+script = ExtResource("wall")
+id = &"d2"
+start = Vector2i(3, 3)
+end = Vector2i(4, 3)
+
+[sub_resource type="Resource" id="d3"]
+script = ExtResource("plate")
+id = &"d3"
+cell = Vector2i(2, 1)
+gates = Array[StringName]([&"d0"])
+
+[sub_resource type="Resource" id="d4"]
+script = ExtResource("plate")
+id = &"d4"
+cell = Vector2i(3, 2)
+gates = Array[StringName]([&"d1"])
+
+[sub_resource type="Resource" id="d5"]
+script = ExtResource("plate")
+id = &"d5"
+cell = Vector2i(3, 4)
+gates = Array[StringName]([&"d2"])
+
+[sub_resource type="Resource" id="d6"]
+script = ExtResource("cutter")
+id = &"d6"
+cell = Vector2i(3, 3)
+
+[sub_resource type="Resource" id="d7"]
+script = ExtResource("wall")
+id = &"d7"
+start = Vector2i(5, 4)
+end = Vector2i(6, 4)
+
+[resource]
+script = ExtResource("base")
+id = "forest_challenge_01"
+title = "双生古树"
+difficulty = "挑战"
+minimum = 7
+board_size = Vector2i(7, 7)
+holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(3, 0), Vector2i(6, 0), Vector2i(0, 5), Vector2i(0, 6), Vector2i(1, 6), Vector2i(3, 6), Vector2i(5, 6), Vector2i(6, 6), Vector2i(0, 4), Vector2i(6, 1), Vector2i(0, 3), Vector2i(6, 3)])
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1"), SubResource("p2")])
+devices = Array[ExtResource("dev")]([SubResource("d0"), SubResource("d1"), SubResource("d2"), SubResource("d3"), SubResource("d4"), SubResource("d5"), SubResource("d6"), SubResource("d7")])

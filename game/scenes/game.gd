@@ -17,6 +17,7 @@ const PixelUI = preload("res://ui_pixel/components/pixel_ui.gd")
 const PixelLayout = preload("res://ui_pixel/components/pixel_layout.gd")
 
 var levels := Catalog.all()
+var challenges := preload("res://scenes/challenges.gd").new()
 var store := ProgressStore.new(levels)
 var completed_ids := {}
 var cleared: int:
@@ -74,6 +75,7 @@ func _ready() -> void:
 	tutorials.attach(self)
 	tutorials.acknowledged.connect(_persist)
 	tutorials.finished.connect(_finish_tutorial)
+	challenges.attach(self)
 	var loaded := store.load_progress()
 	if not loaded.is_empty():
 		completed_ids = loaded.completed
@@ -197,7 +199,7 @@ func _confirm_clear() -> void:
 		return
 	game_audio.play_cue(&"ui_dialog_click")
 	_show_dialog("clear_save", "清除存档？",
-		"将清除全部通关进度、当前棋盘、教学和图鉴记录。清除后无法恢复。", [
+		"将清除主线及秘境进度、当前棋盘、教学和图鉴记录。清除后无法恢复。", [
 			["取消", _settings],
 			["确认清除", _clear_save],
 		])
@@ -212,7 +214,7 @@ func _confirm_clear() -> void:
 func _clear_save() -> void:
 	if modal != "clear_save" or overlay_actions.get_child(1).disabled:
 		return
-	if store.clear_progress() != OK:
+	if challenges.store.clear()!=OK or store.clear_progress() != OK:
 		game_audio.play_cue(&"ui_save_fail")
 		overlay_note.text = "未能清除全部存档，请重试。"
 		return
@@ -277,6 +279,10 @@ func _home_target() -> int:
 
 
 func _show_levels() -> void:
+	if not challenges.current.is_empty():
+		challenges.leave(self)
+		return
+	challenges.refresh(self)
 	var preserve := modal == "switch"
 	_close_dialog()
 	_set_page(levels_page)
@@ -317,7 +323,8 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	last_block = ""
 	_close_dialog()
 	pixel_nodes.toast.hide()
-	atlas.index.visit(levels[level_index].id)
+	if challenges.current.is_empty():
+		atlas.index.visit(levels[level_index].id)
 	_update_book()
 	var art = levels[level_index].art
 	pixel_nodes.background.visible = not art.has_scenery()
@@ -336,6 +343,8 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	if session.won():
 		_show_result()
 	else:
+		if not challenges.current.is_empty():
+			return
 		_open_tutorial(false)
 		if modal == "":
 			_check_lessons()
@@ -480,7 +489,7 @@ func _pause() -> void:
 		["保存并返回地图", _manual_save.bind(true)],
 	]
 	actions.insert(1, ["折纸图鉴", _open_atlas])
-	if not Lessons.review_ids(levels[level_index]).is_empty():
+	if challenges.current.is_empty() and not Lessons.review_ids(levels[level_index]).is_empty():
 		actions.insert(2, ["查看教学", _open_tutorial.bind(true)])
 	_show_dialog("pause", "已暂停", "已自动记录上一折。" if not save_failed else "自动保存未完成，请重试。", actions)
 
@@ -534,11 +543,17 @@ func _manual_save(return_home: bool) -> void:
 
 
 func _persist() -> bool:
+	if not challenges.current.is_empty():
+		save_failed = challenges.store.save(challenges.current,session,selection)!=OK
+		return not save_failed
 	save_failed = store.save_progress(completed_ids, level_index, selection, session, tutorials.read_ids.keys()) != OK
 	return not save_failed
 
 
 func _show_result(new_completion := false) -> void:
+	if not challenges.current.is_empty():
+		challenges.result(self,new_completion)
+		return
 	var last := level_index == levels.size() - 1 and cleared == levels.size()
 	var actions := []
 	if not last:
@@ -614,6 +629,8 @@ func _hint() -> String:
 	if hint_result.has("undo"):
 		return "请撤销 %d 步再试" % hint_result.undo
 	if hint_result.has("paper"):
+		if not challenges.current.is_empty() and hint_stage<3:
+			return challenges.clue(session,hint_result,hint_stage)
 		var color: String = Rules.LABELS[hint_result.paper]
 		var stack: Array = session.state.stacks[hint_result.cell]
 		var active: int = selection if stack.size() > 1 and selection in stack else stack.back()
@@ -633,6 +650,12 @@ func _request_hint() -> void:
 	if hint_result.has("undo"):
 		game_audio.play_cue(&"ui_hint")
 		_notify_player(_hint())
+		return
+	if hint_result.has("paper") and not challenges.current.is_empty():
+		game_audio.play_cue(&"ui_hint")
+		hint_stage = mini(3,hint_stage+1)
+		_notify_player(_hint())
+		_show_gesture()
 		return
 	if hint_stage == 1 and hint_result.has("paper"):
 		game_audio.play_cue(&"ui_hint")
@@ -656,11 +679,16 @@ func _clear_hint() -> void:
 
 func _sync_hint_display() -> void:
 	board.tutorial_cell = Rules.NONE
-	board.help_cell = hint_result.get("cell", Rules.NONE)
-	board.help_paper = hint_result.get("paper", Rules.AUTO)
-	board.help_direction = hint_result.direction if hint_stage == 2 else Vector2i.ZERO
+	var branch := not challenges.current.is_empty()
+	var reveal := not branch or hint_stage==3
+	board.help_cell = hint_result.get("cell", Rules.NONE) if reveal else Rules.NONE
+	board.help_paper = hint_result.get("paper", Rules.AUTO) if reveal else Rules.AUTO
+	board.help_direction = hint_result.direction if reveal and hint_stage >= 2 else Vector2i.ZERO
 	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage,
 		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty())
+	if branch and hint_result.has("paper"):
+		hint_button.text = ["提示","思路","方向","再看"][hint_stage]
+		hint_button.disabled = animating or modal!="" or gesture.active or session.won()
 	if not hint_table.available(level_index) and levels[level_index].hint.strip_edges().is_empty():
 		hint_button.disabled = true
 
@@ -839,7 +867,7 @@ func _play_fold(result: Dictionary) -> void:
 	layout_reset = false
 	var completed := session.won()
 	result.clear = completed
-	if completed:
+	if completed and challenges.current.is_empty():
 		map_unlock = not completed_ids.has(levels[level_index].id)
 		completed_ids[levels[level_index].id] = true
 	_persist()
@@ -866,6 +894,8 @@ func _play_fold(result: Dictionary) -> void:
 
 
 func _check_lessons() -> void:
+	if not challenges.current.is_empty():
+		return
 	var level := levels[level_index]
 	var state := session.state
 	var reminder := "notice_" + str(level.id)
@@ -940,7 +970,7 @@ func _back(quit_from_home := false) -> void:
 			_leave_result()
 		"pause":
 			_resume_game()
-		"settings":
+		"settings","branch":
 			_close_dialog()
 		"clear_save":
 			_settings()

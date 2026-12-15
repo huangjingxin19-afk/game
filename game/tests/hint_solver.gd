@@ -3,6 +3,7 @@ extends RefCounted
 const Rules = preload("res://board/fold_rules.gd")
 const HintTable = preload("res://board/hint_table.gd")
 
+var filter := Callable()
 var entries := {}
 var goals: Array
 var _seen := {}
@@ -75,6 +76,8 @@ func _expand(state: Dictionary) -> void:
 				creases[crease] = true
 				var result := Rules.resolve_fold(state, paper, cell, direction)
 				if not result.valid or not _enough_paper(result.state):
+					continue
+				if filter.is_valid() and not filter.call(result.state, goals):
 					continue
 				var target := HintTable.state_key(result.state)
 				if target == source:

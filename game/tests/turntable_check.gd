@@ -53,6 +53,14 @@ func run() -> void:
 
 
 func check_ocean() -> void:
+	var shared := fixture(false)
+	shared.orange = [Vector2i(4,2), Vector2i(5,2)]
+	var together := Session.new(shared.to_level()).preview(0,Vector2i(1,4),Vector2i.UP)
+	expect(together.valid and together.has("turn") and together.turn.cargo.has(Vector2i(5,2))
+		and together.state.stacks.get(Vector2i(3,4),[]).has(1),"all touching sheets including overhang rotate")
+	shared.orange = [Vector2i(5,2)]
+	var outside := Session.new(shared.to_level()).preview(0,Vector2i(1,4),Vector2i.UP)
+	expect(outside.valid and not outside.turn.cargo.has(Vector2i(5,2)),"outside sheet stays put")
 	var level := fixture(false)
 	level.cyan_goal = [Vector2i(2,0),Vector2i(2,1),Vector2i(3,0)]
 	var s := Session.new(level.to_level())

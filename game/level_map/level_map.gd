@@ -4,6 +4,9 @@ signal intro_started
 signal intro_skipped
 signal chapter_changed(index: int, dragged: bool)
 signal sound_cue(cue: StringName)
+signal branch_selected(index: int)
+const BranchArt = preload("branch_art.gd")
+var branches := [-1,-1,-1]
 signal level_selected(index: int)
 signal start_requested
 signal settings_requested
@@ -229,6 +232,11 @@ func _pointer(id: int, pos: Vector2, pressed: bool, cancelled: bool) -> void:
 				button.pressed.emit()
 			return
 		if Rect2(Vector2.ZERO,stage.size).has_point(pos):
+			for i in 3:
+				var center: Vector2 = markers[10*i+9].position+Vector2(15,15)+BranchArt.OFFSET[i]
+				if branches[i]>=0 and Rect2(center-Vector2(14,14),Vector2(28,28)).has_point(pos):
+					branch_selected.emit(i)
+					return
 			for i in markers.size():
 				if markers[i].visible and markers[i].get_rect().has_point(pos):
 					_choose(i)
@@ -332,6 +340,8 @@ func _draw() -> void:
 		Ocean.paint(self,clock,phase)
 	if top < -870:
 		SkyMotion.paint(self,phase)
+	for i in 3:
+		BranchArt.paint(self,i,points[10*i+9],branches[i])
 	draw_set_transform(Vector2.ZERO)
 	_draw_companions(top,phase)
 
