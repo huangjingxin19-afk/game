@@ -26,6 +26,19 @@ func run() -> void:
 	board.size = Vector2(398,560)
 	board.position = Vector2(16,130)
 	var cue = board.cues
+	cue.start_goals()
+	cue.advance(cue.OPEN_TIME * 0.25)
+	assert(cue.goal_strength(false) > cue.goal_strength(true))
+	cue.advance(cue.OPEN_TIME * 0.5)
+	assert(cue.goal_strength(false) > 0.9 and cue.goal_strength(true) == 0)
+	cue.start_goals(true)
+	cue.advance(cue.RETURN_TIME / 2)
+	assert(cue.goal_strength(false) > 0 and cue.goal_strength(false) < 0.7)
+	cue.advance(cue.RETURN_TIME / 2)
+	assert(cue.goal_strength(false) == 0)
+	const Wave = preload("res://presentation/wave_art.gd")
+	for shared in [true,false]:
+		assert(absf(Wave.unit_for(47,shared)-Wave.unit_for(48,shared)) < 0.1)
 	var a := Vector2i.ZERO
 	var b := Vector2i.RIGHT
 	var c := Vector2i(3,2)
@@ -47,7 +60,13 @@ func run() -> void:
 		board.goals = session.goals
 		board.apply_art(level.art)
 		cue.clear()
-		cue.pulse = 0.89
+		cue.start_goals()
+		cue.advance(0.26)
+		var devices := board._device_cells(session.state.entry)
+		if session.state.has("wave"):
+			assert(devices.has(session.state.wave.cell))
+		if session.state.has("turntable") and session.state.turntable.button.x >= 0:
+			assert(devices.has(session.state.turntable.button))
 		await frame("start%d"%[i+1])
 		while not session.won():
 			var h := table.suggest(i,session.state,session.history)

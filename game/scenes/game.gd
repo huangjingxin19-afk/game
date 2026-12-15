@@ -33,6 +33,9 @@ var toast_generation := 0
 var last_block := ""
 var obstruction_notice := -1
 var lift_tween: Tween
+# Only this launch, independent of completion and tutorial records.
+var visited_boards := {}
+var pending_goals := false
 var candidate: Dictionary = {}
 var playback := preload("res://presentation/mechanism_player.gd").new()
 var animating := false:
@@ -178,7 +181,7 @@ func _open_level(index: int, confirm := false) -> void:
 	playback.cancel(board, session.state)
 	selection = Rules.AUTO
 	_persist()
-	_resume_game(confirm, chapter_unlock)
+	_resume_game(confirm, chapter_unlock, true)
 	var level := levels[index]
 	if modal == "" and not completed_ids.has(level.id) and level.get("intro","") != "":
 		_notify_player(level.intro)
@@ -220,6 +223,7 @@ func _clear_save() -> void:
 		overlay_note.text = "未能清除全部存档，请重试。"
 		return
 	session = null
+	visited_boards.clear()
 	completed_ids.clear()
 	level_index = 0
 	selection = Rules.AUTO
@@ -318,7 +322,7 @@ func _start_or_continue() -> void:
 	_select_level(_home_target())
 
 
-func _resume_game(confirm := false, chapter_unlock := false) -> void:
+func _resume_game(confirm := false, chapter_unlock := false, fresh := false) -> void:
 	if modal == "pause":
 		game_audio.play_cue(&"ui_pause_close")
 	last_block = ""
@@ -336,7 +340,10 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	board.apply_art(art)
 	pixel_nodes.decor.queue_redraw()
 	_set_page(game_page)
-	coach.begin(levels[level_index].id)
+	var id: String = levels[level_index].id
+	pending_goals = not returning and not session.won() and (fresh or not visited_boards.has(id))
+	visited_boards[id] = true
+	coach.begin(id, pending_goals and session.history.is_empty())
 	_cancel()
 	_refresh()
 	if chapter_unlock:
@@ -346,13 +353,21 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	if session.won():
 		_show_result()
 	else:
-		if not returning and session.history.is_empty():
-			board.cues.pulse = 1.15
-		if not challenges.current.is_empty():
-			return
-		_open_tutorial(false)
+		if challenges.current.is_empty():
+			_open_tutorial(false)
+			if modal == "":
+				_check_lessons()
 		if modal == "":
-			_check_lessons()
+			_start_goal_cue()
+
+
+func _start_goal_cue() -> void:
+	if not pending_goals:
+		return
+	pending_goals = false
+	if not coach.guiding_goals:
+		board.cues.start_goals(not session.history.is_empty())
+	board.queue_redraw()
 
 
 func _open_tutorial(replay: bool) -> void:
@@ -374,8 +389,8 @@ func _finish_tutorial(replay: bool) -> void:
 	game_audio.play_cue(&"ui_guide_close")
 	_close_dialog()
 	_refresh()
-	if not replay and session.history.is_empty():
-		board.cues.pulse = 1.15
+	if not replay:
+		_start_goal_cue()
 	if replay:
 		_pause()
 	elif not session.history.is_empty() and tutorials.read_ids.has("layers"):
@@ -472,7 +487,7 @@ func _restart() -> void:
 	layout_reset = false
 	selection = Rules.AUTO
 	_persist()
-	_resume_game()
+	_resume_game(false, false, true)
 
 
 func _next() -> void:

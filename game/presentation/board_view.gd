@@ -23,6 +23,7 @@ const PAPER_CONTACT := Color("#5D42354D")
 const PAPER_SHADOW := Color("#785B4336")
 const PAPER_SHADOW_EDGE := Color("#785B4320")
 const EDGE_DIRECTIONS := [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
+var device_cells := {}
 var cues := preload("res://presentation/board_cues.gd").new()
 const GOAL_FILL = [preload("res://assets/board_pixel/goal_fill_cyan.png"), preload("res://assets/board_pixel/goal_fill_orange.png")]
 const DUAL_FILL = preload("res://assets/board_pixel/goal_fill_dual.png")
@@ -220,10 +221,12 @@ func _draw() -> void:
 			entry = Rules.NONE
 	_draw_goal_fills(stacks)
 	if state.has("wave"):
-		preload("wave_art.gd").draw(self,wave_clock if wave_motion else 0.0)
+		var hit: Vector2i = state.wave.cell
+		preload("wave_art.gd").draw(self, wave_clock if wave_motion else 0.0, not _goal_ids(hit).is_empty())
 	var visible := layers.sheets(self, stacks, entry, lifting)
 	stacks = visible.stacks
 	entry = visible.entry
+	device_cells = _device_cells(entry)
 	cues.sheets(self, stacks, lifting)
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
@@ -254,9 +257,8 @@ func _draw() -> void:
 			scissors.Crab.forecast(self,preview.steps.back().bites)
 	layers.obstacles(self)
 	vine.draw(self)
-	# Plates cover the sheet surface. Restore the corner cues above them.
-	for plate in state.get("plates", []):
-		var cell: Vector2i = plate.cell
+	# Repaint badges above the device, without covering its central symbol.
+	for cell: Vector2i in device_cells:
 		var ids := _goal_ids(cell)
 		if not ids.is_empty():
 			_goal_badges(_marker_rect(cell), ids, stacks.get(cell, []), moving_decal_bounds, true)
@@ -469,6 +471,20 @@ func _marker_rect(cell: Vector2i) -> Rect2:
 	return rect
 
 
+func _device_cells(entry: Vector2i) -> Dictionary:
+	var cells := {}
+	for cell in [entry, state.exit, state.cutter]:
+		if cell != Rules.NONE:
+			cells[cell] = true
+	for plate in state.get("plates", []):
+		cells[plate.cell] = true
+	if state.has("wave"):
+		cells[state.wave.cell] = true
+	if state.has("turntable") and state.turntable.button != Rules.NONE:
+		cells[state.turntable.button] = true
+	return cells
+
+
 func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 	for y in state.size.y:
 		for x in state.size.x:
@@ -552,7 +568,7 @@ const SMALL_CHECK := ["00001","00011","10110","11100","01000"]
 func _goal_badges(rect: Rect2, ids: Array[int], stack: Array, avoid: Rect2, reserve_center := false) -> void:
 	var n := ids.size()
 	var gap := 1.0 if n > 2 else 2.0
-	var side := floorf(minf(rect.size.y * 0.40, (rect.size.x - 4 - gap * (n - 1)) / n))
+	var side := floorf(minf(rect.size.y * (0.31 if reserve_center else 0.40), (rect.size.x - 4 - gap * (n - 1)) / n))
 	var width := side * n + gap * (n - 1)
 	var pos := Vector2(rect.get_center().x - width / 2, rect.position.y + 2).round()
 	if n == 1:
@@ -569,13 +585,17 @@ func _goal_badges(rect: Rect2, ids: Array[int], stack: Array, avoid: Rect2, rese
 		if badge.intersects(avoid):
 			continue
 		var done := stack.has(id)
-		if n == 1 and not done:
+		if n == 1 and not done and not reserve_center:
 			if not stack.is_empty():
 				draw_rect(badge, cream)
 		else:
 			draw_rect(badge, PAPER[id])
 			if not done:
 				draw_rect(badge.grow(-rim), cream)
+		if not done and n > 1:
+			var glow := cues.goal_strength(false)
+			if glow > 0:
+				draw_rect(badge.grow(1), Color(PAPER[id], glow), false, 2)
 		var rows: Array = GOAL_CHECK if done else SHARED_GLYPHS[id]
 		if pixels < 7:
 			rows = SMALL_CHECK if done else GLYPHS[id]
@@ -595,8 +615,11 @@ func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2(), stack: Arr
 		return
 	var rect := _marker_rect(cell)
 	var box := rect.grow(-3)
-	if not covered and ids.size() == 1 and ids[0] >= 2:
+	if not covered and not device_cells.has(cell) and ids.size() == 1 and ids[0] >= 2:
 		draw_rect(box, Color(PALE[ids[0]], 0.42))
+	var grade := Rect2()
+	if state.has("wave") and cell == state.wave.cell and not state.stacks.has(cell):
+		grade = preload("wave_art.gd").grade_rect(self)
 	var thickness := maxf(2, roundf(rect.size.x * 0.065))
 	for side in 4:
 		var vertical := side % 2 == 0
@@ -605,11 +628,11 @@ func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2(), stack: Arr
 		for j in 3:
 			var offset := Vector2(0, step.y) if vertical else Vector2(step.x, 0)
 			var dash := Rect2((edge.position + offset * j).round(), (step - offset * 0.21).round())
-			if not dash.intersects(avoid):
+			if not dash.intersects(avoid) and not dash.intersects(grade):
 				draw_rect(dash, PAPER[ids[(side + j) % ids.size()]])
 	# Reserve the center for a device, even if the underlying paper is absent.
-	var device := cell in [state.entry, state.exit, state.cutter]
-	_goal_badges(rect, ids, stack, avoid, device)
+	if not device_cells.has(cell):
+		_goal_badges(rect, ids, stack, avoid)
 
 
 func themed_cutter() -> bool:

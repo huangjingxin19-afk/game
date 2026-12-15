@@ -2,7 +2,10 @@ extends RefCounted
 ## Short-lived visual feedback only. Never store it in a puzzle snapshot.
 const Links = preload("res://board/paper_links.gd")
 const DIRS = [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
+const OPEN_TIME := 1.15
+const RETURN_TIME := 0.78
 var pulse := 0.0
+var reminder := false
 var extras := {}
 var focus := {}
 var focus_time := 0.0
@@ -28,6 +31,7 @@ func end_lead() -> void:
 
 func clear() -> void:
 	pulse = 0
+	reminder = false
 	extras.clear()
 	focus.clear()
 	focus_time = 0
@@ -59,7 +63,7 @@ func settled(before: Dictionary, state: Dictionary, goals: Array, pushed := fals
 			if id not in state.get("helpers", {}) and not goals[id].has(cell):
 				extras[cell] = true
 	if not extras.is_empty():
-		pulse = 1.15
+		pulse = OPEN_TIME
 
 
 func piece(state: Dictionary, cell: Vector2i, id: int) -> Dictionary:
@@ -109,17 +113,44 @@ func sheets(board: Control, stacks: Dictionary, lifting: bool) -> void:
 		board.draw_set_transform(Vector2.ZERO)
 
 
+func start_goals(restored := false) -> void:
+	extras.clear()
+	reminder = restored
+	pulse = RETURN_TIME if restored else OPEN_TIME
+
+
+func goal_strength(done: bool) -> float:
+	if pulse <= 0 or not extras.is_empty():
+		return 0.0
+	var period := RETURN_TIME if reminder else OPEN_TIME / 2
+	var elapsed := (RETURN_TIME if reminder else OPEN_TIME) - pulse
+	if done and elapsed >= period:
+		return 0.0
+	return pow(sin(PI * elapsed / period), 2) * (0.34 if done else 1.0) * (0.62 if reminder else 1.0)
+
+
+static func goal_frame(canvas: Control, box: Rect2, ink: Color, strength: float) -> void:
+	if strength <= 0:
+		return
+	canvas.draw_rect(box.grow(-2), Color(ink, 0.065 * strength))
+	canvas.draw_rect(box.grow(-1), Color("#fff9e4", strength), false, 3)
+	canvas.draw_rect(box.grow(-2), Color(ink, 0.82 * strength), false, 1)
+
+
 func foreground(board: Control, stacks: Dictionary) -> void:
 	if pulse > 0 and board.selected == board.Rules.NONE:
-		var strength := pow(sin(pulse / 1.15 * TAU), 2)
 		if extras.is_empty():
-			for group in board.goals:
-				for cell in group:
-					var box: Rect2 = board._marker_rect(cell)
-					board.draw_rect(box.grow(-2), Color("ffe49a", 0.25 * strength))
-					board.draw_rect(box, Color("ffedac", strength), false, 3)
+			for color in board.goals.size():
+				for cell in board.goals[color]:
+					var ids: Array = board._goal_ids(cell)
+					if ids.front() != color:
+						continue
+					var stack: Array = stacks.get(cell, [])
+					var missing: int = ids.find_custom(func(id): return id not in stack)
+					var ink: Color = board.PAPER[ids[maxi(0, missing)]]
+					goal_frame(board, board._marker_rect(cell), ink, goal_strength(missing < 0))
 		else:
-			outline(board, extras, Color("ffeda9", strength))
+			outline(board, extras, Color("ffeda9", pow(sin(pulse / OPEN_TIME * TAU), 2)))
 	var idle: bool = board.animation.is_empty() and not board.rotor.active
 	if board.state.has("wave") and board.push == null and (idle or preparing == "wave"):
 		var wave: Dictionary = board.state.wave

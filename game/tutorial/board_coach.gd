@@ -14,6 +14,7 @@ var elapsed := 0.0
 var action := {}
 var pointing := false
 var highlight := -1
+var guiding_goals := false
 var touched := false
 var history_size := -1
 
@@ -33,8 +34,9 @@ func attach(root) -> void:
 	set_process(false)
 
 
-func begin(level_id: String) -> void:
+func begin(level_id: String, show_goals := true) -> void:
 	lesson = LESSONS.find(level_id) if not game.completed_ids.has(level_id) else -1
+	guiding_goals = show_goals and lesson >= 0
 	history_size = -1
 	hide()
 	set_process(lesson >= 0)
@@ -91,6 +93,7 @@ func _process(delta: float) -> void:
 				_point()
 		1:
 			if not touched and elapsed<3.3 and history_size==0:
+				highlight = 0
 				_say("换个起点，折痕也会变")
 			else:
 				hide()
@@ -122,17 +125,18 @@ func _say(message: String) -> void:
 
 
 func _draw() -> void:
-	if highlight>=0:
-		var alpha := 0.75+0.25*cos(elapsed*5)
+	if highlight>=0 and guiding_goals:
+		var local := elapsed - (2.5 if lesson==2 and highlight==1 else 0.0)
+		var alpha := pow(sin(PI * minf(1, local / 1.15) * 2),2)
 		var ink: Color = board.TARGET[highlight]
 		if lesson==2:
 			for cell in board.state.stacks:
 				if highlight in board.state.stacks[cell]:
 					draw_rect(board._cell_rect(cell,3),Color(ink,0.15*alpha))
 		for cell in board.goals[highlight]:
-			var rect: Rect2 = board._cell_rect(cell,3)
-			draw_rect(rect,Color("fff6cc",alpha),false,5)
-			draw_rect(rect,Color(ink,alpha),false,2)
+			var done: bool = highlight in board.state.stacks.get(cell,[])
+			if not done or local < 0.575:
+				board.cues.goal_frame(self, board._marker_rect(cell), ink, alpha * (0.34 if done else 1.0))
 	if not pointing:
 		return
 	var cell: Vector2i = action.cell

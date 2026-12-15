@@ -13,12 +13,29 @@ const DIGITS := [
 ]
 
 
-static func draw(board: Control, clock := 0.0) -> void:
+# Keep the arrow and grade proportional across the old 47/48 px scale break.
+static func unit_for(tile: float, shared: bool) -> float:
+	return maxf(1.0, roundf(tile * (0.66 if shared else 0.84)) / 21.0)
+
+
+static func anchor_for(board: Control, shared: bool) -> Vector2:
+	var center: Vector2 = board._center(board.state.wave.cell).round()
+	if shared:
+		center += Vector2.ONE * roundf(board.tile()*0.055)
+	return center
+
+
+static func grade_rect(board: Control) -> Rect2:
+	var u := unit_for(board.tile(), true)
+	return Rect2(anchor_for(board, true)+Vector2(3,1)*u, Vector2(9,11)*u).grow(1)
+
+
+static func draw(board: Control, clock := 0.0, shared := false) -> void:
 	var wave: Dictionary = board.state.wave
 	if board.state.stacks.has(wave.cell) or board.push != null:
 		return
-	var center: Vector2 = board._center(wave.cell).round()
-	var u := maxf(1, floorf(board.tile()/24.0))
+	var center := anchor_for(board, shared)
+	var u := unit_for(board.tile(), shared)
 	var p := center-Vector2.ONE*u
 	var sky: bool = board.stage_art != null and board.stage_art.id == "sky"
 	if sky:
@@ -120,4 +137,5 @@ static func forecast(board: Control, plan: Dictionary) -> void:
 
 	# Forecast tints can cover the trigger. Restore the badge above them.
 	var wave: Dictionary = board.state.wave
-	_badge(board,board._center(wave.cell).round(),maxf(1,floorf(board.tile()/24.0)),sky,wave.grade)
+	var shared: bool = not board._goal_ids(wave.cell).is_empty()
+	_badge(board,anchor_for(board,shared),unit_for(board.tile(),shared),sky,wave.grade)
