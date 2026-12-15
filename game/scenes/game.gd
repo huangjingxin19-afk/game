@@ -93,7 +93,6 @@ func _ready() -> void:
 	preferences.restore()
 	preferences.demo_speed_changed.connect(game_audio.play_speed)
 	atlas.bind_settings(preferences)
-	tutorials.card.speed.bind_settings(preferences,tutorials.card.demo)
 	pixel_nodes.level_map.motion_enabled = preferences.motion
 	pixel_nodes.level_map.hud.set_muted(preferences.muted)
 	_show_levels()

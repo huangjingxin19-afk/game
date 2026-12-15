@@ -8,7 +8,6 @@ var close_button: Button
 var status: Label
 var check: TextureRect
 var demo := Demo.new()
-var speed := preload("res://tutorial/speed_bar.gd").new()
 var title: Label
 var note: Label
 var icon: TextureRect
@@ -66,7 +65,6 @@ func build(on_continue: Callable, on_close: Callable) -> void:
 	check = UI.art(row, "icons/check.png", Vector2(18,18))
 	status = UI.label(row, "", 17, true)
 	UI.display_font(status)
-	body.add_child(speed)
 	continue_button = UI.button(body, "开始折纸", on_continue, "PixelPrimary", "", 46)
 	hide()
 
@@ -76,7 +74,7 @@ func apply_insets(safe: Vector4) -> void:
 	inset.add_theme_constant_override("margin_right",22 + int(safe.z))
 	inset.add_theme_constant_override("margin_top",int(safe.y))
 	inset.add_theme_constant_override("margin_bottom",int(safe.w))
-	demo.custom_minimum_size.y = clampf(size.y-safe.y-safe.w-329, 140, 224)
+	demo.custom_minimum_size.y = clampf(size.y-safe.y-safe.w-277, 140, 224)
 
 
 func _caption(message: String, success: bool) -> void:

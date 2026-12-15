@@ -139,8 +139,8 @@ func run() -> void:
 		await process_frame
 		expect(cues == [&"guide_speed"], "one sound per rate change")
 		expect(book.paused and book.demo.player.elapsed==elapsed,"speed preserves pause and position")
-		expect(book.demo.playback_rate==rate and game.tutorials.card.demo.playback_rate==rate,"shared rate")
-		expect(book.speed_button.text.ends_with(str(rate).trim_suffix(".0")+"×") and game.tutorials.card.speed.buttons[i].button_pressed,"selection")
+		expect(book.demo.playback_rate==rate and game.tutorials.card.demo.playback_rate==1.0,"atlas speed stays local")
+		expect(book.speed_button.text.ends_with(str(rate).trim_suffix(".0")+"×"),"selection")
 		var sample = book.demo.player
 		sample.seek(book.demo,0.2)
 		book.demo._process(0.1)
@@ -249,14 +249,8 @@ func run() -> void:
 		await process_frame
 		var guide_id: String = game.levels[n].tutorial_ids[0]
 		expect(game.modal=="tutorial" and game.tutorials.card.demo.player.guide.id==guide_id,guide_id+" first visit")
-		if n==3:
-			var original: float = game.tutorials.card.demo.player.elapsed
-			click(game.tutorials.card.speed.buttons[0])
-			expect(game.tutorials.card.demo.player.elapsed==original,"no restart on rate change")
-			await process_frame
-			expect(game.tutorials.card.demo.playback_rate==0.5 and book.demo.playback_rate==0.5,"speed from popup")
-			await snap("speed-popup")
-			click(game.tutorials.card.speed.buttons[1])
+		expect(game.tutorials.card.demo.playback_rate==1.0 and book.demo.playback_rate==2.0,"normal popup speed with accelerated atlas")
+		expect(game.tutorials.card.status.get_parent().get_index()+1==game.tutorials.card.continue_button.get_index(),"continue follows caption")
 		await snap("popup-"+guide_id)
 		if guide_id=="split" and "--capture" in OS.get_cmdline_user_args():
 			var demo = game.tutorials.card.demo
