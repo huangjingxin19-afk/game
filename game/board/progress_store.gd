@@ -23,6 +23,18 @@ func load_progress() -> Dictionary:
 	return progress
 
 
+# Keep preferences separate. Remove fallback files before the active save so
+# loading after a reset cannot bring back an earlier board.
+func clear_progress() -> Error:
+	for suffix in [".tmp", ".bak", ".atlas.cfg", ""]:
+		var file := path + str(suffix)
+		if FileAccess.file_exists(file):
+			var error := DirAccess.remove_absolute(file)
+			if error != OK:
+				return error
+	return OK
+
+
 func save_progress(completed: Dictionary, level: int, paper: int, session: Session,
 		read_guides: Array = []) -> Error:
 	var temporary := path + ".tmp"

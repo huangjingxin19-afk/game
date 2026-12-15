@@ -283,6 +283,9 @@ static func decorate_dialog(u: Dictionary, kind: String) -> void:
 	for i in u.overlay_actions.get_child_count():
 		var b: Button = u.overlay_actions.get_child(i)
 		var icon_name := "next" if i == 0 else ""
+		if b.text in ["清除存档","确认清除"]:
+			UI.style_action(b,"PixelDanger")
+			continue
 		if b.text == "查看教学":
 			icon_name = "hint"
 		elif b.text.contains("保存并返回"):

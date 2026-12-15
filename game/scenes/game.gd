@@ -184,11 +184,51 @@ func _open_level(index: int, confirm := false) -> void:
 func _settings() -> void:
 	if modal != "settings":
 		game_audio.play_cue(&"ui_dialog_click")
-	_show_dialog("settings", "游戏设置", "地图与开场动画", [
+	_show_dialog("settings", "游戏设置", "地图与游戏进度", [
 		["环境动效  " + ("开启" if preferences.motion else "关闭"), _toggle_motion],
 		["重播开场", _replay_intro],
+		["清除存档", _confirm_clear],
 		["返回地图", _close_dialog],
 	])
+
+
+func _confirm_clear() -> void:
+	if modal != "settings":
+		return
+	game_audio.play_cue(&"ui_dialog_click")
+	_show_dialog("clear_save", "清除存档？",
+		"将清除全部通关进度、当前棋盘、教学和图鉴记录。清除后无法恢复。", [
+			["取消", _settings],
+			["确认清除", _clear_save],
+		])
+	# A double tap on the settings entry must not approve the deletion.
+	var confirm: Button = overlay_actions.get_child(1)
+	confirm.disabled = true
+	await get_tree().create_timer(0.65).timeout
+	if is_instance_valid(confirm) and modal == "clear_save":
+		confirm.disabled = false
+
+
+func _clear_save() -> void:
+	if modal != "clear_save" or overlay_actions.get_child(1).disabled:
+		return
+	if store.clear_progress() != OK:
+		game_audio.play_cue(&"ui_save_fail")
+		overlay_note.text = "未能清除全部存档，请重试。"
+		return
+	session = null
+	completed_ids.clear()
+	level_index = 0
+	selection = Rules.AUTO
+	layout_reset = false
+	map_unlock = false
+	save_failed = false
+	last_block = ""
+	_clear_hint()
+	tutorials.read_ids.clear()
+	atlas.index.restore(store.path, completed_ids, "")
+	_show_levels()
+	pixel_nodes.level_map.notify("存档已清除，从第 1 关开始")
 
 
 func _toggle_motion() -> void:
@@ -895,6 +935,8 @@ func _back(quit_from_home := false) -> void:
 			_resume_game()
 		"settings":
 			_close_dialog()
+		"clear_save":
+			_settings()
 		"switch":
 			_show_levels()
 		_:

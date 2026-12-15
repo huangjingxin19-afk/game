@@ -219,11 +219,52 @@ func run() -> void:
 		expect(root.get_visible_rect().encloses(route.markers[10].get_global_rect()), "tall window")
 		click(route.hud.action.get_global_rect().get_center())
 		expect(game.game_page.visible and game.level_index == 10 and not game.session.won(),"start ocean")
+		if game.modal == "tutorial":
+			game.tutorials.close()
+		game._show_levels()
+		await check_clear(game)
 	game.queue_free()
 	await process_frame
 	await create_timer(0.45,true,false,true).timeout
-	for suffix in ["",".bak",".tmp",".cfg"]:
+	for suffix in ["",".bak",".tmp",".cfg",".atlas.cfg"]:
 		if FileAccess.file_exists(path+suffix):
 			DirAccess.remove_absolute(path+suffix)
 	print("Map failures: ",failures)
 	quit(int(failures>0))
+
+
+func check_clear(game) -> void:
+	var home = game.pixel_nodes.level_map
+	var actions = game.overlay_actions
+	game.preferences.select_demo_speed(1.5)
+	var settings := FileAccess.get_file_as_string(path+".cfg")
+	var saved := FileAccess.get_file_as_string(path)
+	var temporary := FileAccess.open(path+".tmp",FileAccess.WRITE)
+	temporary.store_string(saved)
+	temporary.close()
+	expect(FileAccess.file_exists(path+".bak") and FileAccess.file_exists(path+".atlas.cfg"),"backup and book fixture")
+	game._settings()
+	await snap("settings")
+	click(actions.get_child(2).get_global_rect().get_center())
+	expect(game.modal=="clear_save" and actions.get_child(0).has_focus(),"default to cancel")
+	expect(actions.get_child(1).disabled,"ignore double tap")
+	game._back()
+	expect(game.modal=="settings" and FileAccess.get_file_as_string(path)==saved,"back keeps progress")
+	actions.get_child(2).pressed.emit()
+	actions.get_child(0).pressed.emit()
+	expect(game.modal=="settings" and game.cleared==10,"cancel keeps progress")
+	actions.get_child(2).pressed.emit()
+	await create_timer(0.8).timeout
+	await snap("confirm")
+	click(actions.get_child(1).get_global_rect().get_center())
+	await snap("cleared")
+	expect(game.modal=="" and game.session==null and game.cleared==0,"fresh session")
+	expect(home.progress.active==0 and home.progress.counts==[0,0,0] and home.markers[1].disabled,"reset locks")
+	expect(home.hud.action.label=="开始游戏" and home.hud.action.destination=="森林 01","reset destination")
+	expect(game.atlas.index.visited.is_empty() and game.atlas.index.seen.is_empty() and game.tutorials.read_ids.is_empty(),"reset lessons and atlas")
+	for suffix in ["",".tmp",".bak",".atlas.cfg"]:
+		expect(not FileAccess.file_exists(path+suffix),"deleted "+suffix)
+	expect(Store.new(game.levels,path).load_progress().is_empty(),"no backup resurrection")
+	expect(FileAccess.get_file_as_string(path+".cfg")==settings,"keep preferences")
+	game._start_or_continue()
+	expect(game.level_index==0 and game.coach.lesson==0,"first tutorial available")
