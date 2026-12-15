@@ -9,7 +9,7 @@
 script = ExtResource("sheet")
 id = &"jade"
 color = 0
-cells = Array[Vector2i]([Vector2i(1, 2), Vector2i(1, 3), Vector2i(1, 4), Vector2i(2, 4)])
+cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(1, 4), Vector2i(2, 4), Vector2i(2, 1), Vector2i(0, 4)])
 required = true
 target = Array[Vector2i]([Vector2i(2, 0), Vector2i(2, 1)])
 
@@ -30,10 +30,11 @@ clockwise = true
 [resource]
 script = ExtResource("base")
 id = "ocean_002"
+layout_revision = 2
 title = "两岸来信"
 difficulty = "简单"
-minimum = 3
-hint = "两张纸都从水域外折入。青纸还要收短一格。"
+minimum = 4
+hint = "青纸已经碰到水域。先让它完全离开，再重新入水。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0"), SubResource("paper1")])
 devices = Array[ExtResource("dev")]([SubResource("turntable")])

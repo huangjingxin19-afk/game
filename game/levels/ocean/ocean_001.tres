@@ -9,9 +9,9 @@
 script = ExtResource("sheet")
 id = &"jade"
 color = 0
-cells = Array[Vector2i]([Vector2i(1, 2), Vector2i(1, 3), Vector2i(1, 4), Vector2i(2, 4)])
+cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 3), Vector2i(1, 4), Vector2i(2, 4)])
 required = true
-target = Array[Vector2i]([Vector2i(2, 0), Vector2i(2, 1), Vector2i(3, 0)])
+target = Array[Vector2i]([Vector2i(3, 0), Vector2i(4, 0), Vector2i(4, 1)])
 
 [sub_resource type="Resource" id="turntable"]
 script = ExtResource("turntable")
@@ -22,10 +22,12 @@ clockwise = true
 [resource]
 script = ExtResource("base")
 id = "ocean_001"
+layout_revision = 2
+holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(6, 0), Vector2i(6, 1), Vector2i(6, 4), Vector2i(5, 4)])
 title = "初见回流"
 difficulty = "简单"
-minimum = 1
-hint = "从下往上折，让一角入水，整张纸会顺时针转动。"
+minimum = 2
+hint = "先把伸出的纸角收好，再让青纸乘着回流转向。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
 devices = Array[ExtResource("dev")]([SubResource("turntable")])

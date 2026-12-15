@@ -9,9 +9,9 @@
 script = ExtResource("sheet")
 id = &"jade"
 color = 0
-cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)])
+cells = Array[Vector2i]([Vector2i(0, 3), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(2, 3), Vector2i(2, 4)])
 required = true
-target = Array[Vector2i]([Vector2i(3, 1)])
+target = Array[Vector2i]([Vector2i(2, 0), Vector2i(3, 0)])
 
 [sub_resource type="Resource" id="wave"]
 script = ExtResource("wave")
@@ -23,10 +23,11 @@ grade = 1
 [resource]
 script = ExtResource("base")
 id = "ocean_006"
+layout_revision = 2
 title = "浪花邮差"
 difficulty = "简单"
-minimum = 2
-hint = "折到浪格上，整片纸会沿箭头移动。浪点数表示最多推几格。"
+minimum = 3
+hint = "让青纸乘浪上移一格，留意靠岸后还要收起的纸角。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
 devices = Array[ExtResource("dev")]([SubResource("wave")])

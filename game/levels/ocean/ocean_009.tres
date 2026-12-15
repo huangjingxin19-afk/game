@@ -14,6 +14,22 @@ cells = Array[Vector2i]([Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2
 required = true
 target = Array[Vector2i]([Vector2i(2, 3), Vector2i(3, 3), Vector2i(5, 4)])
 
+[sub_resource type="Resource" id="paper2"]
+script = ExtResource("sheet")
+id = &"violet"
+color = 2
+cells = Array[Vector2i]([Vector2i(5, 1), Vector2i(6, 1)])
+required = false
+target = Array[Vector2i]([])
+
+[sub_resource type="Resource" id="paper1"]
+script = ExtResource("sheet")
+id = &"orange"
+color = 1
+cells = Array[Vector2i]([Vector2i(4, 0), Vector2i(5, 0)])
+required = true
+target = Array[Vector2i]([Vector2i(4, 0)])
+
 [sub_resource type="Resource" id="wave"]
 script = ExtResource("wave")
 id = &"wave"
@@ -30,10 +46,11 @@ direction = Vector2i(1, 0)
 [resource]
 script = ExtResource("base")
 id = "ocean_009"
+layout_revision = 2
 title = "分道扬帆"
-difficulty = "普通"
-minimum = 4
-hint = "先折最左一列剪开两排，再把上排折到浪格上。"
+difficulty = "困难"
+minimum = 6
+hint = "让橙纸归位，移开挡浪的紫纸。剪开的两片纸可以分头行动。"
 board_size = Vector2i(7, 5)
-sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
+sheets = Array[ExtResource("sheet")]([SubResource("paper0"), SubResource("paper1"), SubResource("paper2")])
 devices = Array[ExtResource("dev")]([SubResource("wave"), SubResource("scissors")])

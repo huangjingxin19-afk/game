@@ -8,16 +8,16 @@ const Hints = preload("res://board/hint_table.gd")
 const Solver = preload("res://tests/hint_solver.gd")
 # Independent reference routes for device order and replay.
 const ROUTES := [
-	"014U",
-	"014U 150D 030L",
-	"012R 022R 033L",
-	"012R 022R 033L 144U 143U",
+	"002R 013U",
+	"004R 012D 014U 140D",
+	"022R 032R 043L",
+	"020D 023U 021D 032R 134L",
 	"010D 024U 044L",
-	"012R 021R",
-	"011D 032D",
-	"023R 031R 042L",
-	"012R 032R 043L 044R",
-	"114U 103R 050D 054U 044L",
+	"003U 012R 021U",
+	"023U 011D 033U 052L",
+	"003R 023R 031R 042L",
+	"012R 043L 150L 251R 032R 044R",
+	"104U 103R 112D 040D 044L 054U",
 ]
 var failures := 0
 
@@ -34,11 +34,12 @@ func expect(ok: bool, label: String) -> void:
 		failures += 1
 
 
-func check_scissor_hints(level: Dictionary) -> void:
+func check_hints(level: Dictionary) -> void:
 	var table := Hints.new([level])
 	var solver := Solver.new(level.state, level.goals)
 	var entries := solver.solve()
 	expect(table.available(0) and entries.has(Hints.state_key(level.state)), level.id + " baked hints")
+	expect(entries[Hints.state_key(level.state)][0]==level.minimum,level.id+" solved minimum")
 	var initial := table.suggest(0, level.state, [])
 	expect(initial.get("remaining", -1) == level.minimum, level.id + " minimum")
 	# Also check branches outside the reference route, including dead ends.
@@ -67,6 +68,23 @@ func check_scissor_hints(level: Dictionary) -> void:
 				"hidden hint stays on the cut piece")
 
 
+func check_devices(level: Dictionary) -> void:
+	# The breakwater protects the orange sail on the blue-first route.
+	# Folding orange first remains a valid alternative without it.
+	for device in ["turntable", "wave", "scissors", "wall_edges"]:
+		var state: Dictionary = level.state.duplicate(true)
+		if not state.has(device) or state[device].is_empty():
+			continue
+		state.erase(device)
+		if device == "wall_edges" and level.id == "ocean_004":
+			var m := move_at(3,0)
+			var first := Rules.resolve_fold(state,m.paper,m.cell,m.direction)
+			expect(first.valid and first.state.links[1].size()<state.links[1].size(),"unprotected orange sail is cut")
+			continue
+		var entries := Solver.new(state,level.goals).solve()
+		expect(not entries.has(Hints.state_key(state)),level.id+" requires "+device)
+
+
 func _initialize() -> void:
 	var levels := Catalog.all()
 	var path := "user://ocean-test-%d.json" % OS.get_process_id()
@@ -74,17 +92,27 @@ func _initialize() -> void:
 	var done := {}
 	for i in 10:
 		done[levels[i].id] = true
+	var legacy := FileAccess.open(path,FileAccess.WRITE)
+	legacy.store_string(JSON.stringify({"version":6, "completed_levels":done.keys(),
+		"current_level_id":"ocean_001", "layout_revision":1, "moves":[[0,1,4,0,-1]],
+		"paper":0, "read_guides":["vortex"]}))
+	legacy.close()
+	var loaded := store.load_progress()
+	expect(loaded.layout_reset and loaded.level==10 and loaded.completed==done
+		and loaded.read_guides.has("vortex") and loaded.session.history.is_empty(),"old ocean layout")
 	var blocked := Session.new(levels[19])
 	var wrong := blocked.preview(0,Vector2i(5,0),Vector2i.DOWN)
 	expect(wrong.reason=="wave_blocked" and not blocked.commit(wrong) and blocked.history.is_empty(),"clear upstream first")
 	for i in ROUTES.size():
 		var level := levels[i+10]
-		if level.state.has("scissors"):
-			check_scissor_hints(level)
+		check_hints(level)
+		check_devices(level)
 		expect(level.id=="ocean_%03d"%(i+1) and level.art.id=="ocean" and level.state.entry==Rules.NONE,"ocean catalog")
 		expect(Catalog.unlocked(levels,done,i+10) and not Catalog.unlocked(levels,done,i+11),"unlock order")
 		var session := Session.new(level)
 		var waves := 0
+		var turns := []
+		expect(ROUTES[i].split(" ").size()==level.minimum,level.id+" reference length")
 		for j in level.minimum:
 			var m := move_at(i,j)
 			var before := session.state.duplicate(true)
@@ -93,6 +121,17 @@ func _initialize() -> void:
 			if not session.commit(fold):
 				expect(false,level.id+" commit")
 				break
+			if fold.has("turn"):
+				turns.append(m.paper)
+			if i==3 and j in [0,2]:
+				var state := session.state
+				var cells: Array = state.stacks.keys().filter(func(c): return 0 in state.stacks[c])
+				var connected: bool = Rules.Paper.component(state.links[0],cells[0]).size()==cells.size()
+				expect(fold.steps.back().kind=="scissors" and connected==(j==0),"partial cut then separation")
+				expect(state.links[1]==before.links[1],"reef protects orange")
+			if i==8 and j in [1,2]:
+				var hit := session.preview(0,Vector2i(3,2),Vector2i.RIGHT)
+				expect(hit.get("reason")=="wave_blocked","clear both upstream sheets")
 			if fold.has("wave"):
 				waves += 1
 				expect(fold.wave.distance==[1,2,2,2,1][i-5],level.id+" wave distance")
@@ -109,6 +148,10 @@ func _initialize() -> void:
 			expect(restored.session.undo() and restored.session.state==before,"one undo restores whole action")
 		expect(session.won() and session.history.size()==level.minimum,level.id+" complete")
 		expect(waves==int(i>=5),level.id+" one trigger")
+		if i==1:
+			expect(turns==[0,1],"re-enter with cyan and rotate orange")
+		session.restart()
+		expect(session.state==level.state and session.history.is_empty(),level.id+" restart")
 	for suffix in ["",".bak",".tmp"]:
 		if FileAccess.file_exists(path+suffix):
 			DirAccess.remove_absolute(path+suffix)
