@@ -95,7 +95,7 @@ func _ready() -> void:
 	preferences.restore()
 	preferences.demo_speed_changed.connect(game_audio.play_speed)
 	atlas.bind_settings(preferences)
-	pixel_nodes.level_map.motion_enabled = preferences.motion
+	_apply_motion()
 	pixel_nodes.level_map.hud.set_muted(preferences.muted)
 	_show_levels()
 	if preferences.motion:
@@ -231,10 +231,17 @@ func _clear_save() -> void:
 	pixel_nodes.level_map.notify("存档已清除，从第 1 关开始")
 
 
+func _apply_motion() -> void:
+	pixel_nodes.level_map.motion_enabled = preferences.motion
+	board.wave_motion = preferences.motion
+	atlas.demo.wave_motion = preferences.motion
+	tutorials.card.demo.wave_motion = preferences.motion
+
+
 func _toggle_motion() -> void:
 	game_audio.play_cue(&"ui_toggle")
 	preferences.motion = not preferences.motion
-	pixel_nodes.level_map.motion_enabled = preferences.motion
+	_apply_motion()
 	_settings()
 	if preferences.save() != OK:
 		overlay_note.text = "设置保存失败，本次仍然有效。"

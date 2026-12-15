@@ -87,8 +87,9 @@ func present(player, art: Resource, has_next: bool, replay: bool) -> void:
 	var guide = player.guide
 	title.text = guide.title
 	note.text = guide.note
-	stamp.key = {"reef":"reef_wall","distant":"star","wheel_range":"wheel","ride":"carrier","cutwall":"crab","split":"crab"}.get(guide.id,guide.id)
+	stamp.key = {"wave2":"wave","wave3":"wave","reef":"reef_wall","distant":"star","wheel_range":"wheel","ride":"carrier","cutwall":"crab","split":"crab"}.get(guide.id,guide.id)
 	stamp.stage_art = art
+	stamp.grade = player.clips[0].before.get("wave",{}).get("grade",2)
 	stamp.visible = stamp.key in ["colors","layers","vine","log","bridge","clip","vortex","wave","reef_wall","crab","star","carrier","gust","wheel"]
 	stamp.queue_redraw()
 	icon.texture = null if stamp.visible else guide.icon

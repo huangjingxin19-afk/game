@@ -44,6 +44,8 @@ var layers := preload("res://presentation/mechanism_layers.gd").new()
 var vine := preload("res://presentation/vine_art.gd").new()
 var wall_edge := Vector4i.ZERO
 var wall_time := -1.0
+var wave_clock := 0.0
+var wave_motion := true
 var scissors := preload("res://presentation/scissor_motion.gd").new()
 const Platform = preload("res://presentation/platform_art.gd")
 var platform := Platform.new()
@@ -129,6 +131,11 @@ func track_drag(fold: Dictionary, lift: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if wave_motion and state.has("wave") and push==null and is_visible_in_tree() and not state.stacks.has(state.wave.cell):
+		var old_tick := floori(wave_clock*12)
+		wave_clock += delta
+		if old_tick != floori(wave_clock*12):
+			queue_redraw()
 	if obstruction.advance(delta):
 		queue_redraw()
 	if scissors.ocean and scissors.visible and not scissors.active and is_visible_in_tree():
@@ -216,7 +223,7 @@ func _draw() -> void:
 			entry = Rules.NONE
 	_draw_goal_fills(stacks)
 	if state.has("wave"):
-		preload("wave_art.gd").draw(self)
+		preload("wave_art.gd").draw(self,wave_clock if wave_motion else 0.0)
 	var visible := layers.sheets(self, stacks, entry, lifting)
 	stacks = visible.stacks
 	entry = visible.entry

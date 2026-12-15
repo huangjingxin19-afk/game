@@ -15,6 +15,7 @@ var push = null
 var state := {}
 var clock := 0.0
 var animated := false
+var grade := 2
 
 
 func _init() -> void:
@@ -66,8 +67,8 @@ func _draw() -> void:
 				draw_set_transform(c,0,Vector2.ONE*0.61)
 				art.windmill(0,clock*0.4)
 		"wave","gust":
-			state = {"wave":{"cell":Vector2i.ZERO,"grade":2,"direction":Vector2i.RIGHT},"stacks":{}}
-			Wave.draw(self)
+			state = {"wave":{"cell":Vector2i.ZERO,"grade":grade,"direction":Vector2i.RIGHT},"stacks":{}}
+			Wave.draw(self,clock if animated else 0.0)
 		"log","reef_wall","cliff":
 			state = {"wall_edges":{Vector4i(0,0,1,0):true}}
 			Wall.new().draw(self)

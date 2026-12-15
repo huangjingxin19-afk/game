@@ -186,9 +186,10 @@ func _button(text: String,rect: Rect2,callback: Callable,tint:=Color("fffaf0"),s
 	return b
 
 
-func _icon(id: String,art: Resource,x: int,y: int,animate:=false) -> void:
+func _icon(id: String,art: Resource,x: int,y: int,animate:=false,grade:=2) -> void:
 	var icon := Stamp.new()
 	icon.key = id
+	icon.grade = grade
 	icon.stage_art = art
 	icon.animated = animate and motion
 	_place(icon,x,y,68,60)
@@ -350,7 +351,7 @@ func detail(key: String, choice: Array, advanced := false, relay := false) -> vo
 				detail.bind(key,choice,i!=0,i==2),tint if active else PAPER,15)
 			button.disabled = active
 			lesson_tabs.append(button)
-	_icon(id,art,32,150 if themed else 108,true)
+	_icon(id,art,32,150 if themed else 108,true,player.clips[0].before.get("wave",{}).get("grade",2))
 	var top := 244 if themed else 190
 	var note_y := 147 if themed else 96
 	if two_pages:
