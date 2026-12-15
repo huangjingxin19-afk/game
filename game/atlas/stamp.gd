@@ -18,6 +18,11 @@ var animated := false
 var grade := 2
 
 
+func show_grade(value: int) -> void:
+	grade = value
+	queue_redraw()
+
+
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_NEAREST

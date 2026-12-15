@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
 [ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
 
+[ext_resource type="Resource" path="res://tutorial/guides/incoming.tres" id="relay"]
+
 [sub_resource type="Resource" id="p0"]
 script = ExtResource("sheet")
 id = &"p0"
@@ -46,7 +48,8 @@ script = ExtResource("data")
 id = "wave"
 title = "海浪"
 icon = ExtResource("icon")
-note = "折到箭头上，浪会推着沿途的纸片一起走。右下角的数字表示最多推几格。"
+note = "海浪推纸时，纸张不会重叠。\n数字表示最多推几格。"
 initial_prompt = "数字 1，最多推 1 格"
 example = SubResource("example")
 steps = [SubResource("step0")]
+follow_up = ExtResource("relay")

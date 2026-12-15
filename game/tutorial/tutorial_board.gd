@@ -4,6 +4,8 @@ const Step = preload("res://tutorial/tutorial_step.gd")
 const Pointer = preload("res://tutorial/effects/gesture_pointer.gd")
 const Player = preload("res://tutorial/tutorial_player.gd")
 
+signal grade_changed(grade: int)
+var shown_grade := 0
 signal caption_changed(message: String, success: bool)
 var player: Player
 var playback_rate := 1.0
@@ -71,6 +73,9 @@ func render_fold(step, clip: Dictionary, t: float, caption_override := "") -> vo
 	transferred = t-clip.landing if clip.fold.transfer_from != Rules.NONE else -1.0
 	var won := false
 	state = clip.before
+	if state.has("wave") and shown_grade != state.wave.grade:
+		shown_grade = state.wave.grade
+		grade_changed.emit(shown_grade)
 	glow = 0.0
 	pointer_time = -1
 	pointer_at = step.start
@@ -79,7 +84,7 @@ func render_fold(step, clip: Dictionary, t: float, caption_override := "") -> vo
 	direction = step.direction
 	if t < Step.PRESS and clip.first:
 		glow = sin(PI*t/Step.PRESS)
-		note = player.guide.initial_prompt
+		note = clip.initial_prompt
 	if switch_layer and t < Step.PRESS:
 		swipe = Vector2i.ZERO
 		pointer_time = t

@@ -10,3 +10,5 @@ const Step = preload("res://tutorial/tutorial_step.gd")
 @export var example: Level
 @export var steps: Array[Step] = []
 @export var require_win := false
+## Optional independent second example in the same popup and read record.
+@export var follow_up: Resource

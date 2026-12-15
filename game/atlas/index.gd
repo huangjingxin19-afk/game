@@ -36,8 +36,6 @@ const TOPIC := {"split":"螃蟹剪","cutwall":"螃蟹剪","reef":"风浪推动",
 	"distant":"云隙星门","wheel_range":"风之纸轮","ride":"随行星门"}
 const NOTES := {
 	"star":"落进入口的纸格会从出口出现。即使相隔很远，它们仍是同一张纸。",
-	"wave":"折到浪格上，沿途碰到的纸片都随浪移动。数字表示最多推几格。",
-	"gust":"折到风纹格上，风会吹动沿途的纸片。数字表示最多推几格。",
 }
 var visited := {}
 var seen := {}

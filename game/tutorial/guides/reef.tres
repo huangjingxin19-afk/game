@@ -56,12 +56,49 @@ prompt = "把青纸折到箭头上"
 result_note = "青纸走一格，橙纸走两格"
 hold = 2.6
 
+[sub_resource type="Resource" id="front"]
+script = ExtResource("sheet")
+id = &"p1"
+color = 1
+cells = Array[Vector2i]([Vector2i(4, 1)])
+required = false
+
+[sub_resource type="Resource" id="reef_ahead"]
+script = ExtResource("wall")
+id = &"reef_ahead"
+start = Vector2i(5, 1)
+end = Vector2i(5, 2)
+
+[sub_resource type="Resource" id="blocked_board"]
+script = ExtResource("base")
+id = "demo_reef_ahead"
+board_size = Vector2i(6, 3)
+sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("front")])
+devices = Array[ExtResource("device")]([SubResource("wave"), SubResource("reef_ahead")])
+bake_hints = false
+
+[sub_resource type="Resource" id="blocked_step"]
+script = ExtResource("sky_step")
+paper = 0
+start = Vector2i(1, 1)
+direction = Vector2i(1, 0)
+prompt = "把青纸折到箭头上"
+result_note = "橙纸推不动，青纸也停下了"
+hold = 2.6
+
+[sub_resource type="Resource" id="blocked"]
+script = ExtResource("data")
+initial_prompt = "这次橙纸紧挨着礁石"
+example = SubResource("blocked_board")
+steps = [SubResource("blocked_step")]
+
 [resource]
 script = ExtResource("data")
 id = "reef"
 title = "双帆靠岸"
 icon = ExtResource("icon")
-note = "浪会推动沿途的每张纸。青纸碰到礁石先停下，橙纸再走一格。"
+note = "前面的纸被礁石挡住，后面的纸碰到它也会停下。"
 initial_prompt = "留意箭头两侧的纸和礁石"
 example = SubResource("example")
 steps = [SubResource("step1")]
+follow_up = SubResource("blocked")

@@ -58,6 +58,7 @@ func build(on_continue: Callable, on_close: Callable) -> void:
 	demo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(demo)
 	demo.caption_changed.connect(_caption)
+	demo.grade_changed.connect(stamp.show_grade)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)

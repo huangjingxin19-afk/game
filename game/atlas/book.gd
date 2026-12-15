@@ -190,6 +190,8 @@ func _icon(id: String,art: Resource,x: int,y: int,animate:=false,grade:=2) -> vo
 	var icon := Stamp.new()
 	icon.key = id
 	icon.grade = grade
+	if animate and id in ["wave","gust"]:
+		demo.grade_changed.connect(icon.show_grade)
 	icon.stage_art = art
 	icon.animated = animate and motion
 	_place(icon,x,y,68,60)

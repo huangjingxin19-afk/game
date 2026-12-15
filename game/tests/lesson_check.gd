@@ -125,6 +125,35 @@ func run() -> void:
 		book.index.visit(l.id)
 		game.completed_ids[l.id] = true
 		expect(not manager.available(l,true).is_empty(),l.id+" review")
+	for i in [15,16,23]:
+		game._open_level(i)
+		var board = manager.card.demo
+		var player = board.player
+		expect(game.modal=="tutorial" and manager.queue.size()==1,"one wind or wave card")
+		board.set_process(false)
+		if i==23:
+			expect(player.clips.size()==1 and manager.card.note.text.contains("重叠"),"gust reminder")
+			await snap("gust-reminder")
+		else:
+			expect(player.clips.size()==2,"two wave examples")
+			if i==15:
+				player.seek(board,0.6)
+				await snap("wave-first")
+			var second: Dictionary = player.clips[1]
+			player.seek(board,second.start_time+second.length-0.15)
+			expect(board.goals==second.goals and board.state==second.after,"follow-up board")
+			expect(manager.card.stamp.grade==second.before.wave.grade,"follow-up grade")
+			if i==15:
+				expect(board.state.stacks.get(Vector2i(4,1))==[0] and board.state.stacks.get(Vector2i(5,1))==[1],"push without stacking")
+			else:
+				expect(board.state.stacks.get(Vector2i(3,1))==[0] and board.state.stacks.get(Vector2i(4,1))==[1],"pinned orange stops cyan")
+			await snap("wave-relay" if i==15 else "reef-stop")
+			player.seek(board,player.duration+0.4)
+			expect(board.state==player.clips[0].before and board.goals==player.goals and manager.card.stamp.grade==player.clips[0].before.wave.grade,"loop restores first demo")
+			player.seek(board,second.start_time+second.landing+0.1)
+		manager.close()
+		expect(board.player==null and game.session.history.is_empty(),"close during demo")
+	expect(not manager.read_ids.has("incoming"),"relay review stays independent")
 	for i in [13,16,18,24,25,27,28]:
 		game._open_level(i)
 		if game.modal=="tutorial":
@@ -147,6 +176,11 @@ func run() -> void:
 				expect(relay.guide.id=="incoming" and relay.clips[0].fold.wave.groups.map(func(g):return g.distance)==[2,1],"relay page")
 			book.lesson_tabs[0].pressed.emit()
 			expect(book.demo.player.guide.id!=expected,"basic page")
+			if i==16:
+				var basic = book.demo.player
+				expect(basic.clips.size()==2,"wave relay in atlas")
+				basic.seek(book.demo,basic.duration-0.9)
+				await snap("wave-atlas")
 			book.lesson_tabs[2 if i==18 else 1].pressed.emit()
 			expect(book.demo.player.guide.id==expected,"return to advanced")
 		else:

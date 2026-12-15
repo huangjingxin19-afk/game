@@ -46,7 +46,7 @@ paper = 0
 start = Vector2i(1, 1)
 direction = Vector2i(1, 0)
 prompt = "把青纸折到箭头上"
-result_note = "青纸走两格，橙纸跟着走一格"
+result_note = "橙纸被推了一格，两张纸没有重叠"
 hold = 2.6
 
 [resource]
@@ -54,7 +54,7 @@ script = ExtResource("data")
 id = "incoming"
 title = "接力推动"
 icon = ExtResource("icon")
-note = "青纸先走一格，碰到旁边的橙纸后，两张纸一起走完最后一格。"
-initial_prompt = "留意右侧的橙纸"
+note = "青纸先走一格，再推橙纸一起走一格，两张纸不会重叠。"
+initial_prompt = "这次推两格，留意橙纸"
 example = SubResource("example")
 steps = [SubResource("step1")]
