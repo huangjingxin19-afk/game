@@ -8,6 +8,12 @@ signal branch_selected(index: int)
 const BranchArt = preload("branch_art.gd")
 var branches := [-1,-1,-1,-1,-1,-1]
 var branch_cues := {}
+var branch_focus := preload("branch_focus.gd").new()
+
+func focus_unlock(labels: Dictionary) -> void:
+	locating = false
+	branch_focus.begin(self,labels)
+
 
 func announce_branches(number: int) -> void:
 	for i in BranchArt.ANCHORS.size():
@@ -83,6 +89,7 @@ func _ready() -> void:
 		markers.append(marker)
 		marker.pressed.connect(_choose.bind(i))
 		marker.focus_entered.connect(_focus.bind(i))
+	stage.add_child(branch_focus)
 	resized.connect(_resize_map)
 	_resize_map()
 	visibility_changed.connect(_sync_activity)
@@ -125,6 +132,7 @@ func notify(text: String) -> void:
 
 func set_progress(nodes: Array, current_id: String, animate := false, preserve := false) -> void:
 	locating = false
+	branch_focus.hide()
 	progress.refresh(CHAPTERS,nodes,current_id)
 	for i in points.size():
 		markers[i].configure(i,progress.slots[i],i == progress.active)
@@ -144,6 +152,7 @@ func _focus(i: int) -> void:
 		_place()
 
 func _locate() -> void:
+	branch_focus.hide()
 	sound_cue.emit(&"ui_locate")
 	camera.dragged = false
 	locate_start = camera.offset
@@ -187,7 +196,9 @@ func _resize_map() -> void:
 	stage.size = Vector2(WIDTH,maxf(1,view_height-header_end-footer_height))
 	locating = false
 	hud.hold(null)
+	branch_focus.hide()
 	camera.resize(view_height,header_end,footer_height)
+	camera.top = minf(camera.top,points[-1].y-camera.center)
 	_place()
 
 func _place() -> void:
@@ -243,12 +254,18 @@ func _pointer(id: int, pos: Vector2, pressed: bool, cancelled: bool) -> void:
 		hud.hold(null)
 		_place()
 		if cancelled or camera.dragged:
+			branch_focus.hide()
 			return
 		if button:
 			if _footer_at(pos) == button:
 				button.pressed.emit()
 			return
 		if Rect2(Vector2.ZERO,stage.size).has_point(pos):
+			if branch_focus.visible:
+				for i in branch_focus.labels_at:
+					if branch_focus.labels_at[i].has_point(pos):
+						branch_selected.emit(i)
+						return
 			for i in branches.size():
 				var center: Vector2 = markers[BranchArt.ANCHORS[i]-1].position+Vector2(15,15)+BranchArt.OFFSET[i]
 				if BranchArt.visible_at(self,center.y) and BranchArt.HIT.has_point(pos-center):
@@ -272,6 +289,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_pointer(MOUSE,(event.position-origin)/scale_factor,event.pressed,event.canceled)
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			branch_focus.hide()
 			locating = false
 			hud.delay = 0.35
 			camera.move_to(camera.offset + (-38 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 38))
@@ -283,6 +301,7 @@ func _gui_input(event: InputEvent) -> void:
 		if id == camera.pointer:
 			camera.motion(id,(event.position-origin)/scale_factor)
 			if camera.dragged:
+				branch_focus.hide()
 				locating = false
 				hud.hold(null)
 				hud.delay = 0.35
@@ -302,7 +321,9 @@ func _process(delta: float) -> void:
 	if not is_equal_approx(stage.size.y,available):
 		stage.size.y = available
 		_place()
-	if locating:
+	if branch_focus.visible:
+		branch_focus.advance(self,delta)
+	elif locating:
 		_move_home(delta)
 	if not progress.slots.is_empty():
 		hud.tick_icons(delta,motion_enabled,not markers[progress.active].visible)

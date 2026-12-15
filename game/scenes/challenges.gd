@@ -43,6 +43,14 @@ func unlock_note(number: int) -> String:
 		return "已解锁支线挑战 · %s、%s\n点击地图上的金星图标进入" % [pairs[i/2][0].title,pairs[i/2][1].title]
 	return "已解锁支线挑战 · %s\n点击地图上的金星图标进入" % pairs[i/2][i%2].title
 
+func focus_unlock(game, number: int) -> void:
+	var labels := {}
+	for i in Catalog.ANCHORS.size():
+		if Catalog.ANCHORS[i]==number:
+			labels[i] = pairs[i/2][i%2].title
+	game.pixel_nodes.level_map.announce_branches(number)
+	game.pixel_nodes.level_map.focus_unlock(labels)
+
 func locate(game, number: int) -> void:
 	var map = game.pixel_nodes.level_map
 	map.camera.locate(map.points[number-1])

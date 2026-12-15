@@ -555,11 +555,15 @@ func _show_result(new_completion := false) -> void:
 		challenges.result(self,new_completion)
 		return
 	var last := level_index == levels.size() - 1 and cleared == levels.size()
+	var unlock := challenges.unlock_note(level_index+1) if new_completion and map_unlock and not save_failed else ""
 	var actions := []
+	if not unlock.is_empty():
+		actions.append(["查看新支线", _leave_result])
 	if not last:
 		actions.append(["下一关", _next])
 	actions.append(["重玩", _restart])
-	actions.append(["返回选关", _leave_result])
+	if unlock.is_empty():
+		actions.append(["返回选关", _leave_result])
 	var forest_clear: bool = levels[level_index].chapter_id == "forest" and (level_index + 1 == levels.size() or levels[level_index+1].chapter_id != "forest")
 	_show_dialog("result", "全部关卡完成" if last else "关卡完成", "", actions)
 	PixelLayout.result_stats(pixel_nodes, session.history.size(), levels[level_index].minimum,
@@ -567,14 +571,8 @@ func _show_result(new_completion := false) -> void:
 	if last and not save_failed:
 		overlay_title.text = "主线全部通关！"
 		overlay_note.text = "三个章节的主线已全部完成！"
-	if new_completion and map_unlock and not save_failed:
-		var unlock := challenges.unlock_note(level_index + 1)
-		if not unlock.is_empty():
-			pixel_nodes.level_map.announce_branches(level_index + 1)
-			overlay_note.text = unlock
-			for button in overlay_actions.get_children():
-				if button.text.contains("返回选关"):
-					button.text = "查看支线挑战"
+	if not unlock.is_empty():
+		overlay_note.text = unlock
 	if new_completion:
 		if map_unlock and levels[level_index].id=="forest_001" and not save_failed:
 			overlay_title.text = "刚好盖满，成功啦！"
@@ -593,7 +591,7 @@ func _leave_result() -> void:
 		var focus_branch := map_unlock and challenges.current.is_empty() and not challenges.unlock_note(level_index+1).is_empty()
 		_show_levels()
 		if focus_branch:
-			challenges.locate(self,level_index+1)
+			challenges.focus_unlock(self,level_index+1)
 	else:
 		overlay_note.text = "保存失败，请重试。当前棋盘仍在。"
 		PixelLayout.mark_dialog_warning(pixel_nodes, true)
