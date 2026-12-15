@@ -730,7 +730,7 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			var cell := gesture.cell
 			var picked := gesture.paper
 			var tap := gesture.active and tap_possible and Time.get_ticks_msec()-touch_started < 400 and Vector2i(point.floor()) == cell
-			var accepted := gesture.release(index, point, bounds)
+			var accepted := gesture.release(index, point, _drag_bounds())
 			var result := candidate
 			if accepted and result.get("valid", false):
 				_play_fold(result)
@@ -758,16 +758,26 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 				_select_paper(layers[posmod(layers.find(picked)-1,layers.size())])
 			else:
 				_cancel(true)
-	elif pressed and not canceled and not session.won() and bounds.has_point(point):
+	elif pressed and not canceled and not session.won() and board.get_global_rect().has_point(position):
+		var start := Gesture.pick_cell(point, session.state, minf(0.20, 12.0 / board.tile()))
+		if not bounds.has_point(Vector2(start)):
+			return
 		get_viewport().set_input_as_handled()
-		var stack: Array = session.state.stacks.get(Vector2i(point.floor()), [])
+		var stack: Array = session.state.stacks.get(start, [])
 		if selection != Rules.AUTO and (stack.size() < 2 or selection not in stack):
 			_select_paper(Rules.AUTO)
-		tap_possible = true
+		tap_possible = start == Vector2i(point.floor())
 		touch_started = Time.get_ticks_msec()
-		if gesture.begin(index, point, session.state, selection):
+		if gesture.begin(index, point, session.state, selection, start):
 			_clear_obstruction()
 			_show_gesture()
+
+
+# Once a paper is captured, track the finger across the viewport in board units.
+func _drag_bounds() -> Rect2:
+	var screen := get_viewport().get_visible_rect()
+	var start := _board_point(screen.position)
+	return Rect2(start, _board_point(screen.end) - start)
 
 
 func _drag(index: int, position: Vector2, releasing := false) -> void:
@@ -778,7 +788,7 @@ func _drag(index: int, position: Vector2, releasing := false) -> void:
 	if point.distance_to(gesture.origin) > Gesture.RESET_DISTANCE:
 		tap_possible = false
 	var prior := gesture.direction
-	gesture.drag(index, point, Rect2(Vector2.ZERO, Vector2(session.state.size)))
+	gesture.drag(index, point, _drag_bounds())
 	if not gesture.active:
 		_cancel(true)
 		return

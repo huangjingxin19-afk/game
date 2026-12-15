@@ -18,7 +18,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	if "--audio-only" in OS.get_cmdline_user_args():
+	if "--gestures-only" in OS.get_cmdline_user_args():
+		_gesture_edges()
+		await _screen_drag_margin()
+		await _screen_cancel()
+		await _screen_turn()
+		await _layer_selection()
+	elif "--audio-only" in OS.get_cmdline_user_args():
 		await _audio_feedback()
 	elif "--demo" in OS.get_cmdline_user_args():
 		await _screen_routes([0, 3, 4], true)
@@ -33,6 +39,7 @@ func _run() -> void:
 		await _layer_selection()
 		await _screen_turn()
 		await _screen_cancel()
+		await _screen_drag_margin()
 		await _audio_feedback()
 		await _save_resume()
 		await _check_hints()
@@ -119,7 +126,10 @@ func _gesture_edges() -> void:
 	gesture.drag(1, start + Vector2.UP, bounds)
 	_expect(gesture.direction == Vector2i.UP, "Can choose again")
 	gesture.drag(1, Vector2(-0.01, 1), bounds)
-	_expect(not gesture.release(1, start + Vector2.UP, bounds), "Leaving board aborts gesture")
+	_expect(not gesture.release(1, start + Vector2.UP, bounds), "Leaving capture area aborts gesture")
+	var corner := Rules.new_state(Vector2i(3, 3), [Vector2i.RIGHT], [Vector2i.DOWN])
+	_expect(Gesture.pick_cell(Vector2(0.9, 0.9), corner, 0.2) == Vector2i.ZERO, "Ambiguous gap stays empty")
+	_expect(Gesture.pick_cell(Vector2(0.95, 0.85), corner, 0.2) == Vector2i.RIGHT, "Nearest edge wins")
 	gesture.begin(1, start, state, Rules.AUTO)
 	gesture.drag(1, start + Vector2.RIGHT, bounds)
 	gesture.cancel()
@@ -381,6 +391,11 @@ func _layer_selection() -> void:
 	_expect(game.gesture.paper == Rules.ORANGE, "Top sheet starts the drag")
 	_send_touch(point, false)
 	_expect(game.selection == Rules.CYAN and game.store.load_progress().paper == Rules.CYAN, "Tap selects and saves lower sheet")
+	var near_edge: Vector2 = point - Vector2.DOWN * game.board.tile() * 0.56
+	_send_touch(near_edge, true)
+	_expect(game.gesture.active and game.gesture.paper == Rules.CYAN, "Padding respects selected layer")
+	_send_touch(near_edge, false)
+	_expect(game.selection == Rules.CYAN, "Padding tap does not switch layers")
 	_send_touch(point, true)
 	_expect(game.gesture.paper == Rules.CYAN, "Next drag uses lower sheet")
 	_send_touch(point, false, true)
@@ -451,6 +466,46 @@ func _screen_turn() -> void:
 	_expect(game.session.history.size() == 1 and _key(game.session.state) == expected,
 		"Release accounts for a final turn without a preceding drag event")
 	game.queue_free()
+	await process_frame
+	_remove_save(path)
+
+
+func _screen_drag_margin() -> void:
+	var previous_size := root.size
+	root.size = Vector2i(430, 820)
+	await process_frame
+	var path := _test_save_path()
+	var game = _test_game(path)
+	game._start_or_continue()
+	await process_frame
+	await process_frame
+	var tile: float = game.board.tile()
+	var origin: Vector2 = game.board.get_global_transform_with_canvas() * game.board.board_rect().position
+	var center := origin + Vector2(1.5, 1.5) * tile
+	var outside := origin + Vector2(4.15, 1.5) * tile
+	var edge := origin + Vector2(-0.08, 1.5) * tile
+	_send_touch(edge, true)
+	_expect(game.gesture.active and game.gesture.cell == Vector2i(0, 1), "Press just outside board captures edge")
+	_send_touch(edge, false, true)
+	_send_touch(origin + Vector2(1.5, 0.5) * tile, true)
+	_expect(not game.gesture.active, "Empty space does not start a fold")
+	_send_touch(center, false)
+	_send_touch(center, true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = game.hint_button.get_global_rect().get_center()
+	root.push_input(drag, true)
+	_expect(game.gesture.active and game.gesture.direction == Vector2i.DOWN, "Dragging over controls stays captured")
+	drag.position = outside
+	root.push_input(drag, true)
+	_expect(game.gesture.active and game.candidate.get("valid", false), "Preview survives leaving board")
+	_send_touch(center, false)
+	_expect(game.session.history.is_empty() and game.candidate.is_empty(), "Return cancels after crossing edge")
+	_send_touch(origin + Vector2(1.5, 0.92) * tile, true)
+	_send_touch(outside, false)
+	_expect(game.session.history.size() == 1 and game.session.won(), "Near-paper swipe released outside folds once")
+	game.queue_free()
+	root.size = previous_size
 	await process_frame
 	_remove_save(path)
 

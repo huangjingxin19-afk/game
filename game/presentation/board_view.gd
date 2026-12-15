@@ -26,9 +26,7 @@ const EDGE_DIRECTIONS := [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.D
 const GOAL_TEX = [preload("res://assets/board_pixel/goal_cyan.png"), preload("res://assets/board_pixel/goal_orange.png")]
 const GOAL_FILL = [preload("res://assets/board_pixel/goal_fill_cyan.png"), preload("res://assets/board_pixel/goal_fill_orange.png")]
 const GOAL_OVER = [preload("res://assets/board_pixel/goal_on_paper_cyan.png"), preload("res://assets/board_pixel/goal_on_paper_orange.png")]
-const DUAL_TEX = preload("res://assets/board_pixel/goal_dual.png")
 const DUAL_FILL = preload("res://assets/board_pixel/goal_fill_dual.png")
-const DUAL_OVER = preload("res://assets/board_pixel/goal_dual_on_paper.png")
 const GHOST_TEX = [preload("res://assets/board_pixel/ghost_cyan.png"), preload("res://assets/board_pixel/ghost_orange.png")]
 const CUTTER_TEX = preload("res://assets/board_pixel/cutter.png")
 const ThemeCutter = preload("res://presentation/theme_cutter.gd")
@@ -36,7 +34,6 @@ const CUT_HIT_TEX = preload("res://assets/board_pixel/cut_hit.png")
 const FRAME_TEX = preload("res://assets/board_pixel/board_frame.png")
 const SELECT_TEX = preload("res://assets/board_pixel/selected.png")
 const HINT_TEX = preload("res://assets/board_pixel/hint.png")
-const LAYER_TEX = [preload("res://assets/board_pixel/layer_cyan.png"), preload("res://assets/board_pixel/layer_orange.png")]
 const PushMotion = preload("res://presentation/blower/push_motion.gd")
 var push: PushMotion
 var rotor := preload("res://presentation/turntable_art.gd").new()
@@ -237,8 +234,6 @@ func _draw() -> void:
 			marker.position.y -= roundf(layer_lift)
 			draw_rect(marker, Color("#fff9e4"), false, 5)
 			draw_rect(marker, PAPER[chosen_layer], false, 3)
-			draw_rect(Rect2(marker.position,Vector2(13,13)),PAPER[chosen_layer])
-			draw_rect(Rect2(marker.position+Vector2(2,2),Vector2(9,9)),PALE[chosen_layer])
 	if not pending_fold.is_empty():
 		_draw_landing_preview(pending_fold)
 	if lifting:
@@ -267,6 +262,15 @@ func _draw() -> void:
 			scissors.Crab.forecast(self,predicted.steps.back().bites)
 	layers.obstacles(self)
 	vine.draw(self)
+	# Plates cover the sheet surface. Restore the corner cues above them.
+	for plate in state.get("plates", []):
+		var cell: Vector2i = plate.cell
+		var ids := _goal_ids(cell)
+		if not ids.is_empty():
+			_goal_symbols(_marker_rect(cell), ids)
+		var stack: Array = stacks.get(cell, [])
+		if stack.size() > 1:
+			_layer_tabs(cell, stack)
 	obstruction.draw(self)
 
 
@@ -471,48 +475,93 @@ func _draw_goals(stacks: Dictionary, entry: Vector2i) -> void:
 	# Keep lower-layer identity above the goal overlay, at the lower right.
 	for cell: Vector2i in stacks:
 		var stack: Array = stacks[cell]
-		if stack.size() > 2 or (stack.size() == 2 and stack.front() >= 2):
-			var box := _marker_rect(cell)
-			var unit := roundf(tile()*0.18)
-			for j in stack.size()-1:
-				var tag := Rect2(box.end-Vector2(4+unit*(j+1),4+unit),Vector2.ONE*unit)
-				draw_rect(tag.grow(1),INK)
-				draw_rect(tag,PALE[stack[j]])
-		elif stack.size() == 2:
-			var r := _marker_rect(cell)
-			var t := minf(r.size.x, r.size.y)
-			var tab := Rect2(r.end - Vector2(t * 0.42, t * 0.38), Vector2(t * 0.38, t * 0.34))
-			draw_texture_rect_region(LAYER_TEX[int(stack.front())], tab, Rect2(0, 0, 9, 8))
+		if stack.size() > 1:
+			_layer_tabs(cell, stack)
+
+
+# Expose a strip of each buried sheet in physical order, bottom sheet lowest.
+func _layer_tabs(cell: Vector2i, stack: Array) -> void:
+	var box := _marker_rect(cell)
+	var t := minf(box.size.x, box.size.y)
+	var rim := maxf(1, roundf(t / 32.0))
+	var end := (box.end - Vector2.ONE * rim).round()
+	var count := stack.size() - 1
+	var width := roundf(t * (0.46 if count == 1 else 0.56))
+	# Stepped crease with a pale lip. Draw the bottom sheet last so it stays visible.
+	for i in range(count - 1, -1, -1):
+		var id: int = stack[i]
+		var span := roundf(width * (i + 1) / count)
+		var steps := maxi(3, roundi(span / maxf(2, t / 16)))
+		var strips: Array[Rect2] = []
+		for j in steps:
+			var x := roundf(span * j / steps)
+			var next := roundf(span * (j + 1) / steps)
+			var pos := end - Vector2(span - x, next)
+			var strip := Rect2(pos, Vector2(next - x, next))
+			draw_rect(strip.grow(rim), INK)
+			strips.append(strip)
+		for strip in strips:
+			draw_rect(strip, PALE[id])
+			draw_rect(Rect2(strip.position, Vector2(strip.size.x, rim)), Color("#fff9e4"))
+		draw_rect(Rect2(end - Vector2(span, rim), Vector2(span, rim)), PAPER[id])
+
+
+func _goal_ids(cell: Vector2i) -> Array[int]:
+	var ids: Array[int] = []
+	for id in goals.size():
+		if cell in goals[id]:
+			ids.append(id)
+	return ids
+
+
+# Same circle and diamond as the basic lesson, plus distinct violet and gold shapes.
+const GLYPHS := [
+	["01110","11011","10001","11011","01110"],
+	["00100","01110","11011","01110","00100"],
+	["00100","00100","11111","00100","00100"],
+	["11111","10001","10001","10001","11111"],
+]
+
+
+func _goal_symbols(box: Rect2, ids: Array[int]) -> void:
+	var size := floorf(minf(minf(box.size.x, box.size.y) * 0.31, (box.size.x - 4) / ids.size()))
+	var pos := box.position.round() + Vector2(2, 2)
+	for id in ids:
+		draw_rect(Rect2(pos, Vector2.ONE * size), Color("#fff9e4"))
+		var rows: Array = GLYPHS[id]
+		var unit := size / 7.0
+		for y in 5:
+			for x in 5:
+				if rows[y][x] == "1":
+					var p := (Vector2(x+1, y+1) * unit).round()
+					var q := (Vector2(x+2, y+2) * unit).round()
+					draw_rect(Rect2(pos + p, q - p), PAPER[id])
+		pos.x += size
 
 
 func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2()) -> void:
-	var cyan: bool = goals[0].has(cell)
-	var orange: bool = goals[1].has(cell)
-	for id in range(2,goals.size()):
-		if cell not in goals[id]:
-			continue
-		var box := _marker_rect(cell).grow(-3)
-		var ink: Color = PAPER[id]
-		if not covered:
-			draw_rect(box,Color(PALE[id],0.42))
-		for side in 4:
-			var a := box.get_center()+Vector2(-1,-1).rotated(side*PI/2)*box.size/2
-			var b := box.get_center()+Vector2(1,-1).rotated(side*PI/2)*box.size/2
-			draw_dashed_line(a.round(),b.round(),ink,3,box.size.x/7)
-		var m := box.position+Vector2(8,8) if covered else box.get_center()
-		var u := roundf(tile()/13)
-		draw_rect(Rect2(m-Vector2(2,1)*u,Vector2(4,2)*u),ink)
-		draw_rect(Rect2(m-Vector2(1,2)*u,Vector2(2,4)*u),ink)
-		draw_rect(Rect2(m-Vector2.ONE*u,Vector2.ONE*u*2),Color("fff5dc"))
-	if not cyan and not orange:
+	var ids := _goal_ids(cell)
+	if ids.is_empty():
 		return
-	var texture: Texture2D
-	if cyan and orange:
-		texture = DUAL_OVER if covered else DUAL_TEX
-	else:
-		var id := 0 if cyan else 1
-		texture = GOAL_OVER[id] if covered else GOAL_TEX[id]
 	var rect := _marker_rect(cell)
+	if ids.size() > 1 or ids[0] >= 2:
+		var box := rect.grow(-3)
+		if not covered and ids.size() == 1:
+			draw_rect(box, Color(PALE[ids[0]], 0.42))
+		var thickness := maxf(2, roundf(minf(rect.size.x, rect.size.y) * 0.065))
+		for side in 4:
+			var vertical := side % 2 == 0
+			var edge := _paper_edge(box, side, thickness)
+			var step := edge.size / (Vector2(1, 3) if vertical else Vector2(3, 1))
+			for j in 3:
+				var offset := Vector2(0, step.y) if vertical else Vector2(step.x, 0)
+				var dash := Rect2((edge.position + offset * j).round(), (step - offset * 0.21).round())
+				if not dash.intersects(avoid):
+					draw_rect(dash, PAPER[ids[(side + j) % ids.size()]])
+		if not rect.intersects(avoid) or avoid.position.y > rect.position.y + rect.size.y * 0.36:
+			_goal_symbols(rect, ids)
+		return
+	var texture: Texture2D = GOAL_OVER[ids[0]] if covered else GOAL_TEX[ids[0]]
 	var blocked := rect.intersection(avoid)
 	if not blocked.has_area():
 		draw_texture_rect(texture, rect, false)

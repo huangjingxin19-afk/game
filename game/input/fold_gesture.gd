@@ -14,10 +14,31 @@ var paper := Rules.AUTO
 var direction := Vector2i.ZERO
 
 
-func begin(index: int, point: Vector2, state: Dictionary, mode: int) -> bool:
+# Only expand into empty space. Equidistant corners must not pick an arbitrary paper.
+static func pick_cell(point: Vector2, state: Dictionary, margin: float) -> Vector2i:
+	var exact := Vector2i(point.floor())
+	if state.stacks.has(exact):
+		return exact
+	var best := exact
+	var nearest := INF
+	for at: Vector2i in state.stacks:
+		var corner := Vector2(at)
+		var distance := point.distance_to(point.clamp(corner, corner + Vector2.ONE))
+		if distance > margin:
+			continue
+		if is_equal_approx(distance, nearest):
+			best = exact
+		elif distance < nearest:
+			best = at
+			nearest = distance
+	return best
+
+
+func begin(index: int, point: Vector2, state: Dictionary, mode: int, start := Rules.NONE) -> bool:
 	if active:
 		return false
-	var start := Vector2i(point.floor())
+	if start == Rules.NONE:
+		start = Vector2i(point.floor())
 	var hit := Rules.paper_at(state, start, mode)
 	if hit == Rules.AUTO:
 		return false
