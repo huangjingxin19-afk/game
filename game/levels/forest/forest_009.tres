@@ -20,7 +20,7 @@ target = Array[Vector2i]([Vector2i(1, 2), Vector2i(2, 2), Vector2i(2, 3)])
 script = ExtResource("sheet")
 id = &"maple"
 color = 1
-cells = Array[Vector2i]([Vector2i(6, 2), Vector2i(5, 2), Vector2i(4, 2)])
+cells = Array[Vector2i]([Vector2i(6, 2), Vector2i(5, 2), Vector2i(4, 2), Vector2i(6, 3)])
 required = true
 target = Array[Vector2i]([Vector2i(3, 2), Vector2i(4, 2)])
 
@@ -35,8 +35,8 @@ target = Array[Vector2i]([])
 [sub_resource type="Resource" id="wall"]
 script = ExtResource("wall")
 id = &"wall"
-start = Vector2i(4, 2)
-end = Vector2i(5, 2)
+start = Vector2i(5, 3)
+end = Vector2i(5, 4)
 
 [sub_resource type="Resource" id="gate"]
 script = ExtResource("gate")
@@ -60,8 +60,9 @@ script = ExtResource("base")
 id = "forest_009"
 title = "树根之间"
 difficulty = "困难"
-minimum = 4
-hint = "向左剪短青纸，黄纸打开通路，把两片树叶拼在一起。"
+layout_revision = 2
+minimum = 5
+hint = "让黄纸开路，青纸修剪突出的一角，橙纸再从树根旁通过。"
 board_size = Vector2i(7, 6)
 holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(6, 0), Vector2i(0, 1), Vector2i(0, 5), Vector2i(1, 5), Vector2i(5, 5), Vector2i(6, 5), Vector2i(6, 4)])
 sheets = Array[ExtResource("sheet")]([SubResource("jade"), SubResource("maple"), SubResource("sun")])

@@ -9,9 +9,9 @@
 script = ExtResource("sheet")
 id = &"jade"
 color = 0
-cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)])
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(2, 3), Vector2i(2, 4)])
 required = true
-target = Array[Vector2i]([Vector2i(2, 2), Vector2i(3, 2)])
+target = Array[Vector2i]([Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 4), Vector2i(4, 2)])
 
 [sub_resource type="Resource" id="wall"]
 script = ExtResource("wall")
@@ -24,8 +24,9 @@ script = ExtResource("base")
 id = "forest_004"
 title = "倒下的树木"
 difficulty = "普通"
-minimum = 2
-hint = "把上面的枝叶收下来，再向右折。"
+layout_revision = 2
+minimum = 3
+hint = "从倒木下方通过时，别把朝下的长枝折短了。"
 board_size = Vector2i(5, 5)
 holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(4, 0), Vector2i(0, 4), Vector2i(4, 4)])
 sheets = Array[ExtResource("sheet")]([SubResource("jade")])

@@ -105,7 +105,7 @@ func record() -> void:
 	game.coach.elapsed=5.1
 	await checkpoint("idle")
 	await process_frame
-	expect(game.modal=="" and game.coach.pointing,"delayed nudge")
+	expect(game.modal=="" and not game.coach.pointing and not game.coach.visible,"second puzzle stays independent")
 	game.completed_ids[game.levels[1].id]=true
 	game._open_level(2)
 	await checkpoint("cyan")
@@ -248,14 +248,18 @@ func run() -> void:
 	expect(not Player.new().prepare(invalid),"invalid step rejected")
 	var multi = sample.duplicate(true)
 	multi.example = preload("res://levels/forest/forest_002.tres")
-	multi.steps[0].start = Vector2i(2,2)
+	multi.steps[0].start = Vector2i(4,1)
 	multi.steps[0].direction = Vector2i.LEFT
 	var next = multi.steps[0].duplicate()
-	next.start = Vector2i(1,0)
+	next.start = Vector2i(0,1)
 	next.direction = Vector2i.DOWN
 	multi.steps.append(next)
+	var finish = next.duplicate()
+	finish.start = Vector2i(0,2)
+	finish.direction = Vector2i.RIGHT
+	multi.steps.append(finish)
 	var sequence := Player.new()
-	expect(sequence.prepare(multi) and sequence.clips.size()==2 and sequence.clips[1].fold.clear,"multi-step example")
+	expect(sequence.prepare(multi) and sequence.clips.size()==3 and sequence.clips[2].fold.clear,"multi-step example")
 	await cleanup()
 	await spawn()
 	game._start_or_continue()

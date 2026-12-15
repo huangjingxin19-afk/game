@@ -69,6 +69,10 @@ func run() -> void:
 	gesture(Vector2i(1,1),Vector2i.ZERO)
 	expect(cues==[&"paper_layer"],"manual layer selection only")
 	await open(7)
+	gesture(Vector2i(1,3),Vector2i.DOWN)
+	while game.animating:
+		await process_frame
+	cues.clear()
 	var origin: Vector2 = game.board.get_global_transform_with_canvas() * game.board._center(Vector2i(2,4))
 	var lifted: Vector2 = game.board.get_global_transform_with_canvas() * (game.board._center(Vector2i(2,4)) + Vector2.RIGHT * game.board.tile() * 0.6)
 	game._touch(0,origin,true,false)
@@ -76,7 +80,7 @@ func run() -> void:
 	game._drag(0,lifted)
 	game._drag(0,origin)
 	game._touch(0,origin,false,false)
-	expect(cues == [&"paper_drag",&"paper_rebound"] and game.session.history.is_empty(),"one drag, return without fold")
+	expect(cues == [&"paper_drag",&"paper_rebound"] and game.session.history.size() == 1,"cancelled drag preserves setup fold")
 	cues.clear()
 	var test_fold := {"transfer_from": Vector2i(-1,-1), "moves":[{"from":Vector2i.ZERO,"final":Vector2i.RIGHT}],
 		"landed":{"stacks":{Vector2i.RIGHT:[0,1]}}}
@@ -106,9 +110,12 @@ func run() -> void:
 		await process_frame
 	expect(cues==[&"paper_drag",&"paper_lift",&"paper_crease"],"no closing sound on release")
 	cues.clear()
-	for i in 3:
+	for i in 4:
 		game._undo()
-	expect(cues==[&"paper_undo",&"paper_undo"],"only successful undo")
+	expect(cues==[&"paper_undo",&"paper_undo",&"paper_undo"],"only successful undo")
+	gesture(Vector2i(1,3),Vector2i.DOWN)
+	while game.animating:
+		await process_frame
 	cues.clear()
 	gesture(Vector2i(2,4),Vector2i.RIGHT)
 	while game.animating and game.board.vine.active.is_empty():
@@ -119,7 +126,11 @@ func run() -> void:
 	for theme in ["forest","default","ocean","sky"]:
 		game.levels[5].art = load("res://themes/"+theme+".tres")
 		await open(5)
-		gesture(Vector2i(1,1),Vector2i.RIGHT)
+		gesture(Vector2i(0,2),Vector2i.UP)
+		while game.animating:
+			await process_frame
+		cues.clear()
+		gesture(Vector2i(1,0),Vector2i.RIGHT)
 		while game.animating:
 			await process_frame
 		var expected := StringName("cut_"+("forest" if theme=="default" else theme))

@@ -586,6 +586,7 @@ func _check_hints() -> void:
 	var game = _test_game(path)
 	game._start_or_continue()
 	await process_frame
+	await process_frame
 	var saved := FileAccess.get_file_as_string(path)
 	var opening := _key(game.session.state)
 	_click_button(game.hint_button)
@@ -600,14 +601,14 @@ func _check_hints() -> void:
 
 	_clear_first(game,1)
 	game._open_level(1)
-	var step := [0,3,3,Vector2i.LEFT]
+	var step := [0,2,5,Vector2i.LEFT]
 	var fold: Dictionary = game.session.preview(step[0], _at(step[1], step[2]), step[3])
 	fold.paper = step[0]
 	fold.direction = step[3]
 	await game._play_fold(fold)
 	_expect(game.hint_result.is_empty(), "A fold clears the previous hint")
 	_click_button(game.hint_button)
-	_expect(game.hint_result.get("remaining") == 1 and game.hint_stage == 1
+	_expect(game.hint_result.get("remaining") == 2 and game.hint_stage == 1
 		and game.session.preview(game.hint_result.paper, game.hint_result.cell, game.hint_result.direction).valid,
 		"Hint follows the player's alternative board")
 	game._pause()
@@ -669,6 +670,7 @@ func _test_game(path: String) -> Control:
 	var game = Game.instantiate()
 	game.store = Store.new(game.levels, path)
 	root.add_child(game)
+	game.pixel_nodes.level_map.skip_intro()
 	# The route suite exercises returning players. tutorial_check.gd covers first launch.
 	for id in game.tutorials.guides:
 		game.tutorials.read_ids[id] = true

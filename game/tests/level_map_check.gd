@@ -168,7 +168,7 @@ func run() -> void:
 		click(route.markers[1].get_global_rect().get_center())
 		expect(game.level_index == 1 and game.game_page.visible,"open by mouse")
 		await process_frame
-		expect(game.board.board_rect().size.x <= (game.board.size.x-16)*0.801, "second board cell cap")
+		expect(game.board.state.size.x == 5 and game.board.tile() <= (game.board.size.x-16)/5.0+0.01, "second board fits five columns")
 		for i in range(1,10):
 			if game.modal == "tutorial":
 				game.tutorials.close()

@@ -8,15 +8,15 @@
 script = ExtResource("sheet")
 id = &"jade"
 color = 0
-cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)])
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)])
 required = true
-target = Array[Vector2i]([Vector2i(1, 1), Vector2i(1, 2)])
+target = Array[Vector2i]([Vector2i(2, 1), Vector2i(3, 1), Vector2i(2, 2)])
 
 [sub_resource type="Resource" id="maple"]
 script = ExtResource("sheet")
 id = &"maple"
 color = 1
-cells = Array[Vector2i]([Vector2i(4, 2), Vector2i(3, 2), Vector2i(3, 1)])
+cells = Array[Vector2i]([Vector2i(5, 1), Vector2i(4, 1), Vector2i(3, 1), Vector2i(3, 2)])
 required = true
 target = Array[Vector2i]([Vector2i(3, 1), Vector2i(3, 2)])
 
@@ -25,9 +25,10 @@ script = ExtResource("base")
 id = "forest_003"
 title = "两片树叶"
 difficulty = "简单"
-minimum = 2
-hint = "把两侧的叶尖向内折，先折哪一片都可以。"
-board_size = Vector2i(5, 4)
+layout_revision = 2
+minimum = 4
+hint = "中间的目标格需要青纸和橙纸一起盖住。"
+board_size = Vector2i(6, 4)
 holes = Array[Vector2i]([])
 sheets = Array[ExtResource("sheet")]([SubResource("jade"), SubResource("maple")])
 devices = Array[ExtResource("dev")]([])

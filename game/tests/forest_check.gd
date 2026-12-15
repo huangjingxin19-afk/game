@@ -7,6 +7,7 @@ const Hints = preload("res://board/hint_table.gd")
 const Store = preload("res://board/progress_store.gd")
 const Session = preload("res://board/session.gd")
 var failures := 0
+var shortest := {}
 
 func expect(ok: bool, message: String) -> void:
 	if not ok:
@@ -44,6 +45,7 @@ func inspect_layout(level: Dictionary, mode: String) -> int:
 		for e in solver._incoming.get(target,[]):
 			if entries[e.source][0] == entries[target][0]+1:
 				paths[e.source] = paths.get(e.source,0)+paths[target]
+	shortest[mode] = paths.get(key,0)
 	print(level.id," ",mode," min=",n," shortest=",paths.get(key,0)," solvable=",entries.size(),"/",solver._boards.size())
 	return n
 
@@ -57,6 +59,7 @@ func plate_checks(levels: Array) -> void:
 	var key := Hints.state_key(s.state)
 	var locked := s.preview(0,Vector2i(1,2),Vector2i.RIGHT)
 	expect(not locked.valid and locked.reason=="wall","closed log blocks")
+	expect(s.commit(s.preview(3,Vector2i(1,3),Vector2i.DOWN)) and not s.state.plates[0].open,"align yellow before opening")
 	var unlock := s.preview(3,Vector2i(2,4),Vector2i.RIGHT)
 	expect(unlock.steps.back().kind=="vine" and not s.state.plates[0].open,"preview isolation")
 	expect(s.commit(unlock) and s.state.plates[0].open,"plate pressed")
@@ -69,10 +72,16 @@ func plate_checks(levels: Array) -> void:
 	expect(store.save_progress(completed,7,3,s)==OK,"save yellow")
 	var loaded := store.load_progress()
 	expect(loaded.paper==3 and loaded.session.state==s.state,"replay plate")
-	expect(s.undo() and s.undo() and Hints.state_key(s.state)==key,"undo restores gate")
+	expect(s.undo() and s.undo() and s.undo() and Hints.state_key(s.state)==key,"undo restores gate")
 	s.restart()
 	expect(not s.state.plates[0].open,"restart")
 	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_string(JSON.stringify({"current_level_id":"forest_008","version":6,"completed_levels":completed.keys(),"layout_revision":1,"moves":[[3,2,4,1,0]],"paper":3,"read_guides":["vine"]}))
+	file.close()
+	loaded = store.load_progress()
+	expect(loaded.layout_reset and loaded.level==7 and loaded.session.history.is_empty()
+		and loaded.completed==completed and loaded.read_guides.has("vine"),"reset only the outdated board")
+	file = FileAccess.open(path,FileAccess.WRITE)
 	file.store_string(JSON.stringify({"current_level_id":"level_004","version":6,"completed_levels":["level_001"],"layout_revision":1,"moves":[],"paper":-1}))
 	file.close()
 	loaded = store.load_progress()
@@ -99,12 +108,15 @@ func _initialize() -> void:
 			expect(inspect_layout(level,"locked")==-1,level.id+" gate bypass")
 		if i==3:
 			inspect_layout(level,"open")
+			expect(shortest.open > shortest.main,"log limits routes")
 		if i==4:
 			inspect_layout(level,"bridge")
+			expect(shortest.bridge > shortest.main,"bridge limits routes")
 		if i==8:
 			var alternative := level.duplicate(true)
-			alternative.state.wall_edges.erase(Vector4i(4,2,5,2))
+			alternative.state.wall_edges.erase(Vector4i(5,3,5,4))
 			inspect_layout(alternative,"without fixed wall")
+			expect(shortest["without fixed wall"] > shortest.main,"fixed wall limits routes")
 		var s := Session.new(level)
 		for j in level.minimum:
 			var h := hints.suggest(i,s.state,s.history)

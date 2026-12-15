@@ -90,9 +90,7 @@ func _process(delta: float) -> void:
 			else:
 				_point()
 		1:
-			if elapsed>=5.0:
-				_point()
-			elif not touched and elapsed<3.3 and history_size==0:
+			if not touched and elapsed<3.3 and history_size==0:
 				_say("换个起点，折痕也会变")
 			else:
 				hide()
