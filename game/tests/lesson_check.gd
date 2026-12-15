@@ -118,11 +118,18 @@ func run() -> void:
 	manager.close()
 	game.completed_ids[game.levels[6].id] = true
 	game._open_level(7)
-	expect(game.modal=="tutorial" and manager.card.note.text.begins_with("带叶子的黄纸"),"helper before plate")
+	expect(game.modal=="tutorial" and manager.queue.size()==1 and manager.card.demo.player.guide.id=="vine","one plate lesson")
+	expect(manager.card.note.text.contains("没有目标格") and not manager.card.note.text.contains("黄纸"),"explain optional targets without naming a color")
+	await snap("helper-intro")
 	manager.close()
+	await process_frame
+	await snap("helper-board")
 	expect(book.index.advanced("wheel").is_empty(),"unseen technique stays locked")
 	for l in game.levels:
 		book.index.visit(l.id)
+		if not l.state.get("helpers",{}).is_empty():
+			book.index.focus_level(l,l.state)
+			expect("辅助纸" not in book.index.relevant,l.id+" no automatic helper hint")
 		game.completed_ids[l.id] = true
 		expect(not manager.available(l,true).is_empty(),l.id+" review")
 	for i in [15,16,23]:

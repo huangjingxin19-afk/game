@@ -166,8 +166,6 @@ func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> v
 		relevant.push_front("云隙星门" if s.portal_owner==-2 else "随行星门")
 	if s.cutter.x>=0:
 		relevant.append("裁剪")
-	if not s.get("helpers",{}).is_empty():
-		relevant.append("辅助纸")
 	if level.id=="forest_002":
 		_prioritize("折纸")
 	elif level.id=="forest_003":

@@ -51,7 +51,7 @@ script = ExtResource("tutorial_step")
 paper = 2
 start = Vector2i(1, 2)
 direction = Vector2i(1, 0)
-prompt = "把紫纸折到年轮压板上"
+prompt = "折一张纸，压下年轮"
 result_note = "压板沉下，通路打开了"
 hold = 1.6
 
@@ -60,8 +60,8 @@ script = ExtResource("tutorial_step")
 paper = 0
 start = Vector2i(1, 0)
 direction = Vector2i(1, 0)
-prompt = "让青纸穿过打开的路"
-result_note = "青纸到位就能过关"
+prompt = "把纸折到同色目标格上"
+result_note = "有目标格的纸都到位，就过关了"
 hold = 1.6
 
 [resource]
@@ -69,7 +69,7 @@ script = ExtResource("data")
 id = "helper"
 title = "辅助纸"
 icon = ExtResource("icon")
-note = "小叶子表示这张纸不用归位。所有纸都能压下年轮压板。"
-initial_prompt = "找到带叶子的紫纸"
+note = "有些纸没有对应的目标格，能帮其他纸开路。\n过关时，它们可以留在任意位置。"
+initial_prompt = "看看哪些颜色有目标格"
 example = SubResource("example")
 steps = [SubResource("step0"), SubResource("step1")]

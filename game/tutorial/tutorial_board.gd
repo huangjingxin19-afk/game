@@ -164,8 +164,6 @@ func _draw() -> void:
 		for cell in [state.entry,state.exit]:
 			var focus := _cell_rect(cell,3)
 			draw_rect(focus,Color(1,0.87,0.48,0.4+pulse*0.5),false,2)
-	if player.guide.id in ["vine","helper"] and player.elapsed < Step.PRESS:
-		draw_rect(_cell_rect(player.clips[0].step.start,2),Color(1,0.96,0.62,glow),false,3)
 	if pointer_time < 0:
 		return
 	var start := _center(pointer_at)

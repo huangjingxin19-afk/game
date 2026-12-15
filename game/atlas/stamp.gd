@@ -80,8 +80,7 @@ func _draw() -> void:
 		"vine":
 			vine._draw_plate(self,c,0)
 		"helper":
-			_sheet(c,Color("efcf79"))
-			vine.leaf(self,c,3,Color("91652e"))
+			_sheet(c,Color("e8dabc"))
 		"bridge":
 			for x in [-1,0,1]:
 				for y in [-1,0,1]:

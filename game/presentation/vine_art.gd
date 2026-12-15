@@ -21,14 +21,6 @@ func depth(state: Dictionary, edge: Vector4i) -> float:
 	return 0.0
 
 
-func leaf(board, p: Vector2, u: float, color: Color) -> void:
-	for row in 6:
-		var x: int = [2,0,-1,-2,-2,-1][row]
-		var w: int = [2,4,5,5,4,2][row]
-		board.draw_rect(Rect2((p+Vector2(x,row-3)*u).round(),Vector2(w*u,u)),color)
-	board.draw_line(p+Vector2(-2,3)*u,p+Vector2(1,0)*u,INK,u)
-
-
 func draw(board: Control) -> void:
 	var s: Dictionary = board.state
 	if not s.has("plates"):
@@ -56,7 +48,7 @@ func draw(board: Control) -> void:
 		_draw_plate(board,p,press)
 
 
-# The same cross-section marks the switch and its gate. Leaves only mark helper sheets.
+# The same cross-section marks the switch and its gate.
 const RINGS := [
 	"....######....",
 	"..##++++++##..",

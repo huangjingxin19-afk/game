@@ -412,7 +412,6 @@ func _draw_goal_fills(stacks: Dictionary) -> void:
 
 func _draw_papers(stacks: Dictionary) -> void:
 	var bounds := board_rect()
-	var helpers := {}
 	for cell: Vector2i in stacks:
 		var rect := _cell_rect(cell)
 		# Paint the shadow before any paper so it only shows outside the footprint.
@@ -424,9 +423,6 @@ func _draw_papers(stacks: Dictionary) -> void:
 		var id := _top_at(stacks, cell)
 		var rect := _cell_rect(cell)
 		draw_texture_rect(_paper_texture(id, cell), rect, false)
-		if id in state.get("helpers",{}) and id not in helpers:
-			helpers[id] = true
-			vine.leaf(self,rect.get_center().round(),maxf(1,roundf(tile()/28)),Color("af813c"))
 		var seam: Color = PAPER[id].lerp(PALE[id], 0.82)
 		if _top_at(stacks, cell + Vector2i.RIGHT) == id:
 			draw_dashed_line(Vector2(rect.end.x - 0.5, rect.position.y), rect.end - Vector2(0.5, 0),
