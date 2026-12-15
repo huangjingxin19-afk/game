@@ -276,6 +276,14 @@ func _game_flow() -> void:
 
 
 func _devices() -> void:
+	# Overlapping an endpoint of an old partial cut cannot close that cut.
+	var flap := [Vector2i(0,1), Vector2i(1,1), Vector2i(2,1), Vector2i(1,2), Vector2i(2,2)]
+	var slit := Links.configure(Rules.new_state(Vector2i(4,4),flap,[]),Vector2i(2,1),Vector2i.DOWN,0)
+	slit = Links.sever(slit,Links.segment(slit,Vector2i(2,1)))
+	var folded := Rules.resolve_fold(slit,0,Vector2i(0,1),Vector2i.RIGHT)
+	expect(folded.valid and pieces(folded.state)==1 and not folded.state.links[0].has(Vector4i(1,1,2,1)),
+		"fold over existing slit keeps the missing bond")
+
 	var a := Vector2i(1,2)
 	var b := Vector2i(2,2)
 	var c := Vector2i(3,2)

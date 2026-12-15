@@ -94,23 +94,72 @@ func check_devices(level: Dictionary) -> void:
 		expect(not entries.has(Hints.state_key(state)),level.id+" requires "+device)
 
 
+
+# Include off-solution states. A fresh gap on this board must coincide with a bite.
+func check_all_tide_cuts(initial: Dictionary) -> void:
+	var queue := [initial]
+	var seen := {Hints.state_key(initial):true}
+	var i := 0
+	while i < queue.size():
+		var state: Dictionary = queue[i]
+		i += 1
+		for cell in state.stacks:
+			for direction in Rules.DIRECTIONS:
+				var fold := Rules.resolve_fold(state,0,cell,direction)
+				if not fold.valid:
+					continue
+				var key := Hints.state_key(fold.state)
+				if not seen.has(key):
+					seen[key] = true
+					queue.append(fold.state)
+				if fold.cut_count == 0:
+					continue
+				var cut: Dictionary = fold.steps.back()
+				var bites := {}
+				for bite in cut.bites:
+					bites[bite.bond] = true
+				for a in cut.state.stacks:
+					for d in [Vector2i.RIGHT,Vector2i.DOWN]:
+						var b: Vector2i = a+d
+						var bond := Rules.Paper.edge(a,b)
+						if cut.state.stacks.has(b) and not bites.has(bond) and not Seams.separated(cut.before.links[0],bond):
+							expect(not Seams.separated(cut.state.links[0],bond),"18 unexpected gap "+str(bond))
+
+
 func check_wave_seams(level: Dictionary) -> void:
 	var session := Session.new(level)
 	var ride := session.preview(0, Vector2i(4,3), Vector2i.LEFT)
 	expect(ride.valid and ride.has("wave") and ride.wave.distance == 1 and ride.cut_count == 0, "18 notch rides without a cut")
 	var bond := Rules.Paper.edge(Vector2i(2,3),Vector2i(3,3))
 	var links: Dictionary = ride.state.links[0]
-	expect(not links.has(bond) and not Seams.separated(links,bond), "18 touching notch still moves together")
+	expect(links.get(bond,false) and not Seams.separated(links,bond), "18 touching notch still moves together")
 	expect(Seams.cut_notice(ride.steps).is_empty(), "18 no cut notice for wave alone")
 	var split := session.preview(0, Vector2i(1,3), Vector2i.RIGHT)
 	expect(split.valid and split.has("wave") and split.cut_count == 3, "18 wave reaches crab")
-	expect(Seams.separated(split.state.links[0],Vector4i(3,2,4,2)), "18 lower corner is independent after crab")
+	var fold: Dictionary = split.steps[0].state
+	var wave: Dictionary = split.steps[1].state
+	var bottom := Vector4i(3,2,4,2)
+	expect(fold.links[0].get(Vector4i(3,4,4,4),false), "18 folded flap fills the notch")
+	expect(wave.links[0].get(bottom,false) and split.state.links[0].get(bottom,false),
+		"18 bottom seam survives both wave and crab")
+	for y in [1,2]:
+		var row := Rules.Paper.component(split.state.links[0],Vector2i(2,y))
+		expect(row.size()==3 and row.has(Vector2i(3,y)) and row.has(Vector2i(4,y)),
+			"18 exactly one three-cell piece per row")
+	expect(session.commit(split),"18 commit wave and cut")
+	var corner := session.preview(0,Vector2i(4,2),Vector2i.LEFT)
+	expect(corner.valid and corner.state.stacks.size()==5 and corner.state.stacks.has(Vector2i(4,1)),
+		"18 right corner folds with lower row, leaves upper intact")
+	expect(session.undo() and session.state==level.state,"18 undo wave and cut")
+	expect(session.replay(0,Vector2i(1,3),Vector2i.RIGHT,3) and session.state==split.state,
+		"18 replay restores both three-cell pieces")
 	expect("螃蟹" in Seams.cut_notice(split.steps), "18 wave explains actual separation")
 
 
 func _initialize() -> void:
 	var levels := Catalog.all()
 	check_wave_seams(levels[17])
+	check_all_tide_cuts(levels[17].state)
 	var path := "user://ocean-test-%d.json" % OS.get_process_id()
 	var store := Store.new(levels,path)
 	var done := {}

@@ -79,8 +79,36 @@ static func after_fold(before: Dictionary, after: Dictionary, color: int, moves:
 		var target: Vector2i = destinations.get(cell, cell)
 		if target.x >= 0 and target not in survivors:
 			survivors.append(target)
+	# A folded corner filling a notch closes the fourth side of the same
+	# physical square. Never bridge a previous slit, sibling or portal link.
+	if before.has("scissors"):
+		_close_folded_notches(before, color, moves, piece, destinations, links)
 	preserve_identity(links, survivors)
 	after.links[color] = links
+
+
+static func _close_folded_notches(before: Dictionary, color: int, moves: Array,
+		piece: Dictionary, destinations: Dictionary, links: Dictionary) -> void:
+	var joins := {}
+	for move: Dictionary in moves:
+		var a: Vector2i = move.final
+		if a.x < 0 or a != move.to or color in before.stacks.get(a, []):
+			continue
+		for d in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			var b: Vector2i = a + d
+			if not piece.has(b) or destinations.has(b) or links.has(edge(a,b)):
+				continue
+			var vertex: Vector2i = a.max(b)
+			var tangent := Vector2i(absi(d.y),absi(d.x))
+			if before.get("wall_edges",{}).has(edge(vertex,vertex+tangent)):
+				continue
+			var side := Vector2i(-d.y,d.x)
+			for offset: Vector2i in [side,-side]:
+				if links.get(edge(a,a+offset),false) and links.get(edge(a+offset,b+offset),false) \
+						and links.get(edge(b+offset,b),false):
+					joins[edge(a,b)] = true
+					break
+	links.merge(joins)
 
 
 ## Keep the original sorted encoding so existing solver tables remain usable.
