@@ -289,7 +289,9 @@ func open_related(key: String) -> void:
 			tab = i
 	var choice := index.preferred(key)
 	if not choice.is_empty():
-		detail(key,choice,index.advanced(choice[0]) in index.contextual_guides)
+		var extra := index.advanced(choice[0])
+		var relay: bool = choice[0]=="wave" and not extra.is_empty() and "incoming" in index.contextual_guides
+		detail(key,choice,relay or extra in index.contextual_guides,relay)
 
 
 func _seal(badge: Control,stamped: bool,i: int) -> void:

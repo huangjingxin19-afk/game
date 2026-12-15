@@ -16,8 +16,8 @@ const ROUTES := [
 	"003U 012R 021U",
 	"023U 011D 033U 052L",
 	"003R 023R 031R 042L",
-	"012R 043L 032R 044R 162L",
-	"104R 112D 040D 124U 044L 054U",
+	"012R 240R 043L 032R 044R 163D",
+	"100D 102D 040D 124U 044L 054U",
 ]
 var failures := 0
 
@@ -69,6 +69,14 @@ func check_hints(level: Dictionary) -> void:
 
 
 func check_devices(level: Dictionary) -> void:
+	if level.id=="ocean_009":
+		var solo: Dictionary = level.state.duplicate(true)
+		for cell in solo.stacks.keys():
+			solo.stacks[cell].erase(2)
+			if solo.stacks[cell].is_empty():
+				solo.stacks.erase(cell)
+		solo.links = Rules.Paper.initial_links(solo.stacks)
+		expect(not Solver.new(solo,level.goals).solve().has(Hints.state_key(solo)),"19 requires violet relay")
 	# The breakwater protects the orange sail on the blue-first route.
 	# Folding orange first remains a valid alternative without it.
 	for device in ["turntable", "wave", "scissors", "wall_edges"]:
@@ -133,10 +141,12 @@ func _initialize() -> void:
 				waves += 1
 				expect(fold.wave.distance==[1,2,2,2,1][i-5],level.id+" wave distance")
 				if i==8:
-					expect(fold.wave.groups.size()==3 and fold.wave.moves.size()==7,"three sails ride the same wave")
+					expect(fold.wave.groups.size()==3 and fold.wave.moves.size()==6,"three sails ride the same wave")
 					expect(fold.wave.cells.size()==2 and not fold.wave.cells.has(Vector2i(2,3)),"only upper sheet moves")
+					var relay: Array = fold.wave.groups.filter(func(g): return g.paper==1 and not g.direct and g.start==1 and g.distance==1)
+					expect(relay.size()==1,"purple hands the last tick to orange")
 				if i==9:
-					expect(fold.wave.groups.size()==2,"both papers ride the return current")
+					expect(fold.wave.groups.map(func(g): return g.distance).has(2) and fold.wave.groups.size()==2,"orange moves two cells while cyan moves one")
 					expect(fold.steps.map(func(s): return s.kind)==["fold","turn","wave","scissors"],"final combo order")
 			if session.won():
 				done[level.id] = true

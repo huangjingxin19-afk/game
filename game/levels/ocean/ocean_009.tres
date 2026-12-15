@@ -18,7 +18,7 @@ target = Array[Vector2i]([Vector2i(2, 3), Vector2i(3, 3), Vector2i(5, 4)])
 script = ExtResource("sheet")
 id = &"violet"
 color = 2
-cells = Array[Vector2i]([Vector2i(5, 1), Vector2i(6, 1)])
+cells = Array[Vector2i]([Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0)])
 required = false
 target = Array[Vector2i]([])
 
@@ -26,9 +26,9 @@ target = Array[Vector2i]([])
 script = ExtResource("sheet")
 id = &"orange"
 color = 1
-cells = Array[Vector2i]([Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0)])
+cells = Array[Vector2i]([Vector2i(6, 2), Vector2i(6, 3)])
 required = true
-target = Array[Vector2i]([Vector2i(4, 2), Vector2i(5, 2)])
+target = Array[Vector2i]([Vector2i(6, 4)])
 
 [sub_resource type="Resource" id="wave"]
 script = ExtResource("wave")
@@ -46,11 +46,12 @@ direction = Vector2i(1, 0)
 [resource]
 script = ExtResource("base")
 id = "ocean_009"
-layout_revision = 3
+layout_revision = 4
 title = "分道扬帆"
 difficulty = "困难"
-minimum = 5
-hint = "让橙纸留在浪道上。触发海浪时，紫纸也会和青纸一起向下漂。"
+minimum = 6
+hint = "把紫纸伸到缺口上方的部分收起来。浪推着紫纸走，紫纸再把橙纸往下推一格。"
+holes = Array[Vector2i]([Vector2i(4, 1)])
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0"), SubResource("paper1"), SubResource("paper2")])
 devices = Array[ExtResource("dev")]([SubResource("wave"), SubResource("scissors")])

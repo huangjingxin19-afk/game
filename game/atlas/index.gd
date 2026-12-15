@@ -196,6 +196,8 @@ func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> v
 				_prioritize("螃蟹剪")
 	if s.entry.x>=0 and s.portal_owner==-2 and s.stacks.has(s.exit) and s!=level.state:
 		_prioritize("云隙星门")
+	if level.id=="ocean_009":
+		_prioritize("风浪推动")
 	if level.id=="sky_006":
 		_prioritize("裁剪")
 	if s.has("wave") and s.has("wall_edges") and theme_index==2:

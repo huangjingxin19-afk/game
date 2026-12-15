@@ -99,7 +99,7 @@ func bypass(index: int, banned: String) -> String:
 
 func check_dependencies() -> void:
 	for i in range(21,30):
-		var rules: Array = {21:["both","portal"],22:["move_gate","portal","orange"],23:["wind"],
+		var rules: Array = {21:["both","portal"],22:["move_gate","portal","orange"],23:["wind","shared","orange"],
 			24:["wind","shared"],25:["orange_cut","wind","orange"],26:["press"],27:["release","mid_orange"],
 			28:["carry","portal"],29:["move_gate","carry","mid_portal","release","yellow"]}[i]
 		for rule in rules:
@@ -110,6 +110,18 @@ func check_dependencies() -> void:
 	expect(not Solver.new(no_wall,levels[24].goals).solve().has(Hints.state_key(no_wall)),"25 needs cliff")
 
 
+func check_wind_first() -> void:
+	var session := Session.new(levels[25])
+	# A second shortest route lets orange travel before the storm trims it.
+	for action in [[0,4,5,Vector2i.UP],[0,4,4,Vector2i.UP],[0,2,2,Vector2i.RIGHT],
+			[1,2,0,Vector2i.LEFT],[1,1,2,Vector2i.UP]]:
+		var fold := session.preview(action[0],Vector2i(action[1],action[2]),action[3])
+		if session.history.size()==2:
+			expect(fold.has("wave") and fold.wave.groups.size()==2,"26 both papers fly before cutting")
+		expect(session.commit(fold),"26 wind-first fold")
+	expect(session.won() and session.history.size()==levels[25].minimum,"26 wind-first solution")
+
+
 func check_layout_upgrade() -> void:
 	var completed := {}
 	for i in 20:
@@ -117,7 +129,7 @@ func check_layout_upgrade() -> void:
 	for i in range(20,30):
 		var changed := i in [21,22,23,24,25,26,27,29]
 		var level: Dictionary = levels[i]
-		expect(level.layout_revision == (3 if i in [23,25] else (2 if changed else 1)), level.id+" revision")
+		expect(level.layout_revision == (4 if i in [23,25] else (2 if changed else 1)), level.id+" revision")
 		var previous := levels.duplicate()
 		previous[i] = level.duplicate()
 		previous[i].layout_revision = maxi(1,level.layout_revision-1)
@@ -136,6 +148,7 @@ func check_layout_upgrade() -> void:
 
 func run() -> void:
 	check_layout_upgrade()
+	check_wind_first()
 	check_dependencies()
 	root.size = Vector2i(430,820)
 	if "--capture" in OS.get_cmdline_user_args():

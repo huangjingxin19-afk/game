@@ -125,7 +125,7 @@ func run() -> void:
 		book.index.visit(l.id)
 		game.completed_ids[l.id] = true
 		expect(not manager.available(l,true).is_empty(),l.id+" review")
-	for i in [13,16,24,25,27,28]:
+	for i in [13,16,18,24,25,27,28]:
 		game._open_level(i)
 		if game.modal=="tutorial":
 			manager.close()
@@ -135,19 +135,19 @@ func run() -> void:
 				continue
 		game._open_atlas()
 		book.open_related(book.index.relevant.front())
-		var expected: String = {13:"cutwall",16:"reef",24:"stop",27:"wheel_range",28:"ride"}[i]
+		var expected: String = {13:"cutwall",16:"reef",18:"incoming",24:"stop",27:"wheel_range",28:"ride"}[i]
 		expect(book.demo.player!=null and book.demo.player.guide.id==expected,"advanced "+expected)
 		await process_frame
 		await create_timer(0.35).timeout
 		await snap(expected)
-		if book.lesson_tabs.size()==(3 if i in [16,24] else 2):
-			if i in [16,24]:
+		if book.lesson_tabs.size()==(3 if i in [16,18,24] else 2):
+			if i in [16,18,24]:
 				book.lesson_tabs[2].pressed.emit()
 				var relay = book.demo.player
 				expect(relay.guide.id=="incoming" and relay.clips[0].fold.wave.groups.map(func(g):return g.distance)==[2,1],"relay page")
 			book.lesson_tabs[0].pressed.emit()
 			expect(book.demo.player.guide.id!=expected,"basic page")
-			book.lesson_tabs[1].pressed.emit()
+			book.lesson_tabs[2 if i==18 else 1].pressed.emit()
 			expect(book.demo.player.guide.id==expected,"return to advanced")
 		else:
 			expect(false,"missing tabs")

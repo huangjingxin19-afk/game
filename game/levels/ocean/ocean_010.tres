@@ -20,7 +20,7 @@ target = Array[Vector2i]([Vector2i(5, 3), Vector2i(3, 4)])
 script = ExtResource("sheet")
 id = &"orange"
 color = 1
-cells = Array[Vector2i]([Vector2i(0, 4), Vector2i(1, 4), Vector2i(1, 3), Vector2i(1, 2)])
+cells = Array[Vector2i]([Vector2i(0, 4), Vector2i(0, 3), Vector2i(0, 2), Vector2i(0, 1), Vector2i(0, 0)])
 required = true
 target = Array[Vector2i]([Vector2i(2, 3)])
 
@@ -52,11 +52,11 @@ direction = Vector2i(0, 1)
 [resource]
 script = ExtResource("base")
 id = "ocean_010"
-layout_revision = 3
+layout_revision = 4
 title = "灯塔归航"
 difficulty = "困难"
 minimum = 6
-hint = "让橙纸搭上同一股浪。留意青纸转向后靠上礁石的位置。"
+hint = "让青纸借漩涡转进浪格。青纸靠上礁石时，橙纸还能再漂一格。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0"), SubResource("paper1")])
 devices = Array[ExtResource("dev")]([SubResource("turntable"), SubResource("wall"), SubResource("wave"), SubResource("scissors")])
