@@ -1,6 +1,5 @@
 extends RefCounted
-## One slot per rule. A skin is discovered on entering its first level;
-## extra demonstrations do not count as new collectibles.
+## Basics are public. Only mechanism skins are discovered by visiting levels.
 const Links = preload("res://board/paper_links.gd")
 const TABS := ["折纸基础","场地机关","移动机关"]
 const THEMES := ["森林","浅海","天空"]
@@ -10,14 +9,16 @@ const ITEMS := [
 	["墙壁","裁剪","藤蔓压板","螃蟹剪"],
 	["潮汐漩涡","风浪推动","云隙星门","随行星门","风之纸轮"]
 ]
+const MECHANISMS := ITEMS[1] + ITEMS[2]
+const PUBLIC := "*"
 # Guide ID, artwork and first encounter. A blank level reserves an unreleased skin.
 const SKINS := {
-	"折纸":[["fold_goal",0,"forest_001"]],
-	"双色目标":[["colors",0,"forest_003"]],
-	"纸张重叠":[["overlap",0,"forest_003"]],
-	"切换纸层":[["layers",0,"forest_007"]],
-	"辅助纸":[["helper",0,"forest_008"]],
-	"棋盘缺口":[["bridge",0,"forest_005"]],
+	"折纸":[["fold_goal",0,PUBLIC]],
+	"双色目标":[["colors",0,PUBLIC]],
+	"纸张重叠":[["overlap",0,PUBLIC]],
+	"切换纸层":[["layers",0,PUBLIC]],
+	"辅助纸":[["helper",0,PUBLIC]],
+	"棋盘缺口":[["bridge",0,PUBLIC]],
 	"墙壁":[["log",0,"forest_004"],["reef_wall",1,"ocean_004"],["cliff",2,"sky_005"]],
 	"裁剪":[["clip",0,"forest_006"],["shell",1,""],["storm",2,"sky_006"]],
 	"藤蔓压板":[["vine",0,"forest_008"]],
@@ -92,7 +93,7 @@ func take_stamps() -> bool:
 
 
 func unlocked(skin: Array) -> bool:
-	return skin[2]!="" and visited.has(skin[2])
+	return skin[2] == PUBLIC or (skin[2] != "" and visited.has(skin[2]))
 
 
 func preferred(item: String) -> Array:
@@ -107,16 +108,19 @@ func preferred(item: String) -> Array:
 
 
 func fresh(item: String="") -> bool:
-	for name in SKINS:
+	for name in MECHANISMS:
 		if item!="" and name!=item:
 			continue
 		for skin in SKINS[name]:
-			if unlocked(skin) and skin_fresh(skin[0]):
+			if unlocked(skin) and skin_fresh(skin):
 				return true
 	return false
 
 
-func skin_fresh(id: String) -> bool:
+func skin_fresh(skin: Array) -> bool:
+	if skin[2] == PUBLIC:
+		return false
+	var id: String = skin[0]
 	return not seen.has(id) and not seen.has(CORE.get(id,id))
 
 
@@ -135,8 +139,8 @@ func count(items: Array) -> int:
 
 
 func stamp(theme: int) -> bool:
-	for skins in SKINS.values():
-		for skin in skins:
+	for name in MECHANISMS:
+		for skin in SKINS[name]:
 			if skin[1]==theme and skin[2]!="" and not unlocked(skin):
 				return false
 	return true

@@ -50,6 +50,25 @@ func run() -> void:
 	await process_frame
 	expect(game.modal=="atlas" and book.visible,"map button")
 	await snap("new")
+	expect(book.tab == 0 and not book.index.fresh(), "no discovery badge on first launch")
+	expect(book.index.count(Index.MECHANISMS) == 0, "no mechanisms collected")
+	var read_before: Dictionary = game.tutorials.read_ids.duplicate()
+	for key in Index.ITEMS[0]:
+		expect(not book.entries[key].disabled, key + " open before level 1")
+		click(book.entries[key])
+		await process_frame
+		expect(book.item == key and book.demo.player.guide.id == Index.SKINS[key][0][0], key + " plays")
+		book.back()
+		await process_frame
+	expect(game.tutorials.read_ids == read_before, "reading basics preserves first visit tutorials")
+	for section in [1,2]:
+		book.directory(section)
+		for key in Index.ITEMS[section]:
+			expect(book.entries[key].disabled, key + " locked before first encounter")
+	expect(not book.index.stamp(0) and book.index.visited.is_empty(), "no free stamp or fake visits")
+	book.index.visit("forest_004")
+	expect(book.index.fresh("墙壁") and book.index.count(Index.MECHANISMS) == 1, "discover first wall")
+	expect(not book.index.unlocked(Index.SKINS["墙壁"][1]), "reef still locked")
 	game._back()
 	var cues := []
 	game.game_audio.cue_played.connect(func(cue): cues.append(cue))
@@ -65,8 +84,9 @@ func run() -> void:
 	game._open_atlas()
 	expect(cues == [&"ui_guide_open"], "no duplicate stamp after restore")
 	cues.clear()
-	book.directory(1)
-	book.directory(1)
+	expect(book.tab == 1, "unread mechanisms take priority over public basics")
+	book.directory(0)
+	book.directory(0)
 	expect(cues == [&"atlas_tab"], "one tab sound without page turn")
 	cues.clear()
 	book.detail("墙壁",Index.SKINS["墙壁"][0])
@@ -80,7 +100,7 @@ func run() -> void:
 	game._show_levels()
 	await snap("map")
 	game._open_atlas()
-	expect(book.index.count(Index.SKINS.keys())==15,"old save discovery")
+	expect(book.index.count(Index.MECHANISMS)==9 and book.index.count(Index.ITEMS[0])==6,"old save discovery")
 	for i in 3:
 		book.directory(i,false)
 		await snap("tab%d"%i)

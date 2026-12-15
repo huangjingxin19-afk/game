@@ -230,7 +230,7 @@ func directory(section: int,turn:=true) -> void:
 	item = ""
 	tab = section
 	_label("折纸图鉴",74,13,246,40,26)
-	_label("已收录  %02d / %02d"%[index.count(Index.SKINS.keys()),Index.SKINS.size()],80,50,232,23,15,UI.MUTED)
+	_label("机关收录  %02d / %02d"%[index.count(Index.MECHANISMS),Index.MECHANISMS.size()],80,50,232,23,15,UI.MUTED)
 	_button("×",Rect2(319,20,44,44),dismiss,PAPER,22).accessibility_name = "关闭图鉴"
 	for i in 3:
 		var b := _button(Index.TABS[i],Rect2(34+i*111,99,105,44),directory.bind(i),TINT[i] if tab==i else Color("f7e7c4"))
@@ -269,7 +269,7 @@ func directory(section: int,turn:=true) -> void:
 		badge.draw.connect(_seal.bind(badge,stamped,i))
 	var related := index.relevant.filter(func(k): return not index.preferred(k).is_empty())
 	if related.is_empty():
-		_label("遇到新机关时，图鉴会自动收录",30,571,336,34,15,UI.MUTED)
+		_label("基础随时可看，机关遇到后收录",30,571,336,34,15,UI.MUTED)
 	else:
 		_label("本关",34,549,44,42,15,UI.MUTED)
 		var columns := 4 if related.size()>6 else mini(related.size(),3)
@@ -309,7 +309,7 @@ func detail(key: String, choice: Array) -> void:
 	var player := Player.new()
 	if not player.prepare(guide):
 		return
-	_reset(true, &"atlas_new" if index.skin_fresh(id) else &"ui_guide_page")
+	_reset(true, &"atlas_new" if index.skin_fresh(choice) else &"ui_guide_page")
 	item = key
 	skin = choice
 	index.viewed(id)
@@ -329,7 +329,7 @@ func detail(key: String, choice: Array) -> void:
 			var b := _button(title,Rect2(35+i*w,98,w-4,41),detail.bind(key,option),tint if option==choice else PAPER)
 			b.disabled = not ok or option==choice
 			variants[option[0]] = b
-			if ok and index.skin_fresh(option[0]):
+			if ok and index.skin_fresh(option):
 				b.draw.connect(_star.bind(b,Vector2(w-15,10)))
 		_label(guide.title,29,209,78,24,14,PIGMENT[choice[1]])
 	_icon(id,art,32,150 if themed else 108,true)
