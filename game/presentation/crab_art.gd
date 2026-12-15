@@ -185,8 +185,11 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 					foot = Vector2(-11 if side<0 else 7,-2+j*4+d.y*step)
 				stamp(board,LEG if vertical and pose>0.5 else FOOT,foot,side<0,limit)
 			var hand := Vector2(-13 if side<0 else 6,-7)
-			var raised: float = motion.anticipation if not motion.active else 0.0
-			hand.y -= roundf(raised*3.0)
+			var raised: float = motion.anticipation
+			# Wind up with the leading claw, or both for a vertical snip.
+			var lead := vertical or side == d.x
+			hand.y -= roundf(raised * (5.0 if lead else 2.0))
+			hand.x += side * roundf(raised * 1.5)
 			var sprite := CLOSED if raised==0.0 and fmod(motion.idle_time,3.85)>3.65 else OPEN
 			var mirrored := side>0
 			var flip := false

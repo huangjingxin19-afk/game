@@ -11,14 +11,28 @@ var preparing := ""
 var bites := []
 
 
+func lead(step: Dictionary, remaining: float) -> void:
+	if remaining > 0.16 or not preparing.is_empty() or step.is_empty():
+		return
+	if step.kind == "wave":
+		preparing = "wave"
+	elif step.kind == "scissors" and step.bites.any(func(b): return not b.colors.is_empty()):
+		preparing = "scissors"
+		bites = step.bites
+
+
+func end_lead() -> void:
+	preparing = ""
+	bites = []
+
+
 func clear() -> void:
 	pulse = 0
 	extras.clear()
 	focus.clear()
 	focus_time = 0
 	ripple = 0
-	preparing = ""
-	bites = []
+	end_lead()
 
 
 func advance(delta: float) -> bool:
@@ -83,7 +97,16 @@ func sheets(board: Control, stacks: Dictionary, lifting: bool) -> void:
 			board.draw_rect(board._cell_rect(cell, 2), Color("#493c531c"))
 		if cells.has(cell) and stacks[cell].back() != id:
 			board.draw_rect(board._cell_rect(cell, 2), Color(board.PALE[id], 0.64))
+	var lift := 0.0 if held else roundf(board.layer_lift)
+	if lift > 0:
+		var raised := {}
+		for cell in cells:
+			raised[cell] = [id]
+		board.draw_set_transform(Vector2.UP * lift)
+		board._draw_papers(raised)
 	outline(board, cells, board.PAPER[id])
+	if lift > 0:
+		board.draw_set_transform(Vector2.ZERO)
 
 
 func foreground(board: Control, stacks: Dictionary) -> void:
@@ -97,11 +120,12 @@ func foreground(board: Control, stacks: Dictionary) -> void:
 					board.draw_rect(box, Color("ffedac", strength), false, 3)
 		else:
 			outline(board, extras, Color("ffeda9", strength))
-	if board.state.has("wave") and board.push == null and board.animation.is_empty() and not board.rotor.active:
+	var idle: bool = board.animation.is_empty() and not board.rotor.active
+	if board.state.has("wave") and board.push == null and (idle or preparing == "wave"):
 		var wave: Dictionary = board.state.wave
 		var p: Vector2 = board._center(wave.cell).round()
 		var unit := maxf(1, roundf(board.tile()/24))
-		if stacks.has(wave.cell):
+		if stacks.has(wave.cell) or preparing == "wave":
 			var d := Vector2(wave.direction)
 			var n := d.orthogonal()
 			var ink := Color("567283cc")
@@ -117,5 +141,5 @@ func foreground(board: Control, stacks: Dictionary) -> void:
 			for i in 12:
 				var offset: Vector2 = Vector2.RIGHT.rotated(i * TAU/12) * board.tile() * (0.55 - fade * 0.23)
 				board.draw_rect(Rect2((p + offset).round(), Vector2.ONE * 2 * unit), Color("fff9dc", fade))
-	if preparing == "scissors":
+	if preparing == "scissors" and board.scissors.ocean:
 		board.scissors.Crab.forecast(board, bites)

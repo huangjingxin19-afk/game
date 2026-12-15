@@ -43,9 +43,48 @@ var previous_lifted_colors := []
 var lip_front := 0.0
 var lip_strength := 0.0
 const RELAX_TIME := 0.37
+const REBOUND := 0.30
+# Each bank follows its actual connected component, including remote cells.
+var banks := {}
+var rebound_time := 0.0
+
+
+func _release_banks(bite: Dictionary) -> bool:
+	var a := Vector2i(bite.bond.x, bite.bond.y)
+	var b := Vector2i(bite.bond.z, bite.bond.w)
+	var split := false
+	for color in bite.colors:
+		var links: Dictionary = shown_state.links[color]
+		if not links.erase(bite.bond):
+			continue
+		var left := Links.component(links, a)
+		if left.has(b):
+			continue
+		if not split:
+			banks.clear()
+			rebound_time = REBOUND
+			split = true
+		var normal := Vector2(b-a)
+		for cell in left:
+			if shown_state.stacks[cell].back() == color:
+				banks[cell] = -normal
+		for cell in Links.component(links, b):
+			if shown_state.stacks[cell].back() == color:
+				banks[cell] = normal
+	return split
+
+
+func recoil(cell: Vector2i, tile: float) -> Vector2:
+	if not active or rebound_time <= 0 or not banks.has(cell):
+		return Vector2.ZERO
+	var u := 1.0 - rebound_time / REBOUND
+	var amount := smoothstep(0,0.30,u) * (1.0-smoothstep(0.30,0.82,u))
+	return banks[cell] * roundf(minf(4, tile * 0.066) * amount)
 
 
 func park(state: Dictionary) -> void:
+	banks.clear()
+	rebound_time = 0.0
 	_clip = {}
 	phase = ""
 	idle_time = 0.0
@@ -71,7 +110,9 @@ func start(steps: Array) -> bool:
 	if steps.is_empty() or steps.back().kind != "scissors":
 		return false
 	var clip: Dictionary = steps.back()
+	var ready := anticipation
 	park(clip.before)
+	anticipation = ready
 	_clip = clip
 	shown_state = clip.before.duplicate()
 	shown_state.links = clip.before.links.duplicate(true)
@@ -142,6 +183,8 @@ func tick(delta: float, on_cue := Callable()) -> void:
 				on_cue.call(&"crab_block")
 			if phase == "close" and elapsed < duration * 0.8 and elapsed + consumed >= duration * 0.8 and not lifted_colors.is_empty():
 				on_cue.call(&"scissors_snip")
+		anticipation = move_toward(anticipation, 0, consumed * 5)
+		rebound_time = maxf(0, rebound_time - consumed)
 		elapsed += consumed
 		delta -= consumed
 		if phase != "close":
@@ -192,15 +235,8 @@ func tick(delta: float, on_cue := Callable()) -> void:
 				duration = 0.33 if ocean else maxf(0.5 / maxf(0.05, frequency), (1.0 - TIP) / maxf(speed, 0.05))
 			"close":
 				var bite: Dictionary = _clip.bites[_index]
-				for color in bite.colors:
-					shown_state.links[color].erase(bite.bond)
-				if on_cue.is_valid() and not bite.colors.is_empty():
-					var a := Vector2i(bite.bond.x, bite.bond.y)
-					var b := Vector2i(bite.bond.z, bite.bond.w)
-					for color in bite.colors:
-						if not Links.component(shown_state.links[color], a).has(b):
-							on_cue.call(&"paper_separate")
-							break
+				if _release_banks(bite) and on_cue.is_valid():
+					on_cue.call(&"paper_separate")
 				_index += 1
 				if _index < _clip.bites.size():
 					_begin_feed()
@@ -314,8 +350,7 @@ func _draw_cut_edges(board: Control, stacks: Dictionary, cell: Vector2i,
 	var tangent := Vector2(d.y, d.x)
 	var end: Vector2 = (board._cell_rect(cell).end).round()
 	var resting_gap := maxf(2.0, roundf(tile * 0.065))
-	if fresh and phase != "close" and lip_strength > 0 and separated(board.state.links[color], Links.edge(cell, cell+d)):
-		resting_gap += roundf(tile * 0.05 * sin(PI * lip_strength))
+	resting_gap += maxf(0, recoil(cell+d, tile).dot(normal))
 	var ink := maxf(1.0, roundf(tile / 30.0))
 	var moving := (fresh or trailing) and (phase == "close" or lip_strength > 0.0)
 	var length := roundi((end - corner).length())

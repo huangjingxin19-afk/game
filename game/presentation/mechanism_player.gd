@@ -46,22 +46,12 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				remaining -= board.get_process_delta_time()
 			board.pending_fold = {}
 			board.motion.reset()
-	# Use the turn's built-in windup. Briefly show the next trigger on the
-	# settled sheet only when two or more mechanisms chain together.
-	for step: Dictionary in steps:
-		var crab_cut: bool = step.kind == "scissors" and board.scissors.ocean and step.bites.any(func(bite): return not bite.colors.is_empty())
-		if steps.size() >= 3 and (step.kind == "wave" or crab_cut):
-			board.cues.preparing = step.kind
-			board.cues.bites = step.get("bites", [])
-			var lead := 0.14
-			while lead > 0:
-				board.queue_redraw()
-				await tree.process_frame
-				if not is_instance_valid(board) or token != _generation:
-					return false
-				lead -= board.get_process_delta_time()
-			board.cues.preparing = ""
-			board.cues.bites = []
+	# Start the next cue during the previous motion's tail. Never extend
+	# the step duration, or predict from anything except the resolved plan.
+	for i in steps.size():
+		var step: Dictionary = steps[i]
+		var upcoming: Dictionary = steps[i+1] if i+1 < steps.size() else {}
+		board.cues.end_lead()
 		match step.kind:
 			"fold":
 				board.state = during
@@ -74,6 +64,7 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 					if not is_instance_valid(board) or token != _generation:
 						return false
 					elapsed += board.get_process_delta_time()
+					board.cues.lead(upcoming, board.animation_duration-elapsed)
 					frame.call(minf(1.0, elapsed/board.animation_duration))
 				board.animation = {}
 			"wave":
@@ -91,6 +82,7 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
 						return false
+					board.cues.lead(upcoming, (motion.flow.duration()-motion.flow.elapsed)/motion.speed)
 					if not impacted and motion.impact_time >= 0 and on_cue.is_valid():
 						impacted = true
 						on_cue.call(&"gust_impact" if sky else &"tide_impact")
@@ -115,17 +107,19 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				board.vine.reset()
 			"turn":
 				board.rotor.start(step.data)
-				if on_cue.is_valid():
-					var button: Vector2i = board.state.turntable.button
-					if button == Vector2i(-1, -1):
-						on_cue.call(&"vortex_spin")
-					else:
-						on_cue.call(&"cloud_button" if board.state.stacks.has(button) else &"cloud_release")
-						on_cue.call(&"pinwheel_turn")
+				var button: Vector2i = board.state.turntable.button
+				var wheel := button.x >= 0
+				var sounded := false
+				if wheel and on_cue.is_valid():
+					on_cue.call(&"cloud_button" if board.state.stacks.has(button) else &"cloud_release")
 				while board.rotor.t < board.rotor.duration():
 					await tree.process_frame
 					if not is_instance_valid(board) or token != _generation:
 						return false
+					board.cues.lead(upcoming, board.rotor.duration()-board.rotor.t)
+					if not sounded and board.rotor.t >= (0.23 if wheel else 0.10) and on_cue.is_valid():
+						sounded = true
+						on_cue.call(&"pinwheel_turn" if wheel else &"vortex_spin")
 				board.rotor.finish()
 			"scissors":
 				board.scissors.start([step])
@@ -138,5 +132,6 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 					board.queue_redraw()
 		board.state = step.state
 		board.queue_redraw()
+	board.cues.end_lead()
 	playing = false
 	return true

@@ -55,8 +55,10 @@ func background(canvas: Control) -> void:
 		origin_at(board._center(button))
 		blob(Vector2(0,4),9,"9787af44")
 		var pos := Vector2(0,round(sin(clock*3))-3*sin(PI*smoothstep(0,0.38,t)))
-		cloud(pos,1.1)
-		windmark(pos)
+		if not board.state.stacks.has(button):
+			var release := 1.0 - smoothstep(0.0,0.22,t) if active else 0.0
+			cloud(pos,1.1 - 0.28*release)
+			windmark(pos)
 		reset_xf()
 	else:
 		angle = sign_dir*PI/2*smoothstep(0.26,0.73,t)
@@ -132,11 +134,14 @@ func foreground(stacks: Dictionary) -> void:
 		var src: Vector2 = board._center(button)
 		if stacks.has(button):
 			origin_at(src)
-			cloud(Vector2(0,1),0.77+0.10*sin(PI*smoothstep(0,0.30,t)))
+			var press := smoothstep(0.0,0.18,t) if active else 1.0
+			cloud(Vector2(0,press),1.03-0.26*press)
 			windmark(Vector2.ZERO)
-			for side in [-1, 1]:
-				px(8*side, -3 + round(sin(clock*3)), 2, 1, CREAM)
-				px(10*side, 0, 2, 1, ICE)
+			reset_xf()
+		var releasing: bool = board.state.stacks.has(button) and not cue.is_empty() and board.preview.valid
+		if stacks.has(button) or releasing:
+			origin_at(src)
+			_stored_wind(releasing)
 			reset_xf()
 		if not cue.is_empty() or (active and t < 0.60):
 			wind_line(src)
@@ -174,6 +179,22 @@ func foreground(stacks: Dictionary) -> void:
 	if sky and not active:
 		Platform.rim(board,self)
 	board = null
+
+
+# Two short coiling gusts stay close to the pressed plate. They unwind
+# toward the wheel only when the resolved preview actually releases it.
+func _stored_wind(releasing: bool) -> void:
+	var phase := clock * 2.6
+	for side: int in [-1,1]:
+		var anchor := Vector2(side*8, -4+side*sin(phase))
+		var radius := 2.3 + 0.5*sin(phase) + (1.3 if releasing else 0.0)
+		for j in 11:
+			var f := j/10.0
+			var angle_at := side*(f*4.7 - 0.4 + 0.28*sin(phase))
+			var p: Vector2 = anchor + polar(angle_at,radius*(1.0-0.72*f))
+			px(p.x,p.y+1,1,1,LILAC)
+			px(p.x,p.y,1,1,"ffe393" if releasing else CREAM)
+		px(side*9-2, 2+round(sin(phase)), 4, 1, ICE)
 
 
 func wind_line(src: Vector2) -> void:
@@ -230,12 +251,13 @@ func vortex():
 			var dx=roundi(sqrt(r*r-y*y)*0.97)
 			var shift=roundi(1.5*sin(y*0.24+layer*0.6+clock*1.5))
 			px(-dx+shift,y,2*dx+1,1,"499fa22b" if layer<6 else "327e932a")
+	var draw_in := smoothstep(0.0,0.26,t) * (1.0-smoothstep(0.26,0.60,t))
 	for k in 4:
 		var base=sign_dir*spin+k*PI/2
 		for j in 92:
 			var u=j/92.0
 			var a=base+sign_dir*(u*3.65+0.08*sin(u*10+clock+k))
-			var r=41-36*u+sin(7*u+k*3+clock)*1.8
+			var r=41-36*u+sin(7*u+k*3+clock)*1.8 - draw_in*6*sin(PI*u)
 			var p=polar(a,r)
 			var w=roundi(sin(PI*u)*3+1)
 			blob(p,w,["82caca","77bbbb","61adba","569fae"][int(u*4)])
@@ -244,6 +266,11 @@ func vortex():
 			if sin(j*0.22-clock*2+k)>0.34 and u<0.86:
 				px(q.x,q.y,2,1,CREAM)
 			if j%19==7: blob(polar(a,r+w+3),1,"f4ffffbf")
+	if active and t < 0.33:
+		var gather := smoothstep(0.0,0.30,t)
+		for i in 8:
+			var p: Vector2 = polar(i*TAU/8 + sign_dir*gather*0.85, (37-i%3*3)*(1.0-gather)+5)
+			px(p.x,p.y,2,1,Color("fffbea",sin(PI*gather)))
 	blob(Vector2.ZERO,6,"41889a")
 	blob(Vector2.ZERO,4,"357186")
 	arclet(Vector2.ZERO,5,spin,3.1,"8ed1ce",2)

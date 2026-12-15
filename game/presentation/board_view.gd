@@ -139,8 +139,7 @@ func _process(delta: float) -> void:
 	if scissors.ocean and scissors.visible and not scissors.active and is_visible_in_tree():
 		var frame := floori(scissors.idle_time*24)
 		scissors.idle_time += delta
-		var predicted := preview if not preview.is_empty() else animation
-		var ready: bool = predicted.get("cut_count",0) > 0
+		var ready: bool = preview.get("cut_count",0) > 0 or cues.preparing == "scissors"
 		scissors.anticipation = move_toward(scissors.anticipation,1.0 if ready else 0.0,delta*6.0)
 		if frame != floori(scissors.idle_time*24):
 			queue_redraw()
@@ -251,9 +250,8 @@ func _draw() -> void:
 					drawn[cell] = true
 					_draw_goal_cell(cell, true, moving_decal_bounds, stacks.get(cell, []))
 	if scissors.ocean and state.has("scissors") and not scissors.active:
-		var predicted: Dictionary = preview if not preview.is_empty() else animation
-		if predicted.get("cut_count",0)>0:
-			scissors.Crab.forecast(self,predicted.steps.back().bites)
+		if preview.get("cut_count",0)>0:
+			scissors.Crab.forecast(self,preview.steps.back().bites)
 	layers.obstacles(self)
 	vine.draw(self)
 	# Plates cover the sheet surface. Restore the corner cues above them.
@@ -413,10 +411,17 @@ func _draw_goal_fills(stacks: Dictionary) -> void:
 				draw_texture_rect(GOAL_FILL[0 if cyan else 1], _cell_rect(cell), false)
 
 
+func _paper_rect(cell: Vector2i) -> Rect2:
+	var rect := _cell_rect(cell)
+	if scissors.active:
+		rect.position += scissors.recoil(cell, rect.size.x)
+	return rect
+
+
 func _draw_papers(stacks: Dictionary) -> void:
 	var bounds := board_rect()
 	for cell: Vector2i in stacks:
-		var rect := _cell_rect(cell)
+		var rect := _paper_rect(cell)
 		# Paint the shadow before any paper so it only shows outside the footprint.
 		draw_rect(Rect2(rect.position + Vector2(4, 5), rect.size).intersection(bounds), PAPER_SHADOW_EDGE)
 		draw_rect(Rect2(rect.position + Vector2(2, 3), rect.size).intersection(bounds), PAPER_SHADOW)
@@ -424,7 +429,7 @@ func _draw_papers(stacks: Dictionary) -> void:
 	# Draw visible paper surfaces according to actual stack order, never color order.
 	for cell: Vector2i in stacks:
 		var id := _top_at(stacks, cell)
-		var rect := _cell_rect(cell)
+		var rect := _paper_rect(cell)
 		draw_texture_rect(_paper_texture(id, cell), rect, false)
 		var seam: Color = PAPER[id].lerp(PALE[id], 0.82)
 		if _top_at(stacks, cell + Vector2i.RIGHT) == id:
@@ -490,21 +495,29 @@ func _layer_tabs(cell: Vector2i, stack: Array) -> void:
 	for i in range(count - 1, -1, -1):
 		var id: int = stack[i]
 		var span := roundf(width * (i + 1) / count)
-		if id == chosen_layer:
-			span += roundf(layer_lift)
+		var curl := 0.0
+		if id == chosen_layer and cues.focus.has(cell) and cues.focus_time > 0:
+			curl = roundf(layer_lift)
+			span += curl
+			draw_colored_polygon(PackedVector2Array([end, end-Vector2(span,0), end-Vector2(0,span)]), PAPER_SHADOW_EDGE)
 		var steps := maxi(3, roundi(span / maxf(2, t / 16)))
 		var strips: Array[Rect2] = []
 		for j in steps:
 			var x := roundf(span * j / steps)
 			var next := roundf(span * (j + 1) / steps)
-			var pos := end - Vector2(span - x, next)
-			var strip := Rect2(pos, Vector2(next - x, next))
+			var roll := roundf(curl * pow(next / span, 2))
+			var pos := end - Vector2(span - x + roll, next + roll)
+			var strip := Rect2(pos, Vector2(next - x + minf(1, roll), next))
 			draw_rect(strip.grow(rim), INK)
 			strips.append(strip)
 		for strip in strips:
 			draw_rect(strip, PALE[id])
 			draw_rect(Rect2(strip.position, Vector2(strip.size.x, rim)), Color("#fff9e4"))
-		draw_rect(Rect2(end - Vector2(span, rim), Vector2(span, rim)), PAPER[id])
+		if curl > 0:
+			for strip in strips:
+				draw_rect(Rect2(strip.position.x, strip.end.y-rim, strip.size.x, rim), PAPER_DEPTH[id])
+		else:
+			draw_rect(Rect2(end - Vector2(span, rim), Vector2(span, rim)), PAPER[id])
 
 
 func _goal_ids(cell: Vector2i) -> Array[int]:
@@ -722,7 +735,7 @@ func _draw_fold(fold: Dictionary, angle: float, flatten := 0.0) -> void:
 
 func _draw_paper_outline(stacks: Dictionary, cell: Vector2i, id: int) -> void:
 	var edge_width := maxf(2.0, roundf(tile() / 27.0))
-	var rect := _cell_rect(cell)
+	var rect := _paper_rect(cell)
 	var exposed: Array[int] = []
 	for side in EDGE_DIRECTIONS.size():
 		if _top_at(stacks, cell + EDGE_DIRECTIONS[side]) != id:

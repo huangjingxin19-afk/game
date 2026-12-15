@@ -52,7 +52,7 @@ func _entry(board: Control) -> Texture2D:
 func _rect(board: Control, cell: Vector2i, outlet: bool, idle: bool) -> Rect2:
 	var span: float = board.tile() * (exit_ratio if outlet else entry_ratio)
 	var center: Vector2 = board._center(cell)
-	if sky and idle:
+	if sky and idle and (outlet or board.state.portal_owner == Rules.FIXED_PORTAL):
 		center.y -= roundf(sin(TAU * step / STEPS + (PI if outlet else 0.0)))
 	return Rect2(center - Vector2.ONE * span / 2, Vector2.ONE * span)
 
@@ -66,8 +66,14 @@ func draw_entry(board: Control, cell: Vector2i, idle := false) -> void:
 		board.draw_rect(Rect2(p-Vector2(3,1)*u, Vector2(6,2)*u), Color("#584078"))
 		board.draw_rect(Rect2(p-Vector2(2,2)*u, Vector2(4,4)*u), Color("#584078"))
 		if board.state.portal_owner != Rules.FIXED_PORTAL:
-			for i in 3:
-				board.draw_rect(Rect2(rect.position.round()+Vector2(12,i+1)*u, Vector2(3-i,1)*u), Color("#ffe8a6"))
+			# A folded tab in the carrier's own paper color anchors the inlet.
+			var corner := Vector2(rect.end.x, rect.position.y).round()
+			var owner: int = board.state.portal_owner
+			for i in 4:
+				var start := corner + Vector2(i-4,i)*u
+				board.draw_rect(Rect2(start, Vector2(4-i,1)*u), board.PALE[owner])
+				board.draw_rect(Rect2(start, Vector2.ONE*u),board.PAPER[owner])
+				board.draw_rect(Rect2(start+Vector2.UP*u, Vector2.ONE*u),Color("#fff6d4"))
 	if idle:
 		_flow(board, rect, false)
 
@@ -81,9 +87,25 @@ func draw_exit(board: Control, cell: Vector2i, idle := false) -> void:
 		_flow(board, rect, true)
 
 
+func _cloud_rim(board: Control, rect: Rect2, outlet: bool, phase: float) -> void:
+	var unit := maxf(1, floorf(rect.size.x / 18))
+	for side: int in [-1,1]:
+		for i in 2:
+			var f := fposmod(phase + i*0.5,1.0)
+			var u := f if outlet else 1.0-f
+			var x := side * (0.15 + 0.34*u)
+			var y := 0.12 - 0.12*sin(PI*u) if outlet else 0.07 + 0.14*sin(TAU*u)
+			var p := (rect.get_center()+Vector2(x,y)*rect.size.x).round()
+			var alpha := sin(PI*f)
+			board.draw_rect(Rect2(p+Vector2(-2,1)*unit,Vector2(4,1)*unit), Color("#9584ba",alpha))
+			board.draw_rect(Rect2(p-Vector2(2,0)*unit,Vector2(4,1)*unit), Color("#fff8ea",alpha))
+			board.draw_rect(Rect2(p-Vector2.ONE*unit,Vector2(2,1)*unit), Color("#fff8ea",alpha))
+
+
 func _flow(board: Control, rect: Rect2, outlet: bool) -> void:
 	var phase := float(step) / STEPS
 	if sky:
+		_cloud_rim(board,rect,outlet,phase)
 		for i in 2:
 			var t := fposmod(phase + i * 0.5, 1.0)
 			if t <= 0.1 or t >= 0.85:

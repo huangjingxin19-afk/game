@@ -37,6 +37,31 @@ func fixture(length: int, direction: Vector2i) -> Dictionary:
 	return {"state":Links.configure(state,start,direction), "goals":[[],[]]}
 
 
+func check_rebound(steps: Array, should_split: bool) -> void:
+	var m := Motion.new()
+	m.ocean = true
+	expect(m.start(steps), "start recoil fixture")
+	var cues := []
+	var seen := false
+	for frame in 600:
+		m.tick(1.0/60, func(sound): cues.append(sound))
+		if not m.active:
+			break
+		if seen or m.rebound_time <= 0 or m.rebound_time > 0.21:
+			continue
+		seen = true
+		var bond: Vector4i = steps.back().bites.back().bond
+		var a := Vector2i(bond.x,bond.y)
+		var b := Vector2i(bond.z,bond.w)
+		var shift := m.recoil(a,54)
+		expect(shift.dot(Vector2(a-b)) > 0 and shift == -m.recoil(b,54), "opposite recoil")
+		for cell in Links.component(m.shown_state.links[0],a):
+			expect(m.recoil(cell,54) == shift, "bank moves as one piece")
+	expect(seen == should_split and not m.active, "only fully separated pieces rebound")
+	expect(cues.count(&"paper_separate") == int(should_split), "one separation cue")
+	expect(m.rebound_time == 0, "rebound settles before exit")
+
+
 func stroke(session: Session, ocean := false) -> Array:
 	var motion := Motion.new()
 	motion.ocean = ocean
@@ -80,6 +105,7 @@ func run() -> void:
 			expect(session.commit(candidate),"valid fold")
 			var landed: Dictionary = candidate.steps.front().state
 			var committed := session.state.duplicate(true)
+			check_rebound(candidate.steps,true)
 			var sounds := stroke(session, true)
 			expect(sounds.count(&"paper_separate") == 1 and not sounds.has(&"crab_block"),"split once after last bite")
 			expect(sounds.count(&"scissors_snip") == length,"one snip per bond")
@@ -95,6 +121,7 @@ func run() -> void:
 	var landed: Dictionary = plan.steps.front().state
 	session.commit(plan)
 	expect(session.actions[0][5] == 3 and session.state != landed, "cut complete without animation")
+	check_rebound(plan.steps,false)
 	var blocked_sounds := stroke(session, true)
 	expect(blocked_sounds.count(&"crab_block") == 1 and not blocked_sounds.has(&"paper_separate"),"blocked without separation")
 	var partial := session.state

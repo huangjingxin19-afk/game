@@ -403,9 +403,10 @@ func _select_paper(paper: int) -> void:
 	board.layer_lift = 0.0
 	if paper != Rules.AUTO:
 		_notify_player("已选" + Rules.LABELS[paper])
-		lift_tween = create_tween()
-		lift_tween.tween_method(_lift_marker, 0.0, 4.0, 0.10)
-		lift_tween.tween_method(_lift_marker, 4.0, 0.0, 0.16)
+		lift_tween = create_tween().set_trans(Tween.TRANS_SINE)
+		var lift := clampf(board.tile() * 0.09, 3, 6)
+		lift_tween.tween_method(_lift_marker, 0.0, lift, 0.12).set_ease(Tween.EASE_OUT)
+		lift_tween.tween_method(_lift_marker, lift, 0.0, 0.20).set_ease(Tween.EASE_IN_OUT)
 	_persist()
 	_refresh()
 
