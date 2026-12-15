@@ -265,7 +265,7 @@ func run() -> void:
 		print(l.id," ",game.session.history.size()," ",events)
 		expect(game.session.won() and game.modal=="result",l.id+" solved")
 		if i == 29:
-			expect(game.cleared == 30 and game.overlay_title.text == "全部通关啦！","finale")
+			expect(game.cleared == 30 and game.overlay_title.text == "主线全部通关！","finale")
 			await create_timer(0.85).timeout
 			await capture("finale")
 		var reset := follow(i)

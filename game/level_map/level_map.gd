@@ -6,7 +6,24 @@ signal chapter_changed(index: int, dragged: bool)
 signal sound_cue(cue: StringName)
 signal branch_selected(index: int)
 const BranchArt = preload("branch_art.gd")
-var branches := [-1,-1,-1]
+var branches := [-1,-1,-1,-1,-1,-1]
+var branch_cues := {}
+
+func announce_branches(number: int) -> void:
+	for i in BranchArt.ANCHORS.size():
+		if BranchArt.ANCHORS[i] == number:
+			branch_cues[i] = 3.0
+
+func _advance_branch_cues(delta: float) -> void:
+	for i in branch_cues.keys():
+		var y: float = points[BranchArt.ANCHORS[i]-1].y + BranchArt.OFFSET[i].y - roundf(camera.offset) - header_end
+		if y < 24 or y > stage.size.y - 18 or camera.dragged and camera.pointer != -1:
+			continue
+		branch_cues[i] -= delta
+		if branch_cues[i] <= 0:
+			branch_cues.erase(i)
+			queue_redraw()
+
 signal level_selected(index: int)
 signal start_requested
 signal settings_requested
@@ -232,9 +249,9 @@ func _pointer(id: int, pos: Vector2, pressed: bool, cancelled: bool) -> void:
 				button.pressed.emit()
 			return
 		if Rect2(Vector2.ZERO,stage.size).has_point(pos):
-			for i in 3:
-				var center: Vector2 = markers[10*i+9].position+Vector2(15,15)+BranchArt.OFFSET[i]
-				if branches[i]>=0 and Rect2(center-Vector2(14,14),Vector2(28,28)).has_point(pos):
+			for i in branches.size():
+				var center: Vector2 = markers[BranchArt.ANCHORS[i]-1].position+Vector2(15,15)+BranchArt.OFFSET[i]
+				if BranchArt.visible_at(self,center.y) and BranchArt.HIT.has_point(pos-center):
 					branch_selected.emit(i)
 					return
 			for i in markers.size():
@@ -289,6 +306,8 @@ func _process(delta: float) -> void:
 		_move_home(delta)
 	if not progress.slots.is_empty():
 		hud.tick_icons(delta,motion_enabled,not markers[progress.active].visible)
+		if not intro.visible and not branch_cues.is_empty():
+			_advance_branch_cues(delta)
 	if motion_enabled:
 		clock = fposmod(clock + delta*0.6,40)
 		queue_redraw()
@@ -340,8 +359,8 @@ func _draw() -> void:
 		Ocean.paint(self,clock,phase)
 	if top < -870:
 		SkyMotion.paint(self,phase)
-	for i in 3:
-		BranchArt.paint(self,i,points[10*i+9],branches[i])
+	for i in branches.size():
+		BranchArt.paint(self,i,branches[i])
 	draw_set_transform(Vector2.ZERO)
 	_draw_companions(top,phase)
 
@@ -351,7 +370,7 @@ func _draw_companions(top: float, phase: float) -> void:
 	var spots := [
 		[2,1,Vector2(36,305)], [7,3,Vector2(83,24)],
 		[9,2,Vector2(26,-592)], [20,3,Vector2(46,-1037)],
-		[26,1,Vector2(172,-1378)]
+		[26,1,Vector2(172,-1398)]
 	]
 	for spot in spots:
 		var foot: Vector2 = spot[2]

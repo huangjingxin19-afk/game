@@ -18,8 +18,9 @@ static func pair(chapter: int) -> Array[Dictionary]:
 		result.append(level)
 	return result
 
-static func unlocked(chapter: int, done: Dictionary) -> bool:
-	for level in Catalog.CHAPTERS[chapter].levels:
-		if not done.has(level.id):
-			return false
-	return true
+# One-based main level numbers, in chapter and slot order.
+const ANCHORS := [10,10,18,20,27,30]
+
+static func unlocked(index: int, done: Dictionary) -> bool:
+	var chapter := index / 2
+	return done.has(Catalog.CHAPTERS[chapter].levels[(ANCHORS[index]-1)%10].id)

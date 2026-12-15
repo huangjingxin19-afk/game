@@ -267,6 +267,23 @@ func draw_half(board: Control, above: bool) -> void:
 	board.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 
+# A missing bond can be a folded notch or a partial cut. Only separate
+# components can move independently, even when their edges touch.
+static func separated(links: Dictionary, bond: Vector4i) -> bool:
+	return not Links.component(links, Vector2i(bond.x, bond.y)).has(Vector2i(bond.z, bond.w))
+
+
+static func cut_notice(steps: Array) -> String:
+	if steps.is_empty() or steps.back().kind != "scissors":
+		return ""
+	var cut: Dictionary = steps.back()
+	for bite in cut.bites:
+		for color in bite.colors:
+			if separated(cut.state.links[color], bite.bond):
+				return "海浪把纸推到剪线上，螃蟹剪开了纸。" if steps.any(func(s): return s.kind == "wave") else ""
+	return "只剪开了一部分，纸还连在一起。"
+
+
 func draw_seams(board: Control, stacks: Dictionary) -> void:
 	if not board.state.has("links"):
 		return
@@ -281,6 +298,11 @@ func draw_seams(board: Control, stacks: Dictionary) -> void:
 			if board.state.links[color].get(bond, false) and not (fresh and phase == "close"):
 				continue
 			var trailing := active and color in previous_lifted_colors and bond == Links.crossing(lip_vertex - direction, direction)
+			if not fresh and not trailing and not separated(board.state.links[color], bond):
+				var rect: Rect2 = board._cell_rect(cell)
+				var start := rect.position + Vector2(d) * rect.size
+				board.draw_dashed_line(start.round(), rect.end.round(), Color(board.PAPER[color], 0.52), 1.0, 3.0)
+				continue
 			_draw_cut_edges(board, stacks, cell, d, color, fresh, trailing)
 
 

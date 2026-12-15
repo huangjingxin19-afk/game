@@ -19,30 +19,34 @@ func attach(game) -> void:
 
 func refresh(game) -> void:
 	var map = game.pixel_nodes.level_map
-	for i in 3:
-		var stars := 0
-		for level in pairs[i]:
-			if store.record(level).get("won",false):
-				stars += 1
-		map.branches[i] = stars if Catalog.unlocked(i,game.completed_ids) else -1
+	for i in Catalog.ANCHORS.size():
+		var level: Dictionary = pairs[i/2][i%2]
+		var r := store.record(level)
+		var status := 2 if r.get("won",false) else (1 if r.has("revision") else 0)
+		map.branches[i] = status if Catalog.unlocked(i,game.completed_ids) else -1
+		if map.branches[i] != 0:
+			map.branch_cues.erase(i)
 	map.queue_redraw()
 
 func show(index: int, game) -> void:
 	if not Catalog.unlocked(index,game.completed_ids):
+		game.pixel_nodes.level_map.notify("通过第 %d 关解锁挑战" % Catalog.ANCHORS[index])
+		game.game_audio.play_cue(&"ui_locked")
 		return
-	var actions := []
-	for level in pairs[index]:
-		var r := store.record(level)
-		var caption: String = level.number+"  "+level.title
-		if r.get("best",0)>0:
-			caption += " · 最佳 %d 步"%r.best
-		elif r.get("won",false):
-			caption += " · 已完成"
-		if r.get("moves",[]) is Array and not r.get("moves",[]).is_empty():
-			caption = level.number+"  "+level.title+" · 继续 %d 步"%r.moves.size()
-		actions.append([caption,enter.bind(level.id,game)])
-	actions.append(["返回地图",game._close_dialog])
-	game._show_dialog("branch",Catalog.NAMES[index],"任选挑战，进度独立保存",actions)
+	enter(pairs[index/2][index%2].id, game)
+
+func unlock_note(number: int) -> String:
+	var i := Catalog.ANCHORS.find(number)
+	if i < 0:
+		return ""
+	if Catalog.ANCHORS.count(number) > 1:
+		return "已解锁支线挑战 · %s、%s\n点击地图上的金星图标进入" % [pairs[i/2][0].title,pairs[i/2][1].title]
+	return "已解锁支线挑战 · %s\n点击地图上的金星图标进入" % pairs[i/2][i%2].title
+
+func locate(game, number: int) -> void:
+	var map = game.pixel_nodes.level_map
+	map.camera.locate(map.points[number-1])
+	map._place()
 
 func enter(id: String, game) -> void:
 	var next := {}
@@ -50,7 +54,7 @@ func enter(id: String, game) -> void:
 		for level in pair:
 			if level.id==id:
 				next = level
-	if next.is_empty() or not Catalog.unlocked(next.branch,game.completed_ids):
+	if next.is_empty() or not Catalog.unlocked(next.branch*2+next.slot,game.completed_ids):
 		return
 	if game.session!=null and not game._persist():
 		game.overlay_note.text = "保存失败，请重试。"
@@ -59,6 +63,7 @@ func enter(id: String, game) -> void:
 		main = {"levels":game.levels, "index":game.level_index,"session":game.session,
 			"selection":game.selection, "table":game.hint_table, "reset":game.layout_reset}
 	current = next
+	game.pixel_nodes.level_map.branch_cues.erase(next.branch*2+next.slot)
 	var loaded := store.resume(current)
 	var active: Array[Dictionary] = [current]
 	game.levels = active
@@ -73,7 +78,7 @@ func enter(id: String, game) -> void:
 	game._resume_game(true)
 
 func leave(game) -> void:
-	var index: int = current.branch
+	var index: int = current.branch*2+current.slot
 	game.levels = main.levels
 	game.level_index = main.index
 	game.session = main.session
@@ -84,19 +89,19 @@ func leave(game) -> void:
 	main = {}
 	current = {}
 	game._show_levels()
-	var map = game.pixel_nodes.level_map
-	map.camera.locate(map.points[index*10+9])
-	map._place()
-	show(index,game)
+	locate(game, Catalog.ANCHORS[index])
 
 func result(game, play: bool) -> void:
 	var other: Dictionary = pairs[current.branch][1-current.slot]
 	var note := "本次 %d 步 · 最佳 %d 步"%[game.session.actions.size(),store.record(current).get("best",0)]
 	if game.save_failed:
-		note = "保存失败，请返回秘境重试"
-	game._show_dialog("result","挑战完成",note,[
-		["挑战"+other.number+" · "+other.title,enter.bind(other.id,game)],
-		["重新挑战",game._restart],["返回秘境",game._leave_result]])
+		note = "保存失败，请返回地图重试"
+	var actions := []
+	if Catalog.unlocked(other.branch*2+other.slot, game.completed_ids):
+		actions.append(["挑战"+other.number+" · "+other.title,enter.bind(other.id,game)])
+	actions.append(["重新挑战",game._restart])
+	actions.append(["返回地图",game._leave_result])
+	game._show_dialog("result","挑战完成",note,actions)
 	if play:
 		game.game_audio.play_result(false,false,current.chapter_id,false)
 

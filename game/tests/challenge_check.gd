@@ -33,6 +33,8 @@ func frame(id: String) -> void:
 		await process_frame
 
 func run() -> void:
+	if DisplayServer.get_name() == "headless":
+		root.size = Vector2i(430,820)
 	game = preload("res://scenes/game.tscn").instantiate()
 	game.store = preload("res://board/progress_store.gd").new(game.levels,path)
 	game.preferences.path = path+".cfg"
@@ -40,9 +42,16 @@ func run() -> void:
 	await process_frame
 	var map = game.pixel_nodes.level_map
 	map.skip_intro()
-	check(map.branches==[-1,-1,-1],"locked")
-	for l in game.levels:
-		game.completed_ids[l.id]=true
+	check(map.branches==[-1,-1,-1,-1,-1,-1],"locked")
+	for n in game.levels.size():
+		game.completed_ids[game.levels[n].id]=true
+		game.challenges.refresh(game)
+		for k in 6:
+			check((map.branches[k]>=0)==(n+1>=[10,10,18,20,27,30][k]),"unlock %d %d"%[n,k])
+		check(game.challenges.unlock_note(n+1).is_empty() == (n+1 not in [10,18,20,27,30]),"unlock note")
+		if n in [17,26]:
+			game.challenges.enter(game.challenges.pairs[n/10][1].id,game)
+			check(game.challenges.current.is_empty(),"second challenge remains locked")
 	for id in game.tutorials.guides:
 		game.tutorials.read_ids[id]=true
 	game._open_level(1)
@@ -51,22 +60,38 @@ func run() -> void:
 	main.commit(main.preview(h.paper,h.cell,h.direction))
 	game._persist()
 	game._show_levels()
-	check(map.branches==[0,0,0] and map.progress.counts==[10,10,10],"old profile")
+	check(map.branches==[0,0,0,0,0,0] and map.progress.counts==[10,10,10],"old profile")
+	check(map.branch_cues.is_empty(),"old profile does not replay arrow animation")
+	await process_frame
+	map.camera.locate(map.points[9])
+	map._place()
+	map.announce_branches(10)
+	map.announce_branches(20)
+	map.motion_enabled=false
+	map._advance_branch_cues(1.0)
+	check(map.branch_cues=={0:2.0,1:2.0,3:3.0},"only visible cues advance with motion off")
+	map._advance_branch_cues(2.1)
+	check(map.branch_cues=={3:3.0},"both forest cues expire")
+	map.motion_enabled=true
 	for branch in [1,0,2]:
-		map.camera.locate(map.points[branch*10+9])
-		map._place()
-		for n in 4: await process_frame
-		await shot("branch%d"%branch)
-		var pos: Vector2 = map.markers[10*branch+9].position+Vector2(15,15)+map.BranchArt.OFFSET[branch]
-		map._pointer(7,pos,true,false)
-		map._pointer(7,pos,false,false)
-		check(game.modal=="branch","branch hit %s"%branch)
-		await process_frame
-		await shot("list%d"%branch)
 		for level in C.pair(branch):
-			if game.modal!="branch":
-				game.challenges.show(branch,game)
-			game.overlay_actions.get_child(level.slot).pressed.emit()
+			var k: int = 2*branch+level.slot
+			var anchor: int = C.ANCHORS[k]-1
+			map.camera.locate(map.points[anchor])
+			map._place()
+			for n in 4: await process_frame
+			await shot("branch%d"%k)
+			var pos: Vector2 = map.markers[anchor].position+Vector2(15,15)+map.BranchArt.OFFSET[k]
+			pos += Vector2(-8,-16)
+			map._pointer(7,pos,true,false)
+			map._pointer(7,pos+Vector2.DOWN*10,false,false)
+			check(game.challenges.current.is_empty(),"drag over challenge icon scrolls")
+			map.camera.locate(map.points[anchor])
+			map._place()
+			map._pointer(7,pos,true,false)
+			map._pointer(7,pos,false,false)
+			check(game.challenges.current.get("id")==level.id,"direct branch tap %d"%k)
+			check(not map.branch_cues.has(k),"opening a challenge dismisses its cue")
 			for n in 4: await process_frame
 			await play(level)
 			if failures:
@@ -78,15 +103,14 @@ func run() -> void:
 				game._manual_save(true)
 			else:
 				game._leave_result()
-			check(game.modal=="branch" and game.levels.size()==30 and game.session==main and game.level_index==1,"restore")
+			check(game.modal=="" and game.levels.size()==30 and game.session==main and game.level_index==1,"restore")
 			check(game.store.load_progress().session.actions==main.actions,"main untouched")
 		game._close_dialog()
 		if failures:
 			break
-		check(map.branches[branch]==2,"badge")
+		check(map.branches[branch*2]==2 and map.branches[branch*2+1]==2,"badge")
 		await shot("won%d"%branch)
 	if failures==0 and not capture:
-		game.challenges.show(0,game)
 		game.challenges.enter("forest_challenge_01",game)
 		check(game.session.actions.is_empty(),"clean replay")
 		game._restart()
@@ -179,7 +203,7 @@ func play(level: Dictionary) -> void:
 			if j==0 and not capture:
 				game._pause()
 				game._manual_save(true)
-				check(game.modal=="branch" and game.levels.size()==30,"pause exit")
+				check(game.modal=="" and game.levels.size()==30,"pause exit")
 				game.challenges.enter(level.id,game)
 				check(s.state==game.session.state,"pause resume")
 				s=game.session

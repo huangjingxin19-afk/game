@@ -6,6 +6,7 @@ const Rules = preload("res://board/fold_rules.gd")
 const Store = preload("res://board/progress_store.gd")
 const Hints = preload("res://board/hint_table.gd")
 const Solver = preload("res://tests/hint_solver.gd")
+const Seams = preload("res://presentation/scissor_motion.gd")
 # Independent reference routes for device order and replay.
 const ROUTES := [
 	"002R 013U",
@@ -93,8 +94,23 @@ func check_devices(level: Dictionary) -> void:
 		expect(not entries.has(Hints.state_key(state)),level.id+" requires "+device)
 
 
+func check_wave_seams(level: Dictionary) -> void:
+	var session := Session.new(level)
+	var ride := session.preview(0, Vector2i(4,3), Vector2i.LEFT)
+	expect(ride.valid and ride.has("wave") and ride.wave.distance == 1 and ride.cut_count == 0, "18 notch rides without a cut")
+	var bond := Rules.Paper.edge(Vector2i(2,3),Vector2i(3,3))
+	var links: Dictionary = ride.state.links[0]
+	expect(not links.has(bond) and not Seams.separated(links,bond), "18 touching notch still moves together")
+	expect(Seams.cut_notice(ride.steps).is_empty(), "18 no cut notice for wave alone")
+	var split := session.preview(0, Vector2i(1,3), Vector2i.RIGHT)
+	expect(split.valid and split.has("wave") and split.cut_count == 3, "18 wave reaches crab")
+	expect(Seams.separated(split.state.links[0],Vector4i(3,2,4,2)), "18 lower corner is independent after crab")
+	expect("螃蟹" in Seams.cut_notice(split.steps), "18 wave explains actual separation")
+
+
 func _initialize() -> void:
 	var levels := Catalog.all()
+	check_wave_seams(levels[17])
 	var path := "user://ocean-test-%d.json" % OS.get_process_id()
 	var store := Store.new(levels,path)
 	var done := {}
@@ -136,6 +152,7 @@ func _initialize() -> void:
 				var cells: Array = state.stacks.keys().filter(func(c): return 0 in state.stacks[c])
 				var connected: bool = Rules.Paper.component(state.links[0],cells[0]).size()==cells.size()
 				expect(fold.steps.back().kind=="scissors" and connected==(j==0),"partial cut then separation")
+				expect(("还连" in Seams.cut_notice(fold.steps)) == connected, "14 partial cut feedback")
 				expect(state.links[1]==before.links[1],"reef protects orange")
 			if fold.has("wave"):
 				waves += 1
