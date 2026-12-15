@@ -1,5 +1,5 @@
 extends RefCounted
-## One empty-to-occupied transition, sampled after rotation. No recursive triggers.
+## Trigger once on empty -> occupied after the fold and any rotation.
 const Blower = preload("blower.gd")
 const Paper = preload("res://board/paper_links.gd")
 
@@ -9,25 +9,34 @@ static func resolve(before: Dictionary, landed: Dictionary) -> Dictionary:
 	var hit: Vector2i = wave.cell
 	if before.stacks.has(hit) or not landed.stacks.has(hit):
 		return {}
-	var color: int = landed.stacks[hit].back()
-	var plan := Blower.inspect_push(landed, hit, wave.direction, wave.grade, color)
-	if plan.has("reason"):
-		return plan
+	var plan := Blower.inspect_push(landed,hit,wave.direction,wave.grade)
 	if plan.is_empty():
-		return {"reason":"wave_blocked", "blocked_cell":hit}
-	if plan.distance == 0:
-		return {"reason":"wave_blocked", "impact_edge":plan.blocked_edge, "path_from":hit}
+		return {}
 	var next := landed.duplicate()
 	next.stacks = plan.stationary.duplicate(true)
 	next.links = landed.links.duplicate(true)
-	var moves := []
-	for cell: Vector2i in plan.cells:
-		var target: Vector2i = cell + wave.direction * plan.distance
-		if next.stacks.has(target) or target == landed.cutter:
-			return {"reason":"wave_occupied", "blocked_cell":target, "path_from":cell}
-		next.stacks[target] = [color]
-		moves.append({"from":cell, "to":target, "final":target})
-	# Translate only the carried component. Keep all prior cuts and layer identities.
-	Paper.after_fold(landed, next, color, moves, plan.cells)
-	plan.moves = moves
-	return {"kind":"wave", "data":plan, "state":next}
+	# Translate each original bond once, even when cut pieces of one colour
+	# move into each other's old cells. Never weld adjacent sheets together.
+	var offsets := {}
+	for g in plan.groups:
+		if not offsets.has(g.paper):
+			offsets[g.paper] = {}
+		for pos: Vector2i in g.cells:
+			offsets[g.paper][pos] = wave.direction * g.distance
+	for pos: Vector2i in landed.stacks:
+		for p in landed.stacks[pos]:
+			if not offsets.get(p,{}).has(pos):
+				continue
+			var target: Vector2i = pos + offsets[p][pos]
+			if not next.stacks.has(target):
+				next.stacks[target] = []
+			next.stacks[target].append(p)
+	for p in offsets:
+		var links := {}
+		for edge: Vector4i in landed.links[p]:
+			var a := Vector2i(edge.x,edge.y)
+			var b := Vector2i(edge.z,edge.w)
+			var offset: Vector2i = offsets[p].get(a,Vector2i.ZERO)
+			links[Paper.edge(a+offset,b+offset)] = landed.links[p][edge]
+		next.links[p] = links
+	return {"kind":"wave","data":plan,"state":next}

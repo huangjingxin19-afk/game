@@ -23,11 +23,11 @@ grade = 1
 [resource]
 script = ExtResource("base")
 id = "ocean_006"
-layout_revision = 2
+layout_revision = 3
 title = "浪花邮差"
 difficulty = "简单"
 minimum = 3
-hint = "让青纸乘浪上移一格，留意靠岸后还要收起的纸角。"
+hint = "让纸角落到浪格上。浪沿箭头扫过整条水道，碰到的纸片都会随浪移动。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
 devices = Array[ExtResource("dev")]([SubResource("wave")])

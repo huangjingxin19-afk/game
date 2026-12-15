@@ -140,7 +140,11 @@ func run() -> void:
 		await process_frame
 		await create_timer(0.35).timeout
 		await snap(expected)
-		if book.lesson_tabs.size()==2:
+		if book.lesson_tabs.size()==(3 if i in [16,24] else 2):
+			if i in [16,24]:
+				book.lesson_tabs[2].pressed.emit()
+				var relay = book.demo.player
+				expect(relay.guide.id=="incoming" and relay.clips[0].fold.wave.groups.map(func(g):return g.distance)==[2,1],"relay page")
 			book.lesson_tabs[0].pressed.emit()
 			expect(book.demo.player.guide.id!=expected,"basic page")
 			book.lesson_tabs[1].pressed.emit()

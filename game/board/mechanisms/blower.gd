@@ -1,66 +1,131 @@
 extends RefCounted
-## Only a preview query. The caller still supplies the trigger, direction and grade.
-const Rules = preload("res://board/fold_rules.gd")
+## One ray, one impulse per connected piece. Each tick is resolved simultaneously.
+const Paper = preload("res://board/paper_links.gd")
+const Shape = preload("res://board/board_shape.gd")
+const Walls = preload("walls.gd")
 
 
 static func preview(state: Dictionary, hit: Vector2i, direction: Vector2i, grade: int, color: int) -> Dictionary:
-	var plan := inspect_push(state, hit, direction, grade, color)
-	return {} if plan.has("reason") else plan
+	if not state.stacks.has(hit) or (color >= 0 and color not in state.stacks[hit]):
+		return {}
+	var source := state.duplicate()
+	if not source.has("links"):
+		source.links = Paper.initial_links(state.stacks)
+	return inspect_push(source,hit,direction,grade)
 
 
-# Keep preview's empty-plan contract for the manual wind lab.
-static func inspect_push(state: Dictionary, hit: Vector2i, direction: Vector2i, grade: int, color: int) -> Dictionary:
-	if color not in [Rules.AUTO, Rules.CYAN, Rules.ORANGE]:
-		return {}
-	if direction not in Rules.DIRECTIONS or grade < 1 or grade > 3:
-		return {}
-	var paper := Rules.paper_at(state, hit, color)
-	if paper not in [Rules.CYAN, Rules.ORANGE]:
-		return {}
-	var cells := {}
-	var blocked_edge := Vector4i.ZERO
-	var stationary: Dictionary = state.stacks.duplicate(true)
-	# Teleported cells retain their identity. Only explicit links split a sheet.
-	var linked := state.has("links")
-	var piece := Rules.Paper.component(state.links[paper], hit) if linked else {}
-	for pos: Vector2i in state.stacks:
-		if not state.stacks[pos].has(paper) or (linked and not piece.has(pos)):
+static func _pieces(state: Dictionary, lane: Array) -> Array:
+	var seen := {}
+	var groups := []
+	# Scan the lane first so a long sheet takes its first contact as its anchor.
+	for cell: Vector2i in lane + state.stacks.keys():
+		for p: int in state.stacks.get(cell,[]):
+			if seen.has(Vector3i(cell.x,cell.y,p)):
+				continue
+			var cells := Paper.component(state.links[p],cell)
+			for at: Vector2i in cells:
+				seen[Vector3i(at.x,at.y,p)] = true
+			groups.append({"paper":p,"cells":cells,"anchor":cell,"direct":cell in lane,
+				"distance":0,"start":-1,"blocked_edge":Vector4i.ZERO})
+	return groups
+
+
+static func _tick(state: Dictionary, groups: Array, d: Vector2i, tick: int) -> void:
+	var occupied := {}
+	var active := {}
+	var blocked := {}
+	var ahead := {}
+	for i in groups.size():
+		var g: Dictionary = groups[i]
+		if g.direct:
+			active[i] = true
+		for pos: Vector2i in g.cells:
+			var at := pos + d * int(g.distance)
+			if not occupied.has(at):
+				occupied[at] = []
+			occupied[at].append(i)
+	for i in groups.size():
+		var g: Dictionary = groups[i]
+		ahead[i] = {}
+		var moves := []
+		for pos: Vector2i in g.cells:
+			var dest := pos + d * (int(g.distance)+1)
+			if not Shape.can_land(state,dest) or dest == state.get("cutter",Vector2i(-1,-1)):
+				blocked[i] = Vector4i.ZERO
+			moves.append({"from":pos,"to":dest})
+			for j in occupied.get(dest,[]):
+				if j!=i:
+					ahead[i][j] = true
+		var edge := Walls.first_hit(state,g.paper,moves)
+		if edge!=Vector4i.ZERO:
+			blocked[i] = edge
+	# Back-propagate stops first. A pinned sheet cannot shove a neighbour.
+	var changed := true
+	while changed:
+		changed = false
+		for i in ahead:
+			if blocked.has(i):
+				continue
+			for j in ahead[i]:
+				if blocked.has(j):
+					blocked[i] = blocked[j]
+					changed = true
+					break
+	var queue := active.keys()
+	var cursor := 0
+	while cursor < queue.size():
+		var i: int = queue[cursor]
+		cursor += 1
+		if blocked.has(i):
+			groups[i].blocked_edge = blocked[i]
 			continue
-		cells[pos] = true
-		stationary[pos].erase(paper)
-		if stationary[pos].is_empty():
-			stationary.erase(pos)
-	# Resolve the whole sheet one step at a time. A wall can stop it before
-	# a farther hole or rim. Neither of those is a valid preview on its own.
-	var walls: Dictionary = state.get("wall_edges", {})
-	var distance := grade
-	# In a tie, show the impact along the selected line of force.
-	var lanes: Array = cells.keys()
-	if not walls.is_empty():
-		lanes.sort_custom(func(a: Vector2i, b: Vector2i):
-			return a.distance_squared_to(hit) < b.distance_squared_to(hit))
-	for n in range(1, grade + 1):
-		if not walls.is_empty():
-			var moves := []
-			for pos: Vector2i in lanes:
-				moves.append({"from": pos, "to": pos + direction * n})
-			blocked_edge = Rules.Walls.first_hit(state, paper, moves)
-			if blocked_edge != Vector4i.ZERO:
-				distance = n - 1
-				break
-		for pos: Vector2i in cells:
-			if not Rules.Shape.can_land(state, pos + direction * n):
-				return {"reason":"wave_blocked", "blocked_cell":pos + direction * n, "path_from":pos}
-	var gap := 0
-	var upstream := hit - direction
-	while Rules.Shape.can_cross(state, upstream):
-		if walls.has(Rules.Walls.between(upstream, upstream + direction)):
-			return {"reason":"wave_blocked", "impact_edge":Rules.Walls.between(upstream, upstream + direction),
-				"upstream":true, "path_from":hit}
-		if state.stacks.has(upstream):
-			return {"reason":"wave_blocked", "blocked_cell":upstream, "upstream":true,
-				"blocking_paper":state.stacks[upstream].back(), "path_from":hit}
-		gap += 1
-		upstream -= direction
-	return {"paper":paper, "cells":cells, "stationary":stationary, "distance":distance,
-		"blocked_edge":blocked_edge, "gap":gap}
+		if groups[i].start < 0:
+			groups[i].start = tick
+		groups[i].distance += 1
+		for j in ahead[i]:
+			if not active.has(j):
+				active[j] = true
+				queue.append(j)
+
+
+static func inspect_push(state: Dictionary, hit: Vector2i, d: Vector2i, grade: int) -> Dictionary:
+	if d not in [Vector2i.RIGHT,Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN] or grade not in range(1,4):
+		return {}
+	var first := hit
+	while Shape.can_cross(state,first-d):
+		first -= d
+	var lane := []
+	var at := first
+	var walls: Dictionary = state.get("wall_edges",{})
+	while Shape.can_cross(state,at):
+		lane.append(at)
+		if walls.has(Walls.between(at,at+d)):
+			break
+		at += d
+	var groups := _pieces(state,lane)
+	for tick in grade:
+		_tick(state,groups,d,tick)
+	var stationary: Dictionary = state.stacks.duplicate(true)
+	var affected := []
+	var moves := []
+	var impact := Vector4i.ZERO
+	var primary := {}
+	for g in groups:
+		if not g.direct and g.distance==0:
+			continue
+		affected.append(g)
+		if primary.is_empty() or (g.cells.has(hit) and g.paper==state.stacks[hit].back()):
+			primary = g
+		if g.blocked_edge!=Vector4i.ZERO:
+			impact = g.blocked_edge
+		for pos: Vector2i in g.cells:
+			stationary[pos].erase(g.paper)
+			if stationary[pos].is_empty():
+				stationary.erase(pos)
+			var dest := pos + d * int(g.distance)
+			moves.append({"from":pos,"final":dest,"to":dest,"paper":g.paper})
+	if primary.is_empty():
+		return {}
+	return {"paper":primary.paper,"cells":primary.cells,"distance":primary.distance,
+		"stationary":stationary,"moves":moves,"groups":affected,"lane":lane,
+		"blocked_edge":impact,"gap":lane.find(affected[0].anchor)}

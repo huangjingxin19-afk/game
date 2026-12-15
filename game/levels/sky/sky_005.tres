@@ -20,7 +20,7 @@ id = &"s1"
 color = 1
 cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(0, 1)])
 required = true
-target = Array[Vector2i]([Vector2i(0, 1)])
+target = Array[Vector2i]([Vector2i(3, 1)])
 
 [sub_resource type="Resource" id="wave"]
 script = ExtResource("wave")
@@ -38,10 +38,11 @@ end = Vector2i(6, 4)
 [resource]
 script = ExtResource("base")
 id = "sky_005"
+layout_revision = 2
 title = "借崖停靠"
 difficulty = "普通"
 minimum = 3
-hint = "收起下端的青纸，移开挡风的橙纸，借断崖停住。"
+hint = "让两张纸一起乘风。青纸会先碰到断崖，橙纸能再往前一格。"
 intro = ""
 board_size = Vector2i(7, 6)
 holes = Array[Vector2i]([Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(5, 1), Vector2i(6, 1), Vector2i(0, 4), Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(0, 5), Vector2i(1, 5), Vector2i(4, 5), Vector2i(5, 5), Vector2i(6, 5)])

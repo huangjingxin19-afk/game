@@ -67,13 +67,15 @@ func bypass(index: int, banned: String) -> String:
 							xs.append(move.from.x)
 						if xs.min()<=1 and xs.max()>=4:
 							continue
-					if banned=="blue_cut" and paper==0 and not f.cuts.is_empty():
+					if banned=="orange_cut" and paper==1 and not f.cuts.is_empty():
 						continue
 					if banned=="press" and f.has("turn"):
 						continue
 					if banned=="mid_orange" and paper==1 and state.stacks.has(state.turntable.button):
 						continue
 					if banned=="mid_portal" and f.transfer_from!=Rules.NONE and state.stacks.has(state.turntable.button):
+						continue
+					if banned=="shared" and f.has("wave") and f.wave.groups.size()>1:
 						continue
 					if banned=="wind" and f.has("wave"):
 						continue
@@ -98,7 +100,7 @@ func bypass(index: int, banned: String) -> String:
 func check_dependencies() -> void:
 	for i in range(21,30):
 		var rules: Array = {21:["both","portal"],22:["move_gate","portal","orange"],23:["wind"],
-			24:["wind"],25:["blue_cut","wind","orange"],26:["press"],27:["release","mid_orange"],
+			24:["wind","shared"],25:["orange_cut","wind","orange"],26:["press"],27:["release","mid_orange"],
 			28:["carry","portal"],29:["move_gate","carry","mid_portal","release","yellow"]}[i]
 		for rule in rules:
 			var path_found := bypass(i,rule)
@@ -113,12 +115,12 @@ func check_layout_upgrade() -> void:
 	for i in 20:
 		completed[levels[i].id] = true
 	for i in range(20,30):
-		var changed := i in [21,22,23,25,26,27,29]
+		var changed := i in [21,22,23,24,25,26,27,29]
 		var level: Dictionary = levels[i]
-		expect(level.layout_revision == (2 if changed else 1), level.id+" revision")
+		expect(level.layout_revision == (3 if i in [23,25] else (2 if changed else 1)), level.id+" revision")
 		var previous := levels.duplicate()
 		previous[i] = level.duplicate()
-		previous[i].layout_revision = 1
+		previous[i].layout_revision = maxi(1,level.layout_revision-1)
 		var session := Session.new(level)
 		var h := table.suggest(i,session.state,[])
 		expect(session.commit(session.preview(h.paper,h.cell,h.direction)),level.id+" first move")
@@ -192,7 +194,7 @@ func run() -> void:
 			var fail = Session.new(l)
 			fail.commit(fail.preview(0,Vector2i(3,4),Vector2i.UP))
 			var attempt = fail.preview(0,Vector2i(1,2),Vector2i.RIGHT)
-			expect(attempt.reason=="wave_blocked" and game.board.obstruction.message(attempt,true)=="橙纸挡住了来风。","sky feedback")
+			expect(attempt.valid and attempt.wave.groups.map(func(g):return g.distance)==[3,2],"orange flies one cell farther")
 		var events := []
 		for j in l.minimum:
 			game._request_hint()

@@ -30,12 +30,12 @@ grade = 3
 [resource]
 script = ExtResource("base")
 id = "ocean_007"
-layout_revision = 2
+layout_revision = 3
 holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(6, 1), Vector2i(0, 4), Vector2i(1, 4), Vector2i(6, 4)])
 title = "靠岸"
 difficulty = "普通"
 minimum = 4
-hint = "收起右下方的纸角，让另一角靠上礁石，三格的浪提前停下。"
+hint = "留住朝向礁石的纸角，三格的浪也会提前停下。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
 devices = Array[ExtResource("dev")]([SubResource("wall"), SubResource("wave")])

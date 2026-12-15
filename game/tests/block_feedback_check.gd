@@ -40,9 +40,9 @@ func check_locations() -> void:
 	landed.links = Rules.Paper.initial_links(landed.stacks)
 	landed.wave = {"cell":b,"direction":Vector2i.RIGHT,"grade":1}
 	var wave := Wave.resolve(before,landed)
-	expect(wave.reason == "wave_occupied" and wave.blocked_cell == hole, "wave destination")
+	expect(wave.data.groups.size()==2 and wave.state.stacks.has(hole+Vector2i.RIGHT),"move downstream paper")
 	landed.wall_edges = {edge:true}
-	expect(Wave.resolve(before,landed).get("impact_edge") == edge, "wave stops at wall")
+	expect(Wave.resolve(before,landed).data.blocked_edge == edge, "wave stops at wall")
 	landed.wall_edges = {Vector4i(4,1,4,2):true}
 	landed.wave.grade = 3
 	landed.stacks.erase(hole)
@@ -69,18 +69,10 @@ func run() -> void:
 	game._touch(1,start,true,false)
 	game._drag(1,down)
 	var mark = board.obstruction
-	expect(mark.hit.get("blocked_cell") == Vector2i(1,4), "highlight orange cell upstream of trigger")
-	expect(game.hint_label.text == "橙纸挡住了来浪。", "explain the actual failed stage")
-	if "--capture" in OS.get_cmdline_user_args():
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://../.runtime/blocked.png")
+	expect(mark.hit.is_empty() and game.candidate.valid and game.candidate.wave.groups.size()==2,"two paper forecast")
 	game._drag(1,start)
-	expect(mark.hit.is_empty() and not game.pixel_nodes.toast.visible, "reset clears marker")
-	game._drag(1,down)
-	game._touch(1,down,false,false)
-	expect(mark.released and game.session.history.is_empty(), "hold on release without committing")
-	await create_timer(0.7).timeout
-	expect(mark.hit.is_empty(), "marker expires")
+	game._touch(1,start,false,false)
+	expect(mark.hit.is_empty() and game.session.history.is_empty(),"cancel forecast")
 	for index in [3,4]:
 		game._open_level(index)
 		if game.modal == "tutorial":
@@ -101,7 +93,9 @@ func run() -> void:
 			"legal direction clears warning")
 		game._touch(1,start,false,true)
 	game._show_levels()
+	game.game_audio.set_music(false)
 	await create_timer(2.4).timeout
+	OS.delay_msec(350)
 	game.queue_free()
 	await process_frame
 	for suffix in ["",".bak",".tmp"]:

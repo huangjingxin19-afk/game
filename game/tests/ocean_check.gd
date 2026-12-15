@@ -16,8 +16,8 @@ const ROUTES := [
 	"003U 012R 021U",
 	"023U 011D 033U 052L",
 	"003R 023R 031R 042L",
-	"012R 043L 150L 251R 032R 044R",
-	"104U 103R 112D 040D 044L 054U",
+	"012R 043L 032R 044R 162L",
+	"104R 112D 040D 124U 044L 054U",
 ]
 var failures := 0
 
@@ -102,7 +102,7 @@ func _initialize() -> void:
 		and loaded.read_guides.has("vortex") and loaded.session.history.is_empty(),"old ocean layout")
 	var blocked := Session.new(levels[19])
 	var wrong := blocked.preview(0,Vector2i(5,0),Vector2i.DOWN)
-	expect(wrong.reason=="wave_blocked" and not blocked.commit(wrong) and blocked.history.is_empty(),"clear upstream first")
+	expect(wrong.valid and wrong.wave.groups.size()==2 and blocked.history.is_empty(),"preview carries orange too")
 	for i in ROUTES.size():
 		var level := levels[i+10]
 		check_hints(level)
@@ -129,15 +129,14 @@ func _initialize() -> void:
 				var connected: bool = Rules.Paper.component(state.links[0],cells[0]).size()==cells.size()
 				expect(fold.steps.back().kind=="scissors" and connected==(j==0),"partial cut then separation")
 				expect(state.links[1]==before.links[1],"reef protects orange")
-			if i==8 and j in [1,2]:
-				var hit := session.preview(0,Vector2i(3,2),Vector2i.RIGHT)
-				expect(hit.get("reason")=="wave_blocked","clear both upstream sheets")
 			if fold.has("wave"):
 				waves += 1
 				expect(fold.wave.distance==[1,2,2,2,1][i-5],level.id+" wave distance")
 				if i==8:
+					expect(fold.wave.groups.size()==3 and fold.wave.moves.size()==7,"three sails ride the same wave")
 					expect(fold.wave.cells.size()==2 and not fold.wave.cells.has(Vector2i(2,3)),"only upper sheet moves")
 				if i==9:
+					expect(fold.wave.groups.size()==2,"both papers ride the return current")
 					expect(fold.steps.map(func(s): return s.kind)==["fold","turn","wave","scissors"],"final combo order")
 			if session.won():
 				done[level.id] = true

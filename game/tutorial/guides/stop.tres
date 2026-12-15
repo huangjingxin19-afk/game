@@ -6,7 +6,6 @@
 [ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
 [ext_resource type="Script" path="res://levels/devices/wave.gd" id="wave"]
 [ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
-[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="tutorial_step"]
 [ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
 [ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
 
@@ -22,7 +21,7 @@ target = Array[Vector2i]([Vector2i(3, 0), Vector2i(3, 1)])
 script = ExtResource("sheet")
 id = &"p1"
 color = 1
-cells = Array[Vector2i]([Vector2i(0, 1)])
+cells = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1)])
 required = false
 target = Array[Vector2i]([])
 
@@ -54,15 +53,15 @@ paper = 0
 start = Vector2i(1, 1)
 direction = Vector2i(1, 0)
 prompt = "把青纸折到箭头上"
-result_note = "碰到断崖，只移动了一格"
+result_note = "青纸走一格，橙纸走两格"
 hold = 2.6
 
 [resource]
 script = ExtResource("data")
 id = "stop"
-title = "提前停靠"
+title = "迎风停靠"
 icon = ExtResource("icon")
-note = "三个圆点表示最多吹三格。只要一格碰到断崖，整张纸就会提前停下。"
-initial_prompt = "留意右侧的断崖"
+note = "风会推动沿途的每张纸。青纸碰到断崖先停下，橙纸再走一格。"
+initial_prompt = "留意箭头两侧的纸和断崖"
 example = SubResource("example")
 steps = [SubResource("step2")]

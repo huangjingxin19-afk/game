@@ -298,14 +298,14 @@ func _seal(badge: Control,stamped: bool,i: int) -> void:
 		badge.draw_rect(Rect2(4,3,86,30),color,false,1)
 
 
-func detail(key: String, choice: Array, advanced := false) -> void:
+func detail(key: String, choice: Array, advanced := false, relay := false) -> void:
 	if choice.is_empty() or not index.unlocked(choice):
 		return
 	var id: String = choice[0]
 	var extra := index.advanced(id)
 	if advanced and extra.is_empty():
 		return
-	var guide = guides.get(extra if advanced else Index.CORE.get(id,id))
+	var guide = guides.get("incoming" if relay else (extra if advanced else Index.CORE.get(id,id)))
 	if not guide:
 		return
 	# The full first-visit lesson also shows the switch being released.
@@ -341,11 +341,13 @@ func detail(key: String, choice: Array, advanced := false) -> void:
 		_label(guide.title,29,209,78,24,14,PIGMENT[choice[1]])
 	var two_pages := not extra.is_empty()
 	if two_pages:
-		for i in 2:
-			var active := advanced == (i == 1)
-			var rect := Rect2(108+i*127,146 if themed else 98,122,40)
-			var button := _button("基础操作" if i==0 else "进阶技巧",rect,
-				detail.bind(key,choice,i==1),tint if active else PAPER,15)
+		var labels := ["基础","遇阻","接力"] if key=="风浪推动" else ["基础操作","进阶技巧"]
+		var width := floorf(254.0/labels.size())
+		for i in labels.size():
+			var active := i == (2 if relay else (1 if advanced else 0))
+			var rect := Rect2(108+i*width,146 if themed else 98,width-5,40)
+			var button := _button(labels[i],rect,
+				detail.bind(key,choice,i!=0,i==2),tint if active else PAPER,15)
 			button.disabled = active
 			lesson_tabs.append(button)
 	_icon(id,art,32,150 if themed else 108,true)

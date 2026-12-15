@@ -30,12 +30,12 @@ direction = Vector2i(1, 0)
 [resource]
 script = ExtResource("base")
 id = "ocean_008"
-layout_revision = 2
+layout_revision = 3
 holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(6, 0), Vector2i(6, 4), Vector2i(5, 4)])
 title = "涨潮裁帆"
 difficulty = "普通"
 minimum = 4
-hint = "先收窄船帆，让浪把两排纸送到剪线上。"
+hint = "先收窄船帆，让海浪把两排纸一起送到剪线上。"
 board_size = Vector2i(7, 5)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
 devices = Array[ExtResource("dev")]([SubResource("wave"), SubResource("scissors")])

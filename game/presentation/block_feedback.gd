@@ -38,14 +38,12 @@ static func message(fold: Dictionary, sky := false) -> String:
 static func _describe(fold: Dictionary) -> String:
 	match fold.reason:
 		"wave_blocked":
-			if fold.has("blocking_paper"):
-				return Rules.LABELS[fold.blocking_paper] + "挡住了来浪。"
 			if fold.get("upstream", false):
 				return "这段墙挡住了来浪。"
 			if fold.has("impact_edge"):
 				return "纸贴着墙，浪推不动。"
 			return "海浪推过这里时没有足够空间。"
-		"wave_occupied": return "海浪的落点被占住了。"
+		"wave_occupied": return "纸片会在受阻的位置停下。"
 		"turn_blocked":
 			if fold.has("impact_edge"):
 				return "这段墙挡住了旋转。"

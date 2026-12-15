@@ -1,5 +1,5 @@
 extends RefCounted
-## Optional presentation for an already chosen paper, direction and distance.
+## One advancing front drives all participating sheets.
 ## No trigger, move history or puzzle rules are owned by this object.
 const Rules = preload("res://board/fold_rules.gd")
 const Blower = preload("res://board/mechanisms/blower.gd")
@@ -15,6 +15,9 @@ var impact_time := -1.0
 var cue := Cue.new()
 var cells := {}
 var stationary := {}
+var groups := []
+var lane := []
+var impact_at := 0
 var cell: Vector2i
 var paper: int
 var axis: Vector2
@@ -47,19 +50,29 @@ func prepare_plan(state: Dictionary, theme: String, hit: Vector2i, direction: Ve
 	distance = plan.distance
 	blocked_edge = plan.blocked_edge
 	var walls: Dictionary = state.get("wall_edges", {})
-	cell = hit
+	groups = plan.groups
+	lane = plan.lane
+	cell = groups[0].anchor
+	impact_at = grade
+	impact_time = -1.0
+	var reach := 0
+	for group in groups:
+		var finish := maxi(0,group.start)+int(group.distance)
+		reach = maxi(reach,finish)
+		if group.blocked_edge != Vector4i.ZERO:
+			impact_at = mini(impact_at,finish)
 	axis = Vector2(direction)
 	source = state
 	flow = Tide.new() if theme == "ocean" else Gust.new()
 	flow.power = grade
-	if distance < grade:
-		flow.stop_after = distance
+	if reach < grade:
+		flow.stop_after = reach
 	flow.gap = plan.gap
 	var tangent := Vector2i(direction.y, -direction.x)
 	# Only the contiguous exposed part of this edge lights up.
 	for sign_x in [-1, 1]:
-		var next := hit + tangent * int(sign_x)
-		while cells.has(next) and not cells.has(next - direction) and not walls.has(Rules.Walls.between(next, next-direction)):
+		var next := cell + tangent * int(sign_x)
+		while groups[0].cells.has(next) and not groups[0].cells.has(next - direction) and not walls.has(Rules.Walls.between(next, next-direction)):
 			if sign_x < 0:
 				flow.left -= Flow.UNIT
 			else:
@@ -76,7 +89,7 @@ func advance(delta: float) -> bool:
 	light = move_toward(light, 1.0 if armed else 0.0, step * 5)
 	if flow.elapsed >= 0:
 		flow.sample_time(flow.elapsed + step)
-		if blocked_edge != Vector4i.ZERO and flow.elapsed >= flow.contact() and flow.travel >= distance:
+		if blocked_edge != Vector4i.ZERO and flow.elapsed >= flow.contact() and flow.travel >= impact_at:
 			impact_time = impact_time + step if impact_time >= 0 else 0.0
 	return true
 
@@ -86,13 +99,31 @@ func start() -> void:
 	flow.sample_time(0)
 
 
-func _surface(point: Vector2) -> Vector2:
-	var projected := frame * flow.surface(inverse * point)
-	if blocked_edge != Vector4i.ZERO:
-		# Pin the leading edge as it makes contact, keeping the ripple upstream.
-		var beyond := (projected - point).dot(axis) - (distance - flow.travel) * frame.y.length()
-		projected -= axis * maxf(0, beyond)
-	return projected.round()
+func _surface(point: Vector2, anchor: Vector2, remaining: float, strength: float) -> Vector2:
+	var local := inverse * point
+	var projected := frame * (flow.surface(local-anchor)+anchor)
+	var shift := (projected-point)*strength
+	shift -= axis*maxf(0,shift.dot(axis)-remaining*frame.y.length())
+	return (point+shift).round()
+
+
+func _sweep(board, tile: float) -> void:
+	# A narrow crest or streak follows the same cells as the rules, including
+	# the part past the arrow. Stagger highlights, not the collision clock.
+	var t := flow.elapsed-flow.contact()
+	if t < 0 or t > 0.65:
+		return
+	var front := t/0.65*(lane.size()+2)
+	for i in lane.size():
+		var alpha := maxf(0,1-absf(front-i-1)*0.55)
+		if alpha<=0:
+			continue
+		var c: Vector2 = board._center(lane[i])
+		for j in [-1,1]:
+			var side: Vector2 = axis.orthogonal()*tile*0.27*j
+			var end: Vector2 = c+side+axis*tile*0.36
+			board.draw_line((end-axis*tile*0.72).round(),end.round(),Color("fffdf2",alpha*0.85),2)
+			board.draw_rect(Rect2(end.round()-Vector2.ONE*2,Vector2.ONE*4),Color("bfd9ff" if flow is Gust else "b6f4ee",alpha))
 
 
 func draw(board) -> void:
@@ -110,12 +141,24 @@ func draw(board) -> void:
 		board._draw_papers(source.stacks)
 	else:
 		board._draw_papers(stationary)
-		var offset := axis * roundf(flow.travel * tile)
-		PaperMesh.shadows(board, cells, offset, flow.lift, _surface)
+		var batches := []
+		for g in groups:
+			var travel := clampf(flow.travel-maxi(0,g.start),0,g.distance)
+			var offset := axis*roundf(travel*tile)
+			var anchor: Vector2 = board._center(g.anchor)
+			var strength := 1.0 if g.direct else smoothstep(g.start-0.15,g.start+0.15,flow.travel)
+			if g.distance==0:
+				strength *= 0.2
+			var surface := _surface.bind(inverse.basis_xform(anchor-center),maxf(0,g.distance-travel),strength)
+			PaperMesh.shadows(board,g.cells,offset,flow.lift*strength,surface)
+			batches.append([g,offset,surface,anchor,strength])
 		board.draw_set_transform_matrix(frame)
 		flow.draw_back(board)
 		board.draw_set_transform(Vector2.ZERO)
-		PaperMesh.draw(board, cells, offset, flow.lift, _surface, paper, axis, center, flow.moving)
+		for batch in batches:
+			var g: Dictionary = batch[0]
+			PaperMesh.draw(board,g.cells,batch[1],flow.lift*batch[4],batch[2],g.paper,axis,batch[3],flow.moving)
+		_sweep(board,tile)
 		board.draw_set_transform_matrix(frame)
 		flow.draw_front(board)
 	if flow.elapsed < 0.24:

@@ -54,7 +54,23 @@ static func _wind(board: Control, p: Vector2, u: float, wave: Dictionary) -> voi
 
 static func forecast(board: Control, plan: Dictionary) -> void:
 	var sky: bool = board.stage_art != null and board.stage_art.id == "sky"
-	for move: Dictionary in plan.moves:
-		var area: Rect2 = board._cell_rect(move.final, 4)
-		board.draw_rect(area,Color("a3cbf5",0.45) if sky else Color(WATER,0.35))
-		board.draw_rect(area,Color("6874ab") if sky else RIM,false,2)
+	var ink := Color("6874ab") if sky else RIM
+	var tint := Color("a3cbf5",0.32) if sky else Color(WATER,0.28)
+	var d := Vector2(board.state.wave.direction)
+	for cell in plan.lane:
+		var center: Vector2 = board._center(cell)
+		var half: Vector2 = d*board.tile()*0.5
+		board.draw_line(center-half,center+half,tint,board.tile()*0.42)
+		board.draw_dashed_line(center-half,center+half,Color(ink,0.65),2,5)
+	for g in plan.groups:
+		for cell in g.cells:
+			var rect: Rect2 = board._cell_rect(cell,2)
+			for side in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+				if not g.cells.has(cell+side):
+					var mid := rect.get_center()+Vector2(side)*rect.size*0.5
+					var span := Vector2(side).orthogonal()*rect.size*0.5
+					board.draw_line(mid-span,mid+span,FOAM,2)
+	for move in plan.moves:
+		var area: Rect2 = board._cell_rect(move.final,5)
+		board.draw_rect(area,Color(board.PAPER[move.paper],0.46))
+		board.draw_rect(area,ink,false,2)
