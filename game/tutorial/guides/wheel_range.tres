@@ -58,12 +58,21 @@ prompt = "把橙纸向右折，压住云朵"
 result_note = "青纸跟着纸轮转动了"
 hold = 2.3
 
+[sub_resource type="Resource" id="step2"]
+script = ExtResource("sky_step")
+paper = 1
+start = Vector2i(1, 2)
+direction = Vector2i(0, 1)
+prompt = "把橙纸向下折，让云朵弹起"
+result_note = "青纸两次共转了半圈"
+hold = 2.4
+
 [resource]
 script = ExtResource("data")
 id = "wheel_range"
-title = "纸轮范围"
+title = "纸轮范围与回转"
 icon = ExtResource("icon")
-note = "云边围住的九格是纸轮范围。只要有一格纸在里面，这张纸就要全部收进来才能转。"
+note = "伸进纸轮的纸要全部收进九格内。松开云朵，纸轮会沿原方向再转一次。"
 initial_prompt = "看青纸伸出云边的那一格"
 example = SubResource("example")
-steps = [SubResource("step0"), SubResource("step1")]
+steps = [SubResource("step0"), SubResource("step1"), SubResource("step2")]

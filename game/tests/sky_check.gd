@@ -59,9 +59,23 @@ func bypass(index: int, banned: String) -> String:
 					var f := Rules.resolve_fold(state,paper,cell,dir)
 					if not f.valid:
 						continue
-					if banned=="wind" and f.has("wave"):
+					if banned=="move_gate" and state.entry!=f.landed.entry:
 						continue
-					if banned=="cut" and not f.cuts.is_empty():
+					if banned=="both" and f.moves.size()>=2:
+						var xs := []
+						for move in f.moves:
+							xs.append(move.from.x)
+						if xs.min()<=1 and xs.max()>=4:
+							continue
+					if banned=="blue_cut" and paper==0 and not f.cuts.is_empty():
+						continue
+					if banned=="press" and f.has("turn"):
+						continue
+					if banned=="mid_orange" and paper==1 and state.stacks.has(state.turntable.button):
+						continue
+					if banned=="mid_portal" and f.transfer_from!=Rules.NONE and state.stacks.has(state.turntable.button):
+						continue
+					if banned=="wind" and f.has("wave"):
 						continue
 					if banned=="release" and f.has("turn") and state.stacks.has(state.turntable.button):
 						continue
@@ -82,9 +96,10 @@ func bypass(index: int, banned: String) -> String:
 
 
 func check_dependencies() -> void:
-	for i in [24,25,27,28,29]:
-		var rules: Array = {24:["wind"],25:["cut","wind","orange"],27:["release"],
-			28:["carry","portal"],29:["carry","portal","release","yellow"]}[i]
+	for i in range(21,30):
+		var rules: Array = {21:["both","portal"],22:["move_gate","portal","orange"],23:["wind"],
+			24:["wind"],25:["blue_cut","wind","orange"],26:["press"],27:["release","mid_orange"],
+			28:["carry","portal"],29:["move_gate","carry","mid_portal","release","yellow"]}[i]
 		for rule in rules:
 			var path_found := bypass(i,rule)
 			expect(path_found.is_empty(),"%d bypass %s %s"%[i+1,rule,path_found])
@@ -93,7 +108,32 @@ func check_dependencies() -> void:
 	expect(not Solver.new(no_wall,levels[24].goals).solve().has(Hints.state_key(no_wall)),"25 needs cliff")
 
 
+func check_layout_upgrade() -> void:
+	var completed := {}
+	for i in 20:
+		completed[levels[i].id] = true
+	for i in range(20,30):
+		var changed := i in [21,22,23,25,26,27,29]
+		var level: Dictionary = levels[i]
+		expect(level.layout_revision == (2 if changed else 1), level.id+" revision")
+		var previous := levels.duplicate()
+		previous[i] = level.duplicate()
+		previous[i].layout_revision = 1
+		var session := Session.new(level)
+		var h := table.suggest(i,session.state,[])
+		expect(session.commit(session.preview(h.paper,h.cell,h.direction)),level.id+" first move")
+		var old := Store.new(previous,path)
+		expect(old.save_progress(completed,i,Rules.AUTO,session,["star"]) == OK,level.id+" old save")
+		var restored := Store.new(levels,path).load_progress()
+		expect(restored.completed==completed and restored.read_guides.has("star") and restored.level==i,
+			level.id+" keep progress and guides")
+		expect(restored.get("layout_reset",false)==changed and
+			restored.session.state==(level.state if changed else session.state),level.id+" restore layout")
+		completed[level.id] = true
+
+
 func run() -> void:
+	check_layout_upgrade()
 	check_dependencies()
 	root.size = Vector2i(430,820)
 	if "--capture" in OS.get_cmdline_user_args():
@@ -130,6 +170,8 @@ func run() -> void:
 			if game.modal=="tutorial":
 				var demo = game.tutorials.card.demo
 				var player = demo.player
+				if i==27:
+					expect(player.clips.back().after.turntable.phase==2,"release demo")
 				for t in [0.6,2.6,3.36,4.8,player.duration-1.4]:
 					player.seek(demo,t)
 					await process_frame
@@ -177,7 +219,7 @@ func run() -> void:
 					expect(f.wave.distance < 3 and f.wave.blocked_edge != Vector4i.ZERO,"cliff stop")
 			if f.has("turn"):
 				events.append("carry" if f.turn.carries else "turn")
-			if i==21 and j==1:
+			if i==21 and j==l.minimum-1:
 				expect(f.moves.size()==2,"both islands fold together")
 			if not f.cuts.is_empty():
 				events.append("cut")

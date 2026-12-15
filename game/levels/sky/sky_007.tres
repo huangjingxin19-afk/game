@@ -9,9 +9,9 @@
 script = ExtResource("sheet")
 id = &"s0"
 color = 0
-cells = Array[Vector2i]([Vector2i(2, 1), Vector2i(3, 1), Vector2i(2, 2)])
+cells = Array[Vector2i]([Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1), Vector2i(3, 2)])
 required = true
-target = Array[Vector2i]([Vector2i(4, 1), Vector2i(4, 2)])
+target = Array[Vector2i]([Vector2i(4, 2), Vector2i(4, 3)])
 
 [sub_resource type="Resource" id="p1"]
 script = ExtResource("sheet")
@@ -32,8 +32,9 @@ script = ExtResource("base")
 id = "sky_007"
 title = "风车初转"
 difficulty = "简单"
-minimum = 2
-hint = "用橙纸压住云朵，再收拢转过来的青纸。"
+layout_revision = 2
+minimum = 3
+hint = "想想青纸转过一个直角后，哪两个纸尖要折到中间。"
 intro = ""
 board_size = Vector2i(6, 5)
 holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(1, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(0, 1), Vector2i(5, 3), Vector2i(2, 4), Vector2i(5, 4)])

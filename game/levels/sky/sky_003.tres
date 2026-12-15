@@ -9,7 +9,7 @@
 script = ExtResource("sheet")
 id = &"s0"
 color = 0
-cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2)])
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3)])
 required = true
 target = Array[Vector2i]([Vector2i(1, 2), Vector2i(5, 2)])
 
@@ -33,11 +33,12 @@ script = ExtResource("base")
 id = "sky_003"
 title = "会移动的门"
 difficulty = "普通"
-minimum = 3
-hint = "先把橙纸上的入口向左折，再让青纸穿过去。"
+layout_revision = 2
+minimum = 4
+hint = "让橙纸把入口送到青纸旁。收好青纸的下翼，再试着穿门。"
 intro = ""
 board_size = Vector2i(6, 5)
-holes = Array[Vector2i]([Vector2i(2, 0), Vector2i(3, 0), Vector2i(2, 4), Vector2i(3, 4)])
+holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(3, 1), Vector2i(2, 3), Vector2i(3, 3), Vector2i(0, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(4, 4)])
 sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1")])
 devices = Array[ExtResource("dev")]([SubResource("portal")])
 tutorial_ids = Array[String](["carrier"])

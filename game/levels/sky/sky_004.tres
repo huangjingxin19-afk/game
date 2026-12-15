@@ -9,9 +9,9 @@
 script = ExtResource("sheet")
 id = &"s0"
 color = 0
-cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2)])
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)])
 required = true
-target = Array[Vector2i]([Vector2i(4, 1), Vector2i(4, 2)])
+target = Array[Vector2i]([Vector2i(4, 2), Vector2i(5, 2)])
 
 [sub_resource type="Resource" id="wave"]
 script = ExtResource("wave")
@@ -25,11 +25,12 @@ script = ExtResource("base")
 id = "sky_004"
 title = "第一缕风"
 difficulty = "简单"
-minimum = 1
-hint = "向右折到风纹上，让风把整张纸送过去。"
+layout_revision = 2
+minimum = 3
+hint = "收起上方纸尖，向右借风。落地后再把纸尖折到目标上。"
 intro = ""
-board_size = Vector2i(7, 4)
-holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(6, 0), Vector2i(0, 3), Vector2i(6, 3)])
+board_size = Vector2i(7, 5)
+holes = Array[Vector2i]([Vector2i(0, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0), Vector2i(6, 1), Vector2i(0, 3), Vector2i(5, 3), Vector2i(6, 3), Vector2i(0, 4), Vector2i(1, 4), Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4)])
 sheets = Array[ExtResource("sheet")]([SubResource("p0")])
 devices = Array[ExtResource("dev")]([SubResource("wave")])
 tutorial_ids = Array[String](["gust"])

@@ -184,7 +184,7 @@ func run() -> void:
 			book.index.focus_level(game.levels[12],player.clips[0].after)
 			expect(book.index.relevant.front()=="螃蟹剪","split discovery")
 		if id=="wheel":
-			expect(player.clips[1].after.turntable.phase==2,"press and release")
+			expect(player.clips.size()==1 and player.clips[0].after.turntable.phase==1,"first press")
 		if id=="crease":
 			expect(player.clips[0].before==player.clips[1].before and player.clips[0].after!=player.clips[1].after,"same paper, different crease")
 		player.seek(book.demo,player.duration+0.2)

@@ -15,7 +15,7 @@ id = &"p0"
 color = 0
 cells = Array[Vector2i]([Vector2i(3, 0), Vector2i(3, 1), Vector2i(4, 1)])
 required = true
-target = Array[Vector2i]([Vector2i(5, 2), Vector2i(5, 1), Vector2i(4, 1)])
+target = Array[Vector2i]([Vector2i(5, 0), Vector2i(4, 0), Vector2i(4, 1)])
 
 [sub_resource type="Resource" id="p1"]
 script = ExtResource("sheet")
@@ -49,21 +49,12 @@ prompt = "把橙纸向右折，压住云朵"
 result_note = "青纸跟着纸轮转了四分之一圈"
 hold = 2.4
 
-[sub_resource type="Resource" id="step1"]
-script = ExtResource("sky_step")
-paper = 1
-start = Vector2i(1, 2)
-direction = Vector2i(0, 1)
-prompt = "把橙纸向下折，让云朵弹起"
-result_note = "青纸两次共转了半圈"
-hold = 2.4
-
 [resource]
 script = ExtResource("data")
 id = "wheel"
 title = "风之纸轮"
 icon = ExtResource("icon")
-note = "任意纸张压住云朵，纸轮就转四分之一圈。云朵弹起时，纸轮沿同一方向再转一次。"
+note = "任意纸张压住云朵，纸轮就转四分之一圈。看一看青纸会转到哪儿。"
 initial_prompt = "看左边的云朵和右边的青纸"
 example = SubResource("example")
-steps = [SubResource("step0"), SubResource("step1")]
+steps = [SubResource("step0")]
