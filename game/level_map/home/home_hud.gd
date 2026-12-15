@@ -149,29 +149,51 @@ func tick_icons(delta: float, motion: bool, away: bool) -> void:
 		atlas.queue_redraw()
 
 
+func _sea_shortcut(button: Button, ink: Color) -> void:
+	# A folded paper hull with a little life ring over the nameplate.
+	var foam := Color("fff9eb")
+	var rim := Color("95bfc0")
+	var stripe := Color("e5845c")
+	for row in 18:
+		var inset := maxi(0, int((row-8)/2))
+		button.draw_rect(Rect2(inset,25+row,38-2*inset,1),ink)
+		if row == 0 or row == 17:
+			continue
+		button.draw_rect(Rect2(inset+1,25+row,36-2*inset,1),rim)
+		if row < 15:
+			var fold := 2+int((14-row)/3)
+			button.draw_rect(Rect2(fold,25+row,38-2*fold,1),foam)
+	for ring in [[16,ink],[15,foam],[12,ink],[11,Color("d7edeb")]]:
+		button.draw_circle(Vector2(19,16),ring[0],ring[1])
+	for side in [-1,1]:
+		button.draw_rect(Rect2(16,14*side+16-int(side>0),6,2),stripe)
+		button.draw_rect(Rect2(14*side+19-int(side>0),13,2,6),stripe)
+	# Let the label overlap the lower arc.
+	button.draw_rect(Rect2(4,26,30,13),foam)
+	button.draw_rect(Rect2(7,40,24,1),Color("d7edeb"))
+
+
 func _draw_shortcut(button: Button) -> void:
 	var down := int(held == button or button.button_pressed)
 	var theme_id := action.chapter
-	var ink := Color(["76543f","63513f","665977"][theme_id])
-	var face := Color(["fae5c2","ffefda","fff7f4"][theme_id])
-	var shadow := Color(["bf906a","b48a64","c6bada"][theme_id])
+	var ink := Color(["76543f","39545b","665977"][theme_id])
+	var face := Color("fae5c2" if theme_id == 0 else "fff7f4")
 	var origin := Vector2(0,down)
 	button.draw_set_transform(origin)
-	for layer in [[0,2,38,41,ink],[1,3,36,39,shadow],[2,4,34,36,ink],[3,5,32,34,face]]:
-		var box := Rect2(layer[0],layer[1],layer[2],layer[3])
-		var corner := 4 if theme_id==2 else 2
-		button.draw_rect(box.grow_individual(-corner,0,-corner,0),layer[4])
-		button.draw_rect(box.grow_individual(0,-corner,0,-corner),layer[4])
+	if theme_id == 1:
+		_sea_shortcut(button, ink)
+	else:
+		var shadow := Color("bf906a" if theme_id == 0 else "c6bada")
+		for layer in [[0,2,38,41,ink],[1,3,36,39,shadow],[2,4,34,36,ink],[3,5,32,34,face]]:
+			var box := Rect2(layer[0],layer[1],layer[2],layer[3])
+			var corner := 4 if theme_id==2 else 2
+			button.draw_rect(box.grow_individual(-corner,0,-corner,0),layer[4])
+			button.draw_rect(box.grow_individual(0,-corner,0,-corner),layer[4])
 	match theme_id:
 		0:
 			for i in 4:
 				button.draw_rect(Rect2(2+i,2+i,5,2),Color("55704a"))
 				button.draw_rect(Rect2(3+i,2+i,3,1),Color("98b872"))
-		1:
-			for x in [3,31]:
-				for y in [3,38]:
-					button.draw_rect(Rect2(x,y,4,3),ink)
-					button.draw_rect(Rect2(x+1,y,2,3),Color("efc887"))
 		2:
 			for x in [10,19,28]:
 				var center := Vector2(x,6 if x==19 else 7)
@@ -179,13 +201,21 @@ func _draw_shortcut(button: Button) -> void:
 				button.draw_circle(center+Vector2.DOWN,5,face)
 			button.draw_rect(Rect2(6,6,26,8),face)
 	if button == atlas:
-		UI.draw_book(button,unseen,Vector2(6,1+down))
+		if theme_id == 1:
+			UI.draw_book(button,unseen,Vector2(9,5+down),0.8)
+		else:
+			UI.draw_book(button,unseen,Vector2(6,1+down))
 		button.draw_set_transform(origin)
 		if unseen and sparkle>2.2:
-			button.draw_rect(Rect2(26,4,5,1),Color("fffbee"))
-			button.draw_rect(Rect2(28,2,1,5),Color("fffbee"))
+			var star := Vector2(26,8) if theme_id == 1 else Vector2(28,4)
+			button.draw_rect(Rect2(star-Vector2(2,0),Vector2(5,1)),Color("fffbee"))
+			button.draw_rect(Rect2(star-Vector2(0,2),Vector2(1,5)),Color("fffbee"))
 	else:
-		button.draw_set_transform(origin-Vector2(0,roundf(3*sin(PI*hop/0.42))))
+		var pin := origin-Vector2(0,roundf(3*sin(PI*hop/0.42)))
+		if theme_id == 1:
+			button.draw_set_transform(pin+Vector2(3,4),0,Vector2.ONE*0.85)
+		else:
+			button.draw_set_transform(pin)
 		for i in 7:
 			button.draw_rect(Rect2(12+i,18+i,14-i*2,1),ink)
 			if i < 5:

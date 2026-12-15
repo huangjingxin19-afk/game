@@ -81,9 +81,9 @@ static func style_action(b: Button, variant: String, icon_name := "") -> void:
 	b.add_theme_constant_override("icon_max_width", 24)
 
 
-static func draw_book(atlas: Button, unseen: bool, offset := Vector2.ZERO) -> void:
+static func draw_book(atlas: Button, unseen: bool, offset := Vector2.ZERO, scale_factor := 1.0) -> void:
 	var ink := Color("694b37")
-	atlas.draw_set_transform(offset + Vector2(0,1 if atlas.button_pressed else 0))
+	atlas.draw_set_transform(offset + Vector2(0,1 if atlas.button_pressed else 0),0,Vector2.ONE*scale_factor)
 	for spec in [[2,4,22,19,ink],[3,3,20,21,ink],[4,4,18,19,Color("b77544")],
 			[4,18,18,4,Color("e6b880")],[6,19,16,2,Color("fff0c6")],[4,4,18,14,Color("f4ca82")],
 			[6,4,1,14,Color("b07d51")],[8,6,12,10,Color("ffeac1")],[15,17,3,6,Color("ba5340")]]:
