@@ -266,7 +266,7 @@ static func _skin(art: Resource, fill: Color, pressed := false, plaque := true) 
 static func update_hint(u: Dictionary, hint: Dictionary, stage: int, blocked: bool, won: bool, can_undo: bool) -> void:
 	var dead := hint.has("undo")
 	var complete := hint.has("paper") and stage == 2
-	u.hint_button.text = "方向" if stage == 1 else ("已提示" if complete else "提示")
+	u.hint_button.text = "看方向" if stage == 1 else ("已提示" if complete else "提示")
 	if dead:
 		u.hint_button.text = "查看建议"
 	u.hint_button.disabled = blocked or won or complete

@@ -60,6 +60,14 @@ func _rect(board: Control, cell: Vector2i, outlet: bool, idle: bool) -> Rect2:
 func draw_entry(board: Control, cell: Vector2i, idle := false) -> void:
 	var rect := _rect(board, cell, false, idle)
 	board.draw_texture_rect(_entry(board), rect, false)
+	if sky:
+		var u := maxf(1, roundf(rect.size.x/16))
+		var p := rect.get_center().round()
+		board.draw_rect(Rect2(p-Vector2(3,1)*u, Vector2(6,2)*u), Color("#584078"))
+		board.draw_rect(Rect2(p-Vector2(2,2)*u, Vector2(4,4)*u), Color("#584078"))
+		if board.state.portal_owner != Rules.FIXED_PORTAL:
+			for i in 3:
+				board.draw_rect(Rect2(rect.position.round()+Vector2(12,i+1)*u, Vector2(3-i,1)*u), Color("#ffe8a6"))
 	if idle:
 		_flow(board, rect, false)
 
@@ -67,6 +75,8 @@ func draw_entry(board: Control, cell: Vector2i, idle := false) -> void:
 func draw_exit(board: Control, cell: Vector2i, idle := false) -> void:
 	var rect := _rect(board, cell, true, idle)
 	board.draw_texture_rect(exit_texture, rect, false)
+	if sky:
+		_spark(board, rect.get_center().round(), maxi(1, roundi(rect.size.x/16)), Color("#fffbdc"))
 	if idle:
 		_flow(board, rect, true)
 
@@ -79,7 +89,7 @@ func _flow(board: Control, rect: Rect2, outlet: bool) -> void:
 			if t <= 0.1 or t >= 0.85:
 				continue
 			var u := t if outlet else 1.0 - t
-			var x := (-1.0 if i == 0 else 1.0) * (0.16 + u * 0.19)
+			var x := (-1.0 if i == 0 else 1.0) * (0.10 + u * 0.40)
 			var point := rect.get_center() + Vector2(x, -0.15 - u * 0.46) * rect.size.x
 			_spark(board, point, 2 if t > 0.28 and t < 0.68 else 1,
 				Color("#df9c54") if outlet else Color("#8c81b6"))

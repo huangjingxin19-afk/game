@@ -314,6 +314,8 @@ func _draw_cut_edges(board: Control, stacks: Dictionary, cell: Vector2i,
 	var tangent := Vector2(d.y, d.x)
 	var end: Vector2 = (board._cell_rect(cell).end).round()
 	var resting_gap := maxf(2.0, roundf(tile * 0.065))
+	if fresh and phase != "close" and lip_strength > 0 and separated(board.state.links[color], Links.edge(cell, cell+d)):
+		resting_gap += roundf(tile * 0.05 * sin(PI * lip_strength))
 	var ink := maxf(1.0, roundf(tile / 30.0))
 	var moving := (fresh or trailing) and (phase == "close" or lip_strength > 0.0)
 	var length := roundi((end - corner).length())

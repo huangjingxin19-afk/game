@@ -46,6 +46,10 @@ func draw(board: Control) -> void:
 				_gate_badge(board,end.round(),t)
 
 		_draw_plate(board,p,press)
+		if plate.open:
+			var u := maxf(1, floorf(board.tile()/28))
+			for offset in [Vector2(-3,0),Vector2(-2,1),Vector2(-1,2),Vector2(0,1),Vector2(1,0),Vector2(2,-1),Vector2(3,-2)]:
+				board.draw_rect(Rect2(p + offset*u, Vector2.ONE*2*u), Color("#ffdc80"))
 
 
 # The same cross-section marks the switch and its gate.

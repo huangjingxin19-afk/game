@@ -23,9 +23,8 @@ const PAPER_CONTACT := Color("#5D42354D")
 const PAPER_SHADOW := Color("#785B4336")
 const PAPER_SHADOW_EDGE := Color("#785B4320")
 const EDGE_DIRECTIONS := [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
-const GOAL_TEX = [preload("res://assets/board_pixel/goal_cyan.png"), preload("res://assets/board_pixel/goal_orange.png")]
+var cues := preload("res://presentation/board_cues.gd").new()
 const GOAL_FILL = [preload("res://assets/board_pixel/goal_fill_cyan.png"), preload("res://assets/board_pixel/goal_fill_orange.png")]
-const GOAL_OVER = [preload("res://assets/board_pixel/goal_on_paper_cyan.png"), preload("res://assets/board_pixel/goal_on_paper_orange.png")]
 const DUAL_FILL = preload("res://assets/board_pixel/goal_fill_dual.png")
 const GHOST_TEX = [preload("res://assets/board_pixel/ghost_cyan.png"), preload("res://assets/board_pixel/ghost_orange.png")]
 const CUTTER_TEX = preload("res://assets/board_pixel/cutter.png")
@@ -128,6 +127,8 @@ func track_drag(fold: Dictionary, lift: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if cues.advance(delta):
+		queue_redraw()
 	if wave_motion and state.has("wave") and push==null and is_visible_in_tree() and not state.stacks.has(state.wave.cell):
 		var old_tick := floori(wave_clock*12)
 		wave_clock += delta
@@ -224,16 +225,9 @@ func _draw() -> void:
 	var visible := layers.sheets(self, stacks, entry, lifting)
 	stacks = visible.stacks
 	entry = visible.entry
+	cues.sheets(self, stacks, lifting)
 	_draw_goals(stacks, entry)
 	_draw_devices(entry)
-	if chosen_layer != Rules.AUTO and animation.is_empty() and not lifting:
-		for cell: Vector2i in stacks:
-			if stacks[cell].size() < 2 or chosen_layer not in stacks[cell]:
-				continue
-			var marker := _marker_rect(cell).grow(-3)
-			marker.position.y -= roundf(layer_lift)
-			draw_rect(marker, Color("#fff9e4"), false, 5)
-			draw_rect(marker, PAPER[chosen_layer], false, 3)
 	if not pending_fold.is_empty():
 		_draw_landing_preview(pending_fold)
 	if lifting:
@@ -266,13 +260,12 @@ func _draw() -> void:
 	for plate in state.get("plates", []):
 		var cell: Vector2i = plate.cell
 		var ids := _goal_ids(cell)
-		if ids.size() > 1:
-			_shared_symbols(_marker_rect(cell), ids, stacks.get(cell, []), moving_decal_bounds)
-		elif not ids.is_empty():
-			_goal_symbols(_marker_rect(cell), ids)
+		if not ids.is_empty():
+			_goal_badges(_marker_rect(cell), ids, stacks.get(cell, []), moving_decal_bounds, true)
 		var stack: Array = stacks.get(cell, [])
 		if stack.size() > 1:
 			_layer_tabs(cell, stack)
+	cues.foreground(self, stacks)
 	obstruction.draw(self)
 
 
@@ -313,6 +306,10 @@ func _draw_shaped_surface() -> void:
 		var normal := Vector2(edge.z, edge.w)
 		var center := _center(Vector2i(edge.x, edge.y)) + normal * (tile()/2 + 1)
 		var half := normal.orthogonal() * tile()/2
+		var outside := Vector2i(edge.x + edge.z, edge.y + edge.w)
+		if Rect2i(Vector2i.ZERO, state.size).has_point(outside):
+			var shade := center + normal * 7
+			draw_line(shade-half, shade+half, Color("47395838"), 4)
 		draw_line(center-half, center+half, outline if uses_scenery() else FRAME_RECESS, 2.0)
 
 
@@ -493,6 +490,8 @@ func _layer_tabs(cell: Vector2i, stack: Array) -> void:
 	for i in range(count - 1, -1, -1):
 		var id: int = stack[i]
 		var span := roundf(width * (i + 1) / count)
+		if id == chosen_layer:
+			span += roundf(layer_lift)
 		var steps := maxi(3, roundi(span / maxf(2, t / 16)))
 		var strips: Array[Rect2] = []
 		for j in steps:
@@ -525,22 +524,6 @@ const GLYPHS := [
 ]
 
 
-func _goal_symbols(box: Rect2, ids: Array[int]) -> void:
-	var size := floorf(minf(minf(box.size.x, box.size.y) * 0.31, (box.size.x - 4) / ids.size()))
-	var pos := box.position.round() + Vector2(2, 2)
-	for id in ids:
-		draw_rect(Rect2(pos, Vector2.ONE * size), Color("#fff9e4"))
-		var rows: Array = GLYPHS[id]
-		var unit := size / 7.0
-		for y in 5:
-			for x in 5:
-				if rows[y][x] == "1":
-					var p := (Vector2(x+1, y+1) * unit).round()
-					var q := (Vector2(x+2, y+2) * unit).round()
-					draw_rect(Rect2(pos + p, q - p), PAPER[id])
-		pos.x += size
-
-
 # One stamp per requested sheet. The visible stack can differ from the settled
 # state while the paper is lifted, travelling or still emerging from a portal.
 const SHARED_GLYPHS := [
@@ -553,12 +536,17 @@ const GOAL_CHECK := ["0000000","0000011","0000111","1101110","1111100","0111000"
 const SMALL_CHECK := ["00001","00011","10110","11100","01000"]
 
 
-func _shared_symbols(rect: Rect2, ids: Array[int], stack: Array, avoid: Rect2) -> void:
+func _goal_badges(rect: Rect2, ids: Array[int], stack: Array, avoid: Rect2, reserve_center := false) -> void:
 	var n := ids.size()
 	var gap := 1.0 if n > 2 else 2.0
 	var side := floorf(minf(rect.size.y * 0.40, (rect.size.x - 4 - gap * (n - 1)) / n))
 	var width := side * n + gap * (n - 1)
 	var pos := Vector2(rect.get_center().x - width / 2, rect.position.y + 2).round()
+	if n == 1:
+		pos.x = roundf(rect.position.x + 2)
+		if not stack.has(ids[0]) and not reserve_center and not rect.intersects(avoid):
+			side = floorf(rect.size.x * 0.49)
+			pos = (rect.get_center() - Vector2.ONE * side / 2).round()
 	var rim := maxf(1, roundf(side / 12))
 	var pixels := minf(side, maxf(5, side - 2 * (rim + 1)))
 	var cream := Color("#fff9e4")
@@ -568,9 +556,13 @@ func _shared_symbols(rect: Rect2, ids: Array[int], stack: Array, avoid: Rect2) -
 		if badge.intersects(avoid):
 			continue
 		var done := stack.has(id)
-		draw_rect(badge, PAPER[id])
-		if not done:
-			draw_rect(badge.grow(-rim), cream)
+		if n == 1 and not done:
+			if not stack.is_empty():
+				draw_rect(badge, cream)
+		else:
+			draw_rect(badge, PAPER[id])
+			if not done:
+				draw_rect(badge.grow(-rim), cream)
 		var rows: Array = GOAL_CHECK if done else SHARED_GLYPHS[id]
 		if pixels < 7:
 			rows = SMALL_CHECK if done else GLYPHS[id]
@@ -589,43 +581,22 @@ func _draw_goal_cell(cell: Vector2i, covered: bool, avoid := Rect2(), stack: Arr
 	if ids.is_empty():
 		return
 	var rect := _marker_rect(cell)
-	if ids.size() > 1 or ids[0] >= 2:
-		var box := rect.grow(-3)
-		if not covered and ids.size() == 1:
-			draw_rect(box, Color(PALE[ids[0]], 0.42))
-		var thickness := maxf(2, roundf(minf(rect.size.x, rect.size.y) * 0.065))
-		for side in 4:
-			var vertical := side % 2 == 0
-			var edge := _paper_edge(box, side, thickness)
-			var step := edge.size / (Vector2(1, 3) if vertical else Vector2(3, 1))
-			for j in 3:
-				var offset := Vector2(0, step.y) if vertical else Vector2(step.x, 0)
-				var dash := Rect2((edge.position + offset * j).round(), (step - offset * 0.21).round())
-				if not dash.intersects(avoid):
-					draw_rect(dash, PAPER[ids[(side + j) % ids.size()]])
-		if ids.size() > 1:
-			_shared_symbols(rect, ids, stack, avoid)
-		elif not rect.intersects(avoid) or avoid.position.y > rect.position.y + rect.size.y * 0.36:
-			_goal_symbols(rect, ids)
-		return
-	var texture: Texture2D = GOAL_OVER[ids[0]] if covered else GOAL_TEX[ids[0]]
-	var blocked := rect.intersection(avoid)
-	if not blocked.has_area():
-		draw_texture_rect(texture, rect, false)
-		return
-	# Draw the goal around the moving entrance, preserving its central symbol.
-	var visible := [
-		Rect2(rect.position, Vector2(rect.size.x, blocked.position.y - rect.position.y)),
-		Rect2(Vector2(rect.position.x, blocked.end.y), Vector2(rect.size.x, rect.end.y - blocked.end.y)),
-		Rect2(Vector2(rect.position.x, blocked.position.y),
-			Vector2(blocked.position.x - rect.position.x, blocked.size.y)),
-		Rect2(Vector2(blocked.end.x, blocked.position.y), Vector2(rect.end.x - blocked.end.x, blocked.size.y))
-	]
-	var scale := texture.get_size() / rect.size
-	for part: Rect2 in visible:
-		if part.has_area():
-			var source := Rect2((part.position - rect.position) * scale, part.size * scale)
-			draw_texture_rect_region(texture, part, source)
+	var box := rect.grow(-3)
+	if not covered and ids.size() == 1 and ids[0] >= 2:
+		draw_rect(box, Color(PALE[ids[0]], 0.42))
+	var thickness := maxf(2, roundf(rect.size.x * 0.065))
+	for side in 4:
+		var vertical := side % 2 == 0
+		var edge := _paper_edge(box, side, thickness)
+		var step := edge.size / (Vector2(1, 3) if vertical else Vector2(3, 1))
+		for j in 3:
+			var offset := Vector2(0, step.y) if vertical else Vector2(step.x, 0)
+			var dash := Rect2((edge.position + offset * j).round(), (step - offset * 0.21).round())
+			if not dash.intersects(avoid):
+				draw_rect(dash, PAPER[ids[(side + j) % ids.size()]])
+	# Reserve the center for a device, even if the underlying paper is absent.
+	var device := cell in [state.entry, state.exit, state.cutter]
+	_goal_badges(rect, ids, stack, avoid, device)
 
 
 func themed_cutter() -> bool:

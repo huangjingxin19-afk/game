@@ -143,7 +143,7 @@ static func clue(session, hint: Dictionary, stage: int) -> String:
 		purpose = "把多余的纸角送去裁剪。"
 	elif fold.steps.back().kind=="vine":
 		idea = "压板可以替其他纸打开通路。"
-		purpose = "盖住叶纹压板。"
+		purpose = "盖住年轮压板。"
 	elif session.state.stacks[hint.cell].back()!=hint.paper:
 		idea = "重叠处的下层纸也能操作。"
 		purpose = "轻点重叠格切换纸层。"

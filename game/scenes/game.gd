@@ -121,6 +121,7 @@ func _create_layout() -> void:
 	restart_button = pixel_nodes.restart_button
 	pause_button = pixel_nodes.pause_button
 	hint_button = pixel_nodes.hint_button
+	hint_button.draw.connect(_hint_dots)
 	overlay = pixel_nodes.overlay
 	overlay_actions = pixel_nodes.overlay_actions
 	overlay_title = pixel_nodes.overlay_title
@@ -321,6 +322,8 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	if modal == "pause":
 		game_audio.play_cue(&"ui_pause_close")
 	last_block = ""
+	var returning := modal == "pause"
+	board.cues.clear()
 	_close_dialog()
 	pixel_nodes.toast.hide()
 	if challenges.current.is_empty():
@@ -343,6 +346,8 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 	if session.won():
 		_show_result()
 	else:
+		if not returning and session.history.is_empty():
+			board.cues.pulse = 1.15
 		if not challenges.current.is_empty():
 			return
 		_open_tutorial(false)
@@ -369,6 +374,8 @@ func _finish_tutorial(replay: bool) -> void:
 	game_audio.play_cue(&"ui_guide_close")
 	_close_dialog()
 	_refresh()
+	if not replay and session.history.is_empty():
+		board.cues.pulse = 1.15
 	if replay:
 		_pause()
 	elif not session.history.is_empty() and tutorials.read_ids.has("layers"):
@@ -434,6 +441,7 @@ func _notify_player(message: String) -> void:
 
 
 func _undo() -> void:
+	board.cues.clear()
 	if not animating and modal == "":
 		_cancel()
 		var remaining := int(hint_result.get("undo", 0)) - 1
@@ -649,7 +657,7 @@ func _hint() -> String:
 		if active != hint_result.paper:
 			return "轻点重叠格切换到" + color
 		if hint_stage == 1:
-			return "按住标出的%s格，可再点「方向」" % color
+			return "按住标出的%s格，可再点「看方向」" % color
 		var directions := {Vector2i.UP:"上",Vector2i.DOWN:"下",Vector2i.LEFT:"左",Vector2i.RIGHT:"右"}
 		return "按住%s，向%s滑动" % [color,directions[hint_result.direction]]
 	return levels[level_index].hint
@@ -689,8 +697,17 @@ func _clear_hint() -> void:
 	hint_stage = 0
 
 
+func _hint_dots() -> void:
+	if challenges.current.is_empty() or not hint_result.has("paper"):
+		return
+	for i in 3:
+		var at := Vector2(hint_button.size.x / 2 + (i-1)*9, hint_button.size.y-11)
+		hint_button.draw_rect(Rect2(at.round(), Vector2(5, 3)), Color("#705338") if i < hint_stage else Color("#bca575"))
+
+
 func _sync_hint_display() -> void:
 	board.tutorial_cell = Rules.NONE
+	hint_button.queue_redraw()
 	var branch := not challenges.current.is_empty()
 	var reveal := not branch or hint_stage==3
 	board.help_cell = hint_result.get("cell", Rules.NONE) if reveal else Rules.NONE
@@ -699,7 +716,7 @@ func _sync_hint_display() -> void:
 	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage,
 		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty())
 	if branch and hint_result.has("paper"):
-		hint_button.text = ["提示","思路","方向","再看"][hint_stage]
+		hint_button.text = ["提示","思路","看方向","再看"][hint_stage]
 		hint_button.disabled = animating or modal!="" or gesture.active or session.won()
 	if not hint_table.available(level_index) and levels[level_index].hint.strip_edges().is_empty():
 		hint_button.disabled = true
@@ -768,6 +785,8 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 				_cancel()
 				var layers: Array = session.state.stacks[cell]
 				_select_paper(layers[posmod(layers.find(picked)-1,layers.size())])
+				board.cues.focus = board.cues.piece(session.state, cell, selection)
+				board.cues.focus_time = 0.62
 			else:
 				_cancel(true)
 	elif pressed and not canceled and not session.won() and board.get_global_rect().has_point(position):
@@ -781,6 +800,7 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 		tap_possible = start == Vector2i(point.floor())
 		touch_started = Time.get_ticks_msec()
 		if gesture.begin(index, point, session.state, selection, start):
+			board.cues.clear()
 			_clear_obstruction()
 			_show_gesture()
 
@@ -912,6 +932,7 @@ func _play_fold(result: Dictionary) -> void:
 	if completed:
 		_show_result(true)
 	else:
+		board.cues.settled(before, session.state, session.goals, result.has("wave"))
 		var notice := preload("res://presentation/scissor_motion.gd").cut_notice(steps)
 		if not notice.is_empty():
 			_notify_player(notice)

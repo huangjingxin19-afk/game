@@ -1,0 +1,121 @@
+extends RefCounted
+## Short-lived visual feedback only. Never store it in a puzzle snapshot.
+const Links = preload("res://board/paper_links.gd")
+const DIRS = [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
+var pulse := 0.0
+var extras := {}
+var focus := {}
+var focus_time := 0.0
+var ripple := 0.0
+var preparing := ""
+var bites := []
+
+
+func clear() -> void:
+	pulse = 0
+	extras.clear()
+	focus.clear()
+	focus_time = 0
+	ripple = 0
+	preparing = ""
+	bites = []
+
+
+func advance(delta: float) -> bool:
+	if maxf(maxf(pulse, ripple), focus_time) <= 0:
+		return false
+	pulse = maxf(0, pulse - delta)
+	ripple = maxf(0, ripple - delta)
+	focus_time = maxf(0, focus_time - delta)
+	return true
+
+
+func settled(before: Dictionary, state: Dictionary, goals: Array, pushed := false) -> void:
+	clear()
+	if state.has("wave"):
+		var hit: Vector2i = state.wave.cell
+		if (pushed or before.stacks.has(hit)) and not state.stacks.has(hit):
+			ripple = 0.42
+	for id in goals.size():
+		for cell in goals[id]:
+			if id not in state.stacks.get(cell, []):
+				return
+	for cell in state.stacks:
+		for id in state.stacks[cell]:
+			if id not in state.get("helpers", {}) and not goals[id].has(cell):
+				extras[cell] = true
+	if not extras.is_empty():
+		pulse = 1.15
+
+
+func piece(state: Dictionary, cell: Vector2i, id: int) -> Dictionary:
+	if id not in state.stacks.get(cell, []):
+		return {}
+	if state.has("links"):
+		return Links.component(state.links[id], cell)
+	var cells := {}
+	for pos in state.stacks:
+		if id in state.stacks[pos]:
+			cells[pos] = true
+	return cells
+
+
+func outline(board: Control, cells: Dictionary, tint: Color) -> void:
+	for cell: Vector2i in cells:
+		var rect: Rect2 = board._cell_rect(cell, 1)
+		for side in 4:
+			if not cells.has(cell + DIRS[side]):
+				board.draw_rect(board._paper_edge(rect, side, 3), tint)
+
+
+func sheets(board: Control, stacks: Dictionary, lifting: bool) -> void:
+	if lifting or not board.animation.is_empty() or board.push != null or board.rotor.active:
+		return
+	var held: bool = board.selected != board.Rules.NONE
+	if not held and focus_time <= 0:
+		return
+	var id: int = board.paper if held else board.chosen_layer
+	var cells := piece(board.state, board.selected, id) if held else focus
+	if cells.is_empty() or id < 0:
+		return
+	for cell in stacks:
+		if stacks[cell].size() > 1 and not cells.has(cell):
+			board.draw_rect(board._cell_rect(cell, 2), Color("#493c531c"))
+		if cells.has(cell) and stacks[cell].back() != id:
+			board.draw_rect(board._cell_rect(cell, 2), Color(board.PALE[id], 0.64))
+	outline(board, cells, board.PAPER[id])
+
+
+func foreground(board: Control, stacks: Dictionary) -> void:
+	if pulse > 0 and board.selected == board.Rules.NONE:
+		var strength := pow(sin(pulse / 1.15 * TAU), 2)
+		if extras.is_empty():
+			for group in board.goals:
+				for cell in group:
+					var box: Rect2 = board._marker_rect(cell)
+					board.draw_rect(box.grow(-2), Color("ffe49a", 0.25 * strength))
+					board.draw_rect(box, Color("ffedac", strength), false, 3)
+		else:
+			outline(board, extras, Color("ffeda9", strength))
+	if board.state.has("wave") and board.push == null and board.animation.is_empty() and not board.rotor.active:
+		var wave: Dictionary = board.state.wave
+		var p: Vector2 = board._center(wave.cell).round()
+		var unit := maxf(1, roundf(board.tile()/24))
+		if stacks.has(wave.cell):
+			var d := Vector2(wave.direction)
+			var n := d.orthogonal()
+			var ink := Color("567283cc")
+			if preparing == "wave":
+				ink = Color("fff5ce")
+			for i in range(-3,4):
+				var at: Vector2 = p + d * unit * (4 - abs(i)) + n * unit * i
+				board.draw_rect(Rect2(at - Vector2.ONE * unit, Vector2.ONE * 2 * unit), ink)
+			for i in range(-4,3):
+				board.draw_rect(Rect2(p + d*i*unit - Vector2.ONE*unit, Vector2.ONE*2*unit), ink)
+		if ripple > 0 or preparing == "wave":
+			var fade := ripple / 0.42 if ripple > 0 else 1.0
+			for i in 12:
+				var offset: Vector2 = Vector2.RIGHT.rotated(i * TAU/12) * board.tile() * (0.55 - fade * 0.23)
+				board.draw_rect(Rect2((p + offset).round(), Vector2.ONE * 2 * unit), Color("fff9dc", fade))
+	if preparing == "scissors":
+		board.scissors.Crab.forecast(board, bites)

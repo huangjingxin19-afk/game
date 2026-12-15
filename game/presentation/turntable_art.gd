@@ -61,6 +61,10 @@ func background(canvas: Control) -> void:
 	else:
 		angle = sign_dir*PI/2*smoothstep(0.26,0.73,t)
 		vortex()
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				var cell: Vector2i = device.pivot + Vector2i(x,y)
+				board.draw_rect(board._cell_rect(cell), Color("#559fc21a"))
 
 
 func advance(delta: float, previewing: bool) -> void:
@@ -112,12 +116,27 @@ func draw_moving() -> void:
 
 
 func foreground(stacks: Dictionary) -> void:
+	if not sky:
+		var ready := not cue.is_empty() or active
+		var foam := Color("#fffdeb") if ready else Color("#fffdebab")
+		for x in [-1,1]:
+			for y in [-1,1]:
+				var corner := c + Vector2(x,y)*unit*38
+				for i in (5 if ready else 2):
+					for d in [Vector2(x,0), Vector2(0,y)]:
+						var at: Vector2 = corner - d*unit*i*4
+						board.draw_rect(Rect2(at.round(), Vector2.ONE * ceilf(unit*1.5)), foam)
+		if not cue.is_empty():
+			board.cues.outline(board, cue.cargo, Color("#b6f6ff"))
 	if sky:
 		var src: Vector2 = board._center(button)
 		if stacks.has(button):
 			origin_at(src)
 			cloud(Vector2(0,1),0.77+0.10*sin(PI*smoothstep(0,0.30,t)))
 			windmark(Vector2.ZERO)
+			for side in [-1, 1]:
+				px(8*side, -3 + round(sin(clock*3)), 2, 1, CREAM)
+				px(10*side, 0, 2, 1, ICE)
 			reset_xf()
 		if not cue.is_empty() or (active and t < 0.60):
 			wind_line(src)

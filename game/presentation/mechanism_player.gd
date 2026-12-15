@@ -7,6 +7,7 @@ var _generation := 0
 
 func cancel(board: Control, final_state: Dictionary) -> void:
 	_generation += 1
+	board.cues.clear()
 	playing = false
 	board.animation = {}
 	board.pending_fold = {}
@@ -45,7 +46,22 @@ func play(board: Control, steps: Array, during: Dictionary, fold: Dictionary, fr
 				remaining -= board.get_process_delta_time()
 			board.pending_fold = {}
 			board.motion.reset()
+	# Use the turn's built-in windup. Briefly show the next trigger on the
+	# settled sheet only when two or more mechanisms chain together.
 	for step: Dictionary in steps:
+		var crab_cut: bool = step.kind == "scissors" and board.scissors.ocean and step.bites.any(func(bite): return not bite.colors.is_empty())
+		if steps.size() >= 3 and (step.kind == "wave" or crab_cut):
+			board.cues.preparing = step.kind
+			board.cues.bites = step.get("bites", [])
+			var lead := 0.14
+			while lead > 0:
+				board.queue_redraw()
+				await tree.process_frame
+				if not is_instance_valid(board) or token != _generation:
+					return false
+				lead -= board.get_process_delta_time()
+			board.cues.preparing = ""
+			board.cues.bites = []
 		match step.kind:
 			"fold":
 				board.state = during
