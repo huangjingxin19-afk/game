@@ -558,7 +558,7 @@ func _show_result(new_completion := false) -> void:
 	var unlock := challenges.unlock_note(level_index+1) if new_completion and map_unlock and not save_failed else ""
 	var actions := []
 	if not unlock.is_empty():
-		actions.append(["查看新支线", _leave_result])
+		actions.append(["查看新挑战", _leave_result])
 	if not last:
 		actions.append(["下一关", _next])
 	actions.append(["重玩", _restart])

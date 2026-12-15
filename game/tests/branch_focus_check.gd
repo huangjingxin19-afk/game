@@ -43,7 +43,7 @@ func run() -> void:
 		for i in 5:await process_frame
 		await snap("result%d"%number)
 		var buttons = game.overlay_actions
-		check(buttons.get_child(0).text=="查看新支线","priority")
+		check(buttons.get_child(0).text=="查看新挑战","priority")
 		if number<30:
 			check(buttons.get_child(1).text=="下一关","preserve next")
 		buttons.get_child(0).pressed.emit()

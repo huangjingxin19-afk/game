@@ -30,7 +30,7 @@ func refresh(game) -> void:
 
 func show(index: int, game) -> void:
 	if not Catalog.unlocked(index,game.completed_ids):
-		game.pixel_nodes.level_map.notify("通过第 %d 关解锁挑战" % Catalog.ANCHORS[index])
+		game.pixel_nodes.level_map.notify("通过第 %d 关解锁此挑战" % Catalog.ANCHORS[index])
 		game.game_audio.play_cue(&"ui_locked")
 		return
 	enter(pairs[index/2][index%2].id, game)
@@ -40,8 +40,8 @@ func unlock_note(number: int) -> String:
 	if i < 0:
 		return ""
 	if Catalog.ANCHORS.count(number) > 1:
-		return "已解锁支线挑战 · %s、%s\n点击地图上的金星图标进入" % [pairs[i/2][0].title,pairs[i/2][1].title]
-	return "已解锁支线挑战 · %s\n点击地图上的金星图标进入" % pairs[i/2][i%2].title
+		return "已解锁挑战关卡 · %s、%s\n点击金星，开启挑战" % [pairs[i/2][0].title,pairs[i/2][1].title]
+	return "已解锁挑战关卡 · %s\n点击金星，开启挑战" % pairs[i/2][i%2].title
 
 func focus_unlock(game, number: int) -> void:
 	var labels := {}
@@ -109,7 +109,7 @@ func result(game, play: bool) -> void:
 		actions.append(["挑战"+other.number+" · "+other.title,enter.bind(other.id,game)])
 	actions.append(["重新挑战",game._restart])
 	actions.append(["返回地图",game._leave_result])
-	game._show_dialog("result","挑战完成",note,actions)
+	game._show_dialog("result","挑战成功！",note,actions)
 	if play:
 		game.game_audio.play_result(false,false,current.chapter_id,false)
 
