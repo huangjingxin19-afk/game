@@ -241,7 +241,7 @@ func run() -> void:
 		game._pause()
 		game._open_atlas()
 		book.open_related(book.index.relevant.front())
-		expect(book.demo.player.guide.id==["fold_goal","fold_goal","colors"][n],"opening replay")
+		expect(book.demo.player.guide.id==["fold_goal","crease","colors"][n],"opening replay")
 		book.dismiss()
 		game._close_dialog()
 	for n in [3,4,5,6,7,10,12,13,15,16,20,21,22,23,26,27,28]:
@@ -270,9 +270,9 @@ func run() -> void:
 		game._open_atlas()
 		var key: String = book.index.relevant[0]
 		book.open_related(key)
-		expect(book.demo.player.guide.id==Index.CORE.get(book.skin[0],book.skin[0]),guide_id+" contextual replay")
+		expect(book.demo.player.guide.id==guide_id,guide_id+" contextual replay")
 		if n>=20:
-			expect(book.demo.player.guide.id=={20:"distant",21:"distant",22:"carrier",23:"gust",26:"wheel",27:"wheel",28:"carrier"}[n],"sky core "+guide_id)
+			expect(book.demo.player.guide.id=={20:"star",21:"distant",22:"carrier",23:"gust",26:"wheel",27:"wheel_range",28:"ride"}[n],"sky core "+guide_id)
 		book.dismiss()
 		game._close_dialog()
 	game.game_audio.set_music(false)

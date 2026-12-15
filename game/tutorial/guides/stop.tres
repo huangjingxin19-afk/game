@@ -54,7 +54,7 @@ paper = 0
 start = Vector2i(1, 1)
 direction = Vector2i(1, 0)
 prompt = "把青纸折到箭头上"
-result_note = "碰到墙壁，只移动了一格"
+result_note = "碰到断崖，只移动了一格"
 hold = 2.6
 
 [resource]
@@ -62,7 +62,7 @@ script = ExtResource("data")
 id = "stop"
 title = "提前停靠"
 icon = ExtResource("icon")
-note = "三档最多推三格。只要有一格纸碰到墙，整张纸就会提前停下。"
-initial_prompt = "留意右侧的墙壁"
+note = "三个圆点表示最多吹三格。只要一格碰到断崖，整张纸就会提前停下。"
+initial_prompt = "留意右侧的断崖"
 example = SubResource("example")
 steps = [SubResource("step2")]

@@ -32,6 +32,7 @@ var pause_button: Button
 var tabs: Array[Button] = []
 var entries := {}
 var variants := {}
+var lesson_tabs: Array[Button] = []
 
 
 func _ready() -> void:
@@ -131,6 +132,7 @@ func _reset(turn := true, cue := &"ui_guide_page") -> void:
 		content.remove_child(n)
 		n.queue_free()
 	variants.clear()
+	lesson_tabs.clear()
 	entries.clear()
 	tabs.clear()
 	if turn:
@@ -284,7 +286,9 @@ func open_related(key: String) -> void:
 	for i in Index.ITEMS.size():
 		if key in Index.ITEMS[i]:
 			tab = i
-	detail(key,index.preferred(key))
+	var choice := index.preferred(key)
+	if not choice.is_empty():
+		detail(key,choice,index.advanced(choice[0]) in index.contextual_guides)
 
 
 func _seal(badge: Control,stamped: bool,i: int) -> void:
@@ -294,11 +298,14 @@ func _seal(badge: Control,stamped: bool,i: int) -> void:
 		badge.draw_rect(Rect2(4,3,86,30),color,false,1)
 
 
-func detail(key: String, choice: Array) -> void:
+func detail(key: String, choice: Array, advanced := false) -> void:
 	if choice.is_empty() or not index.unlocked(choice):
 		return
 	var id: String = choice[0]
-	var guide = guides.get(Index.CORE.get(id,id))
+	var extra := index.advanced(id)
+	if advanced and extra.is_empty():
+		return
+	var guide = guides.get(extra if advanced else Index.CORE.get(id,id))
 	if not guide:
 		return
 	# The full first-visit lesson also shows the switch being released.
@@ -332,9 +339,23 @@ func detail(key: String, choice: Array) -> void:
 			if ok and index.skin_fresh(option):
 				b.draw.connect(_star.bind(b,Vector2(w-15,10)))
 		_label(guide.title,29,209,78,24,14,PIGMENT[choice[1]])
+	var two_pages := not extra.is_empty()
+	if two_pages:
+		for i in 2:
+			var active := advanced == (i == 1)
+			var rect := Rect2(108+i*127,146 if themed else 98,122,40)
+			var button := _button("基础操作" if i==0 else "进阶技巧",rect,
+				detail.bind(key,choice,i==1),tint if active else PAPER,15)
+			button.disabled = active
+			lesson_tabs.append(button)
 	_icon(id,art,32,150 if themed else 108,true)
-	_label(Index.NOTES.get(id,guide.note),108,147 if themed else 96,250,84,16,INK,true)
 	var top := 244 if themed else 190
+	var note_y := 147 if themed else 96
+	if two_pages:
+		note_y = 187 if themed else 139
+		top = note_y + 57
+	var note: String = guide.note if advanced else Index.NOTES.get(id,guide.note)
+	_label(note,108,note_y,250,top-note_y-2,15 if two_pages else 16,INK,true)
 	var bg := ColorRect.new()
 	bg.color = tint.lerp(PAPER,0.55)
 	_place(bg,31,top,332,492-top)

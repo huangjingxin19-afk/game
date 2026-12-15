@@ -1,5 +1,7 @@
 extends Control
 
+const TutorialPlayer = preload("res://tutorial/tutorial_player.gd")
+const Lessons = preload("res://tutorial/lesson_plan.gd")
 const Rules = preload("res://board/fold_rules.gd")
 const Session = preload("res://board/session.gd")
 const Gesture = preload("res://input/fold_gesture.gd")
@@ -288,10 +290,15 @@ func _resume_game(confirm := false, chapter_unlock := false) -> void:
 		_show_result()
 	else:
 		_open_tutorial(false)
+		if modal == "":
+			_check_lessons()
 
 
 func _open_tutorial(replay: bool) -> void:
-	var players := tutorials.available(levels[level_index], replay)
+	_present_lessons(tutorials.available(levels[level_index], replay), replay)
+
+
+func _present_lessons(players: Array[TutorialPlayer], replay: bool) -> void:
 	if players.is_empty():
 		return
 	overlay.hide()
@@ -308,6 +315,17 @@ func _finish_tutorial(replay: bool) -> void:
 	_refresh()
 	if replay:
 		_pause()
+	elif not session.history.is_empty() and tutorials.read_ids.has("layers"):
+		var hint := hint_table.suggest(level_index,session.state,session.history)
+		if Lessons.hidden_start(session.state,hint):
+			# The demonstration uses cyan. Point back to the actual layer on this board.
+			board.help_cell = hint.cell
+			board.help_paper = hint.paper
+			board.queue_redraw()
+			await _notify_player("轻点标出的格子，选中" + Rules.LABELS[hint.paper])
+			if hint_result.is_empty() and board.help_cell == hint.cell:
+				_sync_hint_display()
+				board.queue_redraw()
 
 
 func _select_paper(paper: int) -> void:
@@ -415,6 +433,8 @@ func _pause() -> void:
 		["保存并返回地图", _manual_save.bind(true)],
 	]
 	actions.insert(1, ["折纸图鉴", _open_atlas])
+	if not Lessons.review_ids(levels[level_index]).is_empty():
+		actions.insert(2, ["查看教学", _open_tutorial.bind(true)])
 	_show_dialog("pause", "已暂停", "已自动记录上一折。" if not save_failed else "自动保存未完成，请重试。", actions)
 
 
@@ -652,7 +672,10 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 				if last_block=="wave_blocked" and result.has("impact_edge") and not result.get("upstream",false):
 					last_block = "wind_wall"
 				board.obstruction.show(result, true)
-				_notify_player(board.obstruction.message(result,board.stage_art.id == "sky"))
+				if last_block=="hole" and not tutorials.read_ids.has("bridge"):
+					_notify_player("纸不能跨过缺口，试试先把纸折窄。")
+				else:
+					_notify_player(board.obstruction.message(result,board.stage_art.id == "sky"))
 				obstruction_notice = toast_generation
 			elif tap and session.state.stacks.get(cell, []).size() > 1:
 				_cancel()
@@ -792,10 +815,48 @@ func _play_fold(result: Dictionary) -> void:
 	if completed:
 		_show_result(true)
 	else:
-		for cell in session.state.stacks:
-			if session.state.stacks[cell].size() > 1 and before.stacks.get(cell, []).size() < 2:
-				_notify_player("轻点重叠格可切换纸层")
-				break
+		_check_lessons()
+
+
+func _check_lessons() -> void:
+	var level := levels[level_index]
+	var state := session.state
+	var reminder := "notice_" + str(level.id)
+	if session.history.is_empty() and Lessons.REMINDERS.has(level.id) and not tutorials.read_ids.has(reminder):
+		_notify_player(Lessons.REMINDERS[level.id])
+		tutorials.read_ids[reminder] = true
+		_persist()
+	if session.history.is_empty() or tutorials.read_ids.has("layers"):
+		return
+	var overlap := Rules.NONE
+	for cell in state.stacks:
+		if state.stacks[cell].size() > 1:
+			overlap = cell
+			break
+	if overlap == Rules.NONE:
+		return
+	var hint := hint_table.suggest(level_index,state,session.history)
+	var buried := Lessons.hidden_start(state,hint)
+	if not tutorials.read_ids.has("overlap"):
+		tutorials.read_ids.overlap = true
+		_persist()
+		board.tutorial_cell = hint.cell if buried else overlap
+		board.tutorial_direction = Vector2i.ZERO
+		board.queue_redraw()
+		_notify_player("两种颜色的纸可以叠在一起。")
+		var token := toast_generation
+		var current := session
+		var revision := session.revision
+		await get_tree().create_timer(1.8).timeout
+		if current != session or session.revision != revision or token != toast_generation:
+			return
+		board.tutorial_cell = Rules.NONE
+		board.queue_redraw()
+	if buried and selection != hint.paper and not gesture.active and not animating \
+			and modal == "" and game_page.visible and hint_result.is_empty():
+		pixel_nodes.toast.hide()
+		_present_lessons(tutorials.prepare_ids(["layers"]), false)
+		tutorials.card.continue_button.text = "继续折纸"
 
 
 func _frame(fraction: float) -> void:

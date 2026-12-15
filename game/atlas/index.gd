@@ -1,5 +1,6 @@
 extends RefCounted
 ## Basics are public. Only mechanism skins are discovered by visiting levels.
+const Plan = preload("res://tutorial/lesson_plan.gd")
 const Links = preload("res://board/paper_links.gd")
 const TABS := ["折纸基础","场地机关","移动机关"]
 const THEMES := ["森林","浅海","天空"]
@@ -30,7 +31,7 @@ const SKINS := {
 	"风之纸轮":[["wheel",2,"sky_007"]]
 }
 # Keep skin IDs stable for old discovery records. Only the book uses these cuts.
-const CORE := {"crab":"split","star":"distant"}
+const CORE := {"crab":"split"}
 const TOPIC := {"split":"螃蟹剪","cutwall":"螃蟹剪","reef":"风浪推动",
 	"distant":"云隙星门","wheel_range":"风之纸轮","ride":"随行星门"}
 const NOTES := {
@@ -43,6 +44,7 @@ var seen := {}
 var pending_stamps := {}
 var path := ""
 var relevant := []
+var contextual_guides := []
 var theme_index := 0
 
 
@@ -121,7 +123,7 @@ func skin_fresh(skin: Array) -> bool:
 	if skin[2] == PUBLIC:
 		return false
 	var id: String = skin[0]
-	return not seen.has(id) and not seen.has(CORE.get(id,id))
+	return not seen.has(id) and not seen.has(CORE.get(id,id)) and not (id=="star" and seen.has("distant"))
 
 
 func viewed(id: String) -> void:
@@ -146,8 +148,14 @@ func stamp(theme: int) -> bool:
 	return true
 
 
+func advanced(id: String) -> String:
+	var pair: Array = Plan.ADVANCED.get(id,[])
+	return pair[0] if not pair.is_empty() and visited.has(pair[1]) else ""
+
+
 func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> void:
 	relevant.clear()
+	contextual_guides = [] if level.is_empty() else Plan.review_ids(level)
 	if level.is_empty():
 		return
 	var s: Dictionary = current if not current.is_empty() else level.state
@@ -188,6 +196,8 @@ func focus_level(level: Dictionary, current: Dictionary = {}, reason := "") -> v
 				_prioritize("螃蟹剪")
 	if s.entry.x>=0 and s.portal_owner==-2 and s.stacks.has(s.exit) and s!=level.state:
 		_prioritize("云隙星门")
+	if level.id=="sky_006":
+		_prioritize("裁剪")
 	if s.has("wave") and s.has("wall_edges") and theme_index==2:
 		_prioritize("风浪推动")
 	if s.has("turntable") and s.entry.x>=0 and "ride" not in level.tutorial_ids:

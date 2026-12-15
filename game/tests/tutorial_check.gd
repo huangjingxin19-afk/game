@@ -270,7 +270,7 @@ func run() -> void:
 	game._open_level(1)
 	expect(game.modal=="" and game.coach.lesson==1,"no second popup")
 	game._pause()
-	expect(game.modal == "pause" and game.overlay_actions.get_child_count()==4,"atlas always available")
+	expect(game.modal == "pause" and game.overlay_actions.get_child(1).text=="折纸图鉴" and game.overlay_actions.get_child(2).text=="查看教学","atlas and lesson replay")
 	for i in 12:
 		game.completed_ids[game.levels[i].id] = true
 	game._open_level(12)

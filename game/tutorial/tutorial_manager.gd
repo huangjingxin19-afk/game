@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Plan = preload("lesson_plan.gd")
 const Card = preload("res://tutorial/tutorial_card.gd")
 const Player = preload("res://tutorial/tutorial_player.gd")
 const CATALOG = preload("res://tutorial/catalog.tres")
@@ -21,9 +22,13 @@ func attach(parent: Control) -> void:
 
 
 func available(level: Dictionary, include_read: bool) -> Array[Player]:
+	return prepare_ids(Plan.review_ids(level) if include_read else level.get("tutorial_ids", []), include_read)
+
+
+func prepare_ids(ids: Array, include_read := false) -> Array[Player]:
 	var players: Array[Player] = []
 	var added := {}
-	for id in level.get("tutorial_ids", []):
+	for id in ids:
 		if added.has(id) or not guides.has(id) or (read_ids.has(id) and not include_read):
 			continue
 		added[id] = true
