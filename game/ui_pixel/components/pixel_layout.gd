@@ -226,7 +226,7 @@ static func update_header(u: Dictionary, index: int, total: int, level: Dictiona
 		for item in [u.title_label,u.level_number,u.status_label,u.steps_caption,u.hint_label]:
 			item.add_theme_color_override("font_color",art.ink)
 		for button in [u.book_button,u.pause_button,u.undo_button,u.restart_button,u.hint_button]:
-			var fill: Color = Color("#ffe078") if button == u.hint_button else art.panel
+			var fill: Color = Color("#f8e9b7") if button == u.hint_button else art.panel
 			for key in ["normal","hover","pressed","hover_pressed","disabled"]:
 				var tint := fill
 				if key == "disabled":
@@ -263,13 +263,15 @@ static func _skin(art: Resource, fill: Color, pressed := false, plaque := true) 
 	return style
 
 
-static func update_hint(u: Dictionary, hint: Dictionary, stage: int, blocked: bool, won: bool, can_undo: bool) -> void:
+static func update_hint(u: Dictionary, hint: Dictionary, stage: int, depth: int, blocked: bool, won: bool, can_undo: bool) -> void:
 	var dead := hint.has("undo")
-	var complete := hint.has("paper") and stage == 2
-	u.hint_button.text = "看方向" if stage == 1 else ("已提示" if complete else "提示")
+	var caption := "提示"
 	if dead:
-		u.hint_button.text = "查看建议"
-	u.hint_button.disabled = blocked or won or complete
+		caption = "看建议" if stage == 1 else "查看建议"
+	elif hint.has("paper"):
+		caption = ["再看", "看一步", "再想想"][depth - stage]
+	u.hint_button.text = caption
+	u.hint_button.disabled = blocked or won
 	if u.decor.suggest_undo != dead:
 		u.decor.suggest_undo = dead
 		u.decor.queue_redraw()

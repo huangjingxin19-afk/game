@@ -8,6 +8,7 @@ const Gesture = preload("res://input/fold_gesture.gd")
 const Catalog = preload("res://levels/catalog.gd")
 const BoardView = preload("res://presentation/board_view.gd")
 const ProgressStore = preload("res://board/progress_store.gd")
+const Clues = preload("res://scenes/fold_clues.gd")
 const HintTable = preload("res://board/hint_table.gd")
 const FoldRenderer = preload("res://presentation/fold_renderer.gd")
 const BoardFeedback = preload("res://presentation/board_feedback.gd")
@@ -182,9 +183,6 @@ func _open_level(index: int, confirm := false) -> void:
 	selection = Rules.AUTO
 	_persist()
 	_resume_game(confirm, chapter_unlock, true)
-	var level := levels[index]
-	if modal == "" and not completed_ids.has(level.id) and level.get("intro","") != "":
-		_notify_player(level.intro)
 
 
 func _settings() -> void:
@@ -393,17 +391,7 @@ func _finish_tutorial(replay: bool) -> void:
 		_start_goal_cue()
 	if replay:
 		_pause()
-	elif not session.history.is_empty() and tutorials.read_ids.has("layers"):
-		var hint := hint_table.suggest(level_index,session.state,session.history)
-		if Lessons.hidden_start(session.state,hint):
-			# The demonstration uses cyan. Point back to the actual layer on this board.
-			board.help_cell = hint.cell
-			board.help_paper = hint.paper
-			board.queue_redraw()
-			await _notify_player("轻点标出的格子，选中" + Rules.LABELS[hint.paper])
-			if hint_result.is_empty() and board.help_cell == hint.cell:
-				_sync_hint_display()
-				board.queue_redraw()
+
 
 
 func _select_paper(paper: int) -> void:
@@ -431,7 +419,7 @@ func _lift_marker(amount: float) -> void:
 	board.queue_redraw()
 
 
-func _notify_player(message: String) -> void:
+func _notify_player(message: String, duration := 2.2) -> void:
 	toast_generation += 1
 	var token := toast_generation
 	if board.size.x <= 0:
@@ -451,7 +439,7 @@ func _notify_player(message: String) -> void:
 		toast.reset_size()
 	toast.position = Vector2((board.size.x-toast.size.x)/2, minf(board.size.y-toast.size.y-6, board.board_rect().end.y+66)).round()
 	toast.show()
-	await get_tree().create_timer(2.2).timeout
+	await get_tree().create_timer(duration).timeout
 	if token == toast_generation:
 		toast.hide()
 
@@ -470,6 +458,7 @@ func _undo() -> void:
 			_clear_hint()
 			if remaining > 0:
 				hint_result = {"undo": remaining}
+				hint_stage = 2
 				_notify_player(_hint())
 			_persist()
 		_refresh()
@@ -661,79 +650,74 @@ func _refresh() -> void:
 	board.queue_redraw()
 
 
+func _hint_depth() -> int:
+	return 2 if hint_result.has("undo") else Clues.depth(levels[level_index].id)
+
+
 func _hint() -> String:
 	if hint_result.has("undo"):
-		return "请撤销 %d 步再试" % hint_result.undo
-	if hint_result.has("paper"):
-		if not challenges.current.is_empty() and hint_stage<3:
-			return challenges.clue(session,hint_result,hint_stage)
-		var color: String = Rules.LABELS[hint_result.paper]
-		var stack: Array = session.state.stacks[hint_result.cell]
-		var active: int = selection if stack.size() > 1 and selection in stack else stack.back()
-		if active != hint_result.paper:
-			return "轻点重叠格切换到" + color
-		if hint_stage == 1:
-			return "按住标出的%s格，可再点「看方向」" % color
-		var directions := {Vector2i.UP:"上",Vector2i.DOWN:"下",Vector2i.LEFT:"左",Vector2i.RIGHT:"右"}
-		return "按住%s，向%s滑动" % [color,directions[hint_result.direction]]
-	return levels[level_index].hint
+		return Clues.dead_end(session) if hint_stage == 1 else "请撤销 %d 步再试" % hint_result.undo
+	if not hint_result.has("paper"):
+		return levels[level_index].hint
+	if hint_stage < _hint_depth():
+		return hint_result.clues.idea if _hint_depth() - hint_stage == 2 else hint_result.clues.observation
+	var color: String = Rules.LABELS[hint_result.paper]
+	var stack: Array = session.state.stacks[hint_result.cell]
+	var active: int = selection if stack.size() > 1 and selection in stack else stack.back()
+	if active != hint_result.paper:
+		return "轻点重叠格切换到" + color
+	var directions := {Vector2i.UP:"上",Vector2i.DOWN:"下",Vector2i.LEFT:"左",Vector2i.RIGHT:"右"}
+	return "按住%s，向%s滑动" % [color,directions[hint_result.direction]]
 
 
 func _request_hint() -> void:
 	if animating or modal != "" or gesture.active or session.won():
 		return
 	_clear_obstruction()
-	if hint_result.has("undo"):
-		game_audio.play_cue(&"ui_hint")
-		_notify_player(_hint())
-		return
-	if hint_result.has("paper") and not challenges.current.is_empty():
-		game_audio.play_cue(&"ui_hint")
-		hint_stage = mini(3,hint_stage+1)
-		_notify_player(_hint())
-		_show_gesture()
-		return
-	if hint_stage == 1 and hint_result.has("paper"):
-		game_audio.play_cue(&"ui_hint")
-		hint_stage = 2
-		_notify_player(_hint())
-		_show_gesture()
-		return
-	if not hint_result.is_empty():
-		return
 	game_audio.play_cue(&"ui_hint")
-	hint_result = hint_table.suggest(level_index, session.state, session.history)
-	hint_stage = 1 if hint_result.has("paper") else 0
-	_notify_player(_hint())
+	if hint_result.is_empty():
+		hint_result = hint_table.suggest(level_index, session.state, session.history)
+		if hint_result.has("paper") and _hint_depth() > 1:
+			hint_result.clues = Clues.describe(levels[level_index].id, session, hint_result)
+	if not hint_result.is_empty():
+		hint_stage = mini(_hint_depth(), hint_stage + 1)
+	board.cues.stop_observation()
+	if hint_result.has("paper") and hint_stage == _hint_depth() - 1:
+		board.cues.observe(session.state, hint_result.paper, hint_result.clues.devices)
+	_notify_player(_hint(), 3.6)
 	_show_gesture()
 
 
 func _clear_hint() -> void:
 	hint_result = {}
 	hint_stage = 0
+	board.cues.stop_observation()
 
 
 func _hint_dots() -> void:
-	if challenges.current.is_empty() or not hint_result.has("paper"):
+	if not hint_result.has("paper") or _hint_depth() <= 1:
 		return
-	for i in 3:
-		var at := Vector2(hint_button.size.x / 2 + (i-1)*9, hint_button.size.y-11)
+	var count := _hint_depth()
+	for i in count:
+		var at := Vector2(hint_button.size.x / 2 + (i - (count-1)*0.5)*9, hint_button.size.y-11)
 		hint_button.draw_rect(Rect2(at.round(), Vector2(5, 3)), Color("#705338") if i < hint_stage else Color("#bca575"))
 
 
 func _sync_hint_display() -> void:
 	board.tutorial_cell = Rules.NONE
 	hint_button.queue_redraw()
-	var branch := not challenges.current.is_empty()
-	var reveal := not branch or hint_stage==3
-	board.help_cell = hint_result.get("cell", Rules.NONE) if reveal else Rules.NONE
-	board.help_paper = hint_result.get("paper", Rules.AUTO) if reveal else Rules.AUTO
-	board.help_direction = hint_result.direction if reveal and hint_stage >= 2 else Vector2i.ZERO
-	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage,
+	var depth := _hint_depth()
+	var reveal := hint_result.has("paper") and hint_stage == depth
+	board.help_cell = hint_result.cell if reveal else Rules.NONE
+	board.help_paper = hint_result.paper if reveal else Rules.AUTO
+	board.help_direction = Vector2i.ZERO
+	if reveal:
+		var stack: Array = session.state.stacks[hint_result.cell]
+		var active: int = selection if selection in stack else stack.back()
+		if active == hint_result.paper:
+			board.help_direction = hint_result.direction
+	PixelLayout.update_hint(pixel_nodes, hint_result, hint_stage, depth,
 		animating or modal != "" or gesture.active, session.won(), not session.history.is_empty())
-	if branch and hint_result.has("paper"):
-		hint_button.text = ["提示","思路","看方向","再看"][hint_stage]
-		hint_button.disabled = animating or modal!="" or gesture.active or session.won()
 	if not hint_table.available(level_index) and levels[level_index].hint.strip_edges().is_empty():
 		hint_button.disabled = true
 
@@ -958,13 +942,7 @@ func _play_fold(result: Dictionary) -> void:
 func _check_lessons() -> void:
 	if not challenges.current.is_empty():
 		return
-	var level := levels[level_index]
 	var state := session.state
-	var reminder := "notice_" + str(level.id)
-	if session.history.is_empty() and Lessons.REMINDERS.has(level.id) and not tutorials.read_ids.has(reminder):
-		_notify_player(Lessons.REMINDERS[level.id])
-		tutorials.read_ids[reminder] = true
-		_persist()
 	if session.history.is_empty() or tutorials.read_ids.has("layers"):
 		return
 	var overlap := Rules.NONE
@@ -979,7 +957,7 @@ func _check_lessons() -> void:
 	if not tutorials.read_ids.has("overlap"):
 		tutorials.read_ids.overlap = true
 		_persist()
-		board.tutorial_cell = hint.cell if buried else overlap
+		board.tutorial_cell = overlap
 		board.tutorial_direction = Vector2i.ZERO
 		board.queue_redraw()
 		_notify_player("两种颜色的纸可以叠在一起。")

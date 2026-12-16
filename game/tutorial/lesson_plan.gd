@@ -11,12 +11,6 @@ const REVIEW := {
 	"sky_005":["stop","incoming"], "sky_006":["storm","gust"],
 	"sky_010":["ride","wheel_range"],
 }
-const REMINDERS := {
-	"ocean_002":"新纸片入水时，水中的其他纸片也会一起转。",
-	"ocean_009":"纸张能接力推动，留意水道里的缺口。",
-	"sky_005":"青纸靠上断崖时，橙纸还会继续走。",
-	"sky_006":"先借风还是先用雷云？留意橙纸的落点。",
-}
 # Skin -> advanced guide and first encounter. Discovery stays independent of
 # the read flags for automatic lessons.
 const ADVANCED := {

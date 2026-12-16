@@ -145,7 +145,12 @@ func play(level: Dictionary) -> void:
 	game._request_hint()
 	check(game.hint_stage==2 and game.board.help_cell==R.NONE,"purpose")
 	game._request_hint()
-	check(game.hint_stage==3 and game.board.help_direction!=Vector2i.ZERO,"reveal")
+	var hint: Dictionary = game.hint_result
+	check(game.hint_stage==3 and game.board.help_cell==hint.cell,"reveal")
+	if s.state.stacks[hint.cell].back()!=hint.paper:
+		check(game.board.help_direction==Vector2i.ZERO and game._hint().contains("切换"),"select layer before arrow")
+	else:
+		check(game.board.help_direction==hint.direction,"visible arrow")
 	game._restart()
 	frames=0
 	await process_frame

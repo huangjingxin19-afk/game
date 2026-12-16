@@ -45,10 +45,12 @@ func run() -> void:
 	game._refresh()
 	game.hint_button.pressed.emit()
 	expect(game.hint_result.get("undo")==1 and not game.hint_button.disabled,"advice available")
-	await create_timer(2.4).timeout
+	expect(game.hint_stage==1 and not game.hint_label.text.contains("撤销 1 步"),"reason before count")
+	await create_timer(3.8).timeout
 	expect(not game.pixel_nodes.toast.visible and not game.hint_button.disabled,"advice after timeout")
 	game.hint_button.pressed.emit()
 	await process_frame
+	expect(game.hint_label.text.contains("撤销 1 步"),"count on request")
 	expect(game.pixel_nodes.toast.visible and game.pixel_nodes.decor.suggest_undo and s.history.size()==1, "repeat without automatic undo")
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():

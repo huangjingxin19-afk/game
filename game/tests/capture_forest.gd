@@ -73,8 +73,8 @@ func run() -> void:
 			await snap()
 		var b = game.board
 		for step in game.levels[i].minimum:
-			game._request_hint()
-			game._request_hint()
+			for stage in game._hint_depth():
+				game._request_hint()
 			var h: Dictionary = game.hint_result
 			assert(h.has("cell"))
 			game.pixel_nodes.toast.hide()

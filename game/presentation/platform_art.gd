@@ -60,7 +60,7 @@ func plaque(x, y, w, h, role, suggest_undo := false):
 	if k == 2 and role == BANNER:
 		x += 4
 		w -= 8
-	var paper = fill if role != HINT else "f4d997"
+	var paper = fill if role != HINT else "f8e9b7"
 	if k == 1 and role in [UNDO, RESTART]:
 		paper = "b6d7d6"
 	if suggest_undo and role == UNDO:

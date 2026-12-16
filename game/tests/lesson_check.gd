@@ -68,7 +68,7 @@ func run() -> void:
 		manager.card.demo.player.seek(manager.card.demo,1.4)
 		await snap("layers")
 		game._back()
-		expect(game.board.help_paper==Rules.ORANGE and game.board.help_cell==Vector2i(2,1),"point to actual lower color")
+		expect(game.board.help_cell==Rules.NONE and game.board.help_direction==Vector2i.ZERO,"teach layer control without revealing solution")
 		await snap("switch")
 	expect(game.store.load_progress().read_guides.has("layers"),"save acknowledgement")
 	expect(game.session.history.size()==3 and game.modal=="","resume after three folds")
@@ -166,7 +166,9 @@ func run() -> void:
 		if game.modal=="tutorial":
 			manager.close()
 		if i in [24,25]:
-			expect(game.pixel_nodes.toast.visible and game.hint_label.text.contains("断崖" if i==24 else "雷云"),"sky note")
+			expect(not game.pixel_nodes.toast.visible,"no unsolicited sky clue")
+			game._request_hint()
+			expect(game.hint_label.text.contains("断崖" if i==24 else "雷云"),"sky clue on demand")
 			if i==25:
 				continue
 		game._open_atlas()

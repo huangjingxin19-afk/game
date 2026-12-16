@@ -212,8 +212,9 @@ func run() -> void:
 		for j in l.minimum:
 			game._request_hint()
 			game._request_hint()
+			game._request_hint()
 			var h: Dictionary = game.hint_result
-			if game.hint_stage != 2 or h.remaining != l.minimum-j:
+			if game.hint_stage != 3 or h.remaining != l.minimum-j:
 				expect(false,l.id+" hint "+str(j))
 				break
 			var s = game.session

@@ -12,6 +12,28 @@ var focus_time := 0.0
 var ripple := 0.0
 var preparing := ""
 var bites := []
+var observation := {}
+var observation_devices: Array = []
+var observation_time := 0.0
+var observation_color := -1
+
+
+func observe(state: Dictionary, paper: int, devices: Array) -> void:
+	stop_observation()
+	observation_time = OPEN_TIME
+	observation_color = paper
+	observation_devices = devices.duplicate()
+	# Highlight every piece of this color, never the solver's starting cell.
+	for pos in state.stacks:
+		if paper in state.stacks[pos]:
+			observation[pos] = true
+
+
+func stop_observation() -> void:
+	observation_time = 0.0
+	observation.clear()
+	observation_devices.clear()
+	observation_color = -1
 
 
 func lead(step: Dictionary, remaining: float) -> void:
@@ -30,6 +52,7 @@ func end_lead() -> void:
 
 
 func clear() -> void:
+	stop_observation()
 	pulse = 0
 	reminder = false
 	extras.clear()
@@ -40,8 +63,9 @@ func clear() -> void:
 
 
 func advance(delta: float) -> bool:
-	if maxf(maxf(pulse, ripple), focus_time) <= 0:
+	if maxf(maxf(pulse, ripple), maxf(focus_time, observation_time)) <= 0:
 		return false
+	observation_time = maxf(0, observation_time - delta)
 	pulse = maxf(0, pulse - delta)
 	ripple = maxf(0, ripple - delta)
 	focus_time = maxf(0, focus_time - delta)
@@ -138,6 +162,17 @@ static func goal_frame(canvas: Control, box: Rect2, ink: Color, strength: float)
 
 
 func foreground(board: Control, stacks: Dictionary) -> void:
+	if observation_time > 0 and board.selected == board.Rules.NONE:
+		var strength := sin(PI * observation_time / OPEN_TIME)
+		outline(board, observation, Color(board.PAPER[observation_color], strength * 0.8))
+		for pos in observation_devices:
+			if pos is Vector4i:
+				var origin: Vector2 = board.board_rect().position
+				var a: Vector2 = origin + Vector2(pos.x, pos.y) * board.tile()
+				var b: Vector2 = origin + Vector2(pos.z, pos.w) * board.tile()
+				board.draw_line(a, b, Color("ffe294", strength * 0.82), 5)
+			else:
+				goal_frame(board, board._marker_rect(pos), Color("bc802d"), strength)
 	if pulse > 0 and board.selected == board.Rules.NONE:
 		if extras.is_empty():
 			for color in board.goals.size():

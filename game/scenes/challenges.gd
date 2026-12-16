@@ -2,7 +2,6 @@ extends RefCounted
 const Catalog = preload("res://levels/challenges/challenge_catalog.gd")
 const Store = preload("res://board/challenge_store.gd")
 const Table = preload("res://board/hint_table.gd")
-const Rules = preload("res://board/fold_rules.gd")
 
 var store := Store.new()
 var main := {}
@@ -112,42 +111,3 @@ func result(game, play: bool) -> void:
 	game._show_dialog("result","挑战成功！",note,actions)
 	if play:
 		game.game_audio.play_result(false,false,current.chapter_id,false)
-
-static func clue(session, hint: Dictionary, stage: int) -> String:
-	var name: String = Rules.LABELS[hint.paper]
-	var fold: Dictionary = session.preview(hint.paper,hint.cell,hint.direction)
-	var idea := "对照目标，先收拢多余的纸边。"
-	var purpose := "调整形状，给下一折留出空间。"
-	if fold.has("turn") and fold.has("wave"):
-		idea = "旋转的落点也能触发风浪。"
-		purpose = "让旋转后的纸盖住箭头。"
-	elif fold.has("turn"):
-		if session.state.turntable.button==Rules.NONE:
-			idea = "新纸入水，水里的纸会一起转。"
-			purpose = "让纸角进入水域，借漩涡改变朝向。"
-		else:
-			var held: bool = session.state.stacks.has(session.state.turntable.button)
-			idea = "松开云朵也能转动纸轮。" if held else "纸轮能同时调整多张纸的位置。"
-			purpose = "移开压住云朵的纸。" if held else "压住云朵，让纸轮转动。"
-	elif fold.has("wave"):
-		idea = "风浪可以推动整条路径上的纸。"
-		purpose = "盖住箭头，让纸一起移动。"
-	elif fold.transfer_from!=Rules.NONE:
-		idea = "星门只传送折到入口的纸格。"
-		purpose = "将纸格折到星门入口。"
-	elif fold.get("cut_count",0)>0:
-		idea = "剪断最后一条连接，两边就能分头行动。"
-		purpose = "让纸张跨过剪切线。"
-	elif not fold.cuts.is_empty():
-		idea = "有些纸角需要借机关去掉。"
-		purpose = "把多余的纸角送去裁剪。"
-	elif fold.steps.back().kind=="vine":
-		idea = "压板可以替其他纸打开通路。"
-		purpose = "盖住年轮压板。"
-	elif session.state.stacks[hint.cell].back()!=hint.paper:
-		idea = "重叠处的下层纸也能操作。"
-		purpose = "轻点重叠格切换纸层。"
-	elif session.state.has("turntable") and session.state.turntable.button!=Rules.NONE and not hint.paper in session.state.get("helpers",{}) and session.state.turntable.phase==0:
-		idea = "旋转前，检查纸轮边缘和目标方向。"
-		purpose = "调整轮上的纸形，留意边缘。"
-	return idea if stage==1 else name+"："+purpose

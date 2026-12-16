@@ -18,7 +18,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	if "--gestures-only" in OS.get_cmdline_user_args():
+	if "--hints-only" in OS.get_cmdline_user_args():
+		await _check_hints()
+	elif "--gestures-only" in OS.get_cmdline_user_args():
 		_gesture_edges()
 		await _screen_drag_margin()
 		await _screen_cancel()
@@ -646,11 +648,7 @@ func _check_hints() -> void:
 	var opening := _key(game.session.state)
 	_click_button(game.hint_button)
 	_expect(game.hint_stage == 1 and game.board.help_cell != Rules.NONE
-		and game.board.help_direction == Vector2i.ZERO and game.board.tutorial_cell == Rules.NONE,
-		"First tap immediately marks the paper and cell, with no direction")
-	_click_button(game.hint_button)
-	_expect(game.hint_stage == 2 and game.board.help_direction == game.hint_result.direction and game.board.help_direction != Vector2i.ZERO,
-		"Second tap reveals direction")
+		and game.board.help_direction == game.hint_result.direction, "First lesson keeps direct gesture")
 	_expect(FileAccess.get_file_as_string(path) == saved and _key(game.session.state) == opening
 		and game.session.history.is_empty(), "Hints do not move the board, count steps, or save")
 
@@ -690,7 +688,7 @@ func _check_hints() -> void:
 		game._open_level(index)
 		await process_frame
 		_click_button(game.hint_button)
-		_expect(game.hint_stage == 1 and game.board.help_cell != Rules.NONE,
+		_expect(game.hint_stage == 1 and game.board.help_cell == Rules.NONE,
 			"Level %d shows its first hint within the button event" % (index + 1))
 	game.queue_free()
 	await process_frame
