@@ -297,11 +297,11 @@ static func decorate_dialog(u: Dictionary, kind: String) -> void:
 			icon_name = "home"
 		elif b.text.contains("保存"):
 			icon_name = "save"
-		elif b.text.contains("重玩"):
+		elif b.text.contains("重玩") or b.text == "确认重来":
 			icon_name = "restart"
 		elif b.text.contains("返回") or b.text == "取消":
 			icon_name = "back"
-		UI.style_action(b, "PixelPrimary" if i == 0 else ("PixelHint" if kind == "switch" and i == 1 else ""), icon_name)
+		UI.style_action(b, "PixelPrimary" if i == 0 else ("PixelHint" if kind in ["switch", "restart"] and i == 1 else ""), icon_name)
 
 static func mark_dialog_warning(u: Dictionary, warning: bool) -> void:
 	_badge_style(u.dialog_ribbon, "")

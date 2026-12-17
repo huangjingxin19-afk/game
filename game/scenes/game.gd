@@ -113,7 +113,7 @@ func _create_layout() -> void:
 	pixel_nodes = PixelLayout.build(self, board, levels, {
 		"start": _start_or_continue, "settings": _settings, "sound": _toggle_sound,
 		"select_level": _select_level, "pause": _pause, "atlas": _open_atlas,
-		"undo": _undo, "restart": _restart, "hint": _request_hint,
+		"undo": _undo, "restart": _request_restart, "hint": _request_hint,
 	})
 	layout_margin = pixel_nodes.layout_margin
 	levels_page = pixel_nodes.levels_page
@@ -462,6 +462,35 @@ func _undo() -> void:
 				_notify_player(_hint())
 			_persist()
 		_refresh()
+
+
+func _request_restart() -> void:
+	if modal != "" or animating or gesture.active or not game_page.visible or session.history.is_empty():
+		return
+	var steps := session.history.size()
+	if steps == 1:
+		_restart()
+		return
+	_show_dialog("restart", "重新开始？", "本局已折叠 %d 步。\n重来后将回到初始状态。" % steps, [
+		["继续游戏", _cancel_restart],
+		["确认重来", _confirm_restart],
+	])
+	var confirm: Button = overlay_actions.get_child(1)
+	confirm.disabled = true
+	await get_tree().create_timer(0.25).timeout
+	if is_instance_valid(confirm) and modal == "restart":
+		confirm.disabled = false
+
+
+func _cancel_restart() -> void:
+	if modal == "restart":
+		_close_dialog()
+		_refresh()
+
+
+func _confirm_restart() -> void:
+	if modal == "restart" and not overlay_actions.get_child(1).disabled:
+		_restart()
 
 
 func _restart() -> void:
@@ -1017,6 +1046,8 @@ func _back(quit_from_home := false) -> void:
 			_close_dialog()
 		"clear_save":
 			_settings()
+		"restart":
+			_cancel_restart()
 		"switch":
 			_show_levels()
 		_:
