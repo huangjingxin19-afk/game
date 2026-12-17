@@ -8,6 +8,16 @@ const COLORS := {
 	"f":"e8839d","d":"ab547e","n":"ffbfbb","o":"ffe0bc","y":"ffd467",
 	"c":"c1bde9","e":"faf8ff","z":"8b93cf","j":"66558c","q":"ad733d"
 }
+# The split in a coral seal means this cell removes paper, in all themes.
+const SEAL := [
+	"..rrrrrr..",
+	".rwwwtwwr.",
+	"rtwwwtwwtr",
+	"rtwwtwwwtr",
+	"rtwwwtwwtr",
+	"rtwwtwwwtr",
+	".rwwtwwwr.",
+	"..rrrrrr.."]
 const RING := [
 	"......kkkkkkkk......",
 	"....kkxxxxxxxxkk....",
@@ -117,7 +127,6 @@ static func sprite(id: String, frame: int) -> Texture2D:
 				"DDDDDDDDDDDDDDDD","DDDDDDDDDDDDDDDD","DDDDDDDDDDDDDDDD",
 				"DDDDDDDDDDDDDDDD","DDDDDDDDDDDDDDDD","DDDDDDDDDDDDDDDD",
 				".DDDDDDDDDDDDDD.","..DDDDDDDDDDDD.."],4,6)
-			stamp(img,["rttttr","twwppt","tppppt","rttttr"],9,10)
 			stamp(img,TOP,2,1+2*frame)
 			stamp(img,LOWER,2,15-2*frame)
 			stamp(img,PIN,0,10)
@@ -126,8 +135,6 @@ static func sprite(id: String, frame: int) -> Texture2D:
 			stamp(img,["...gg",".gglg","glhlg","gggg."],18,3)
 		"ocean":
 			stamp(img,FAN,1,2+frame*3)
-			if frame == 0:
-				stamp(img,[".vvv.","veeev","veaav","vacuv",".vvv."],9,10)
 			stamp(img,SHELL,1,13-frame)
 		"sky":
 			stamp(img,CLOUD,1,1+frame)
@@ -135,6 +142,9 @@ static func sprite(id: String, frame: int) -> Texture2D:
 				stamp(img,[".......yyyyyy","......ywwwwy.","..w..ywwwyy..","..w.ywwwyy...","wwwywwwwwwwy.","..w.yyywwwy..","..w...ywwy...",".....ywwy..w.","....ywwy..www","...ywy.....w.","..yy........."],5,11)
 			else:
 				stamp(img,BOLT,7,13-frame)
+	# The jaws cover the seal during the bite. Keep the lightning visible below it.
+	if frame == 0:
+		stamp(img,SEAL,7,5 if id == "sky" else 8)
 	var texture := ImageTexture.create_from_image(img)
 	cache[key] = texture
 	return texture

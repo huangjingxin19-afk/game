@@ -130,7 +130,9 @@ func track_drag(fold: Dictionary, lift: float) -> void:
 func _process(delta: float) -> void:
 	if cues.advance(delta):
 		queue_redraw()
-	if wave_motion and state.has("wave") and push==null and is_visible_in_tree() and not state.stacks.has(state.wave.cell):
+	# Freeze ambient loops during a drag; preserve actual motion and feedback.
+	var dragging := not preview.is_empty()
+	if not dragging and wave_motion and state.has("wave") and push==null and is_visible_in_tree() and not state.stacks.has(state.wave.cell):
 		var old_tick := floori(wave_clock*12)
 		wave_clock += delta
 		if old_tick != floori(wave_clock*12):
@@ -139,14 +141,17 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if scissors.ocean and scissors.visible and not scissors.active and is_visible_in_tree():
 		var frame := floori(scissors.idle_time*24)
-		scissors.idle_time += delta
-		var ready: bool = preview.get("cut_count",0) > 0 or cues.preparing == "scissors"
+		var ready: bool = (preview.get("valid",false) and preview.get("cut_count",0) > 0) or cues.preparing == "scissors"
+		if not dragging or ready:
+			scissors.idle_time += delta
+		var previous: float = scissors.anticipation
 		scissors.anticipation = move_toward(scissors.anticipation,1.0 if ready else 0.0,delta*6.0)
-		if frame != floori(scissors.idle_time*24):
+		if frame != floori(scissors.idle_time*24) or previous != scissors.anticipation:
 			queue_redraw()
-	if state.has("turntable") and (rotor.active or is_visible_in_tree()):
+	var rotating: bool = preview.get("valid",false) and preview.has("turn")
+	if state.has("turntable") and (rotor.active or (is_visible_in_tree() and (not dragging or rotating))):
 		var frame := floori(rotor.clock * 24)
-		rotor.advance(delta, preview.has("turn"))
+		rotor.advance(delta, rotating)
 		if rotor.active or frame != floori(rotor.clock * 24):
 			queue_redraw()
 	if wall_edge != Vector4i.ZERO:
@@ -253,10 +258,11 @@ func _draw() -> void:
 					drawn[cell] = true
 					_draw_goal_cell(cell, true, moving_decal_bounds, stacks.get(cell, []))
 	if scissors.ocean and state.has("scissors") and not scissors.active:
-		if preview.get("cut_count",0)>0:
+		if preview.get("valid",false) and preview.get("cut_count",0)>0:
 			scissors.Crab.forecast(self,preview.steps.back().bites)
 	layers.obstacles(self)
 	vine.draw(self)
+	cues.preview_accents(self)
 	# Repaint badges above the device, without covering its central symbol.
 	for cell: Vector2i in device_cells:
 		var ids := _goal_ids(cell)
@@ -685,6 +691,8 @@ func _draw_preview() -> void:
 			draw_rect(_cell_rect(move.to,2),PAPER[paper],false,2)
 		else:
 			draw_texture_rect(GHOST_TEX[paper], _cell_rect(move.to, 0.0), false)
+	if not preview.valid:
+		return
 	if preview.has("wave"):
 		preload("wave_art.gd").forecast(self,preview.wave)
 	for cell: Vector2i in preview.cuts:

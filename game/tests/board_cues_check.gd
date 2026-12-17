@@ -20,7 +20,36 @@ func frame(tag := "") -> void:
 		root.get_texture().get_image().save_png(OS.get_cmdline_user_args()[-1].path_join(tag + ".png"))
 
 
+func check_trigger_cells() -> void:
+	var cue = board.cues
+	var none := Vector2i(-1,-1)
+	var old := Vector2i(3,2)
+	var entering := Vector2i(2,1)
+	var button := Vector2i(0,4)
+	var state := {"turntable":{"pivot":Vector2i(2,2),"button":none},
+		"wave":{"cell":Vector2i(4,1)},"plates":[{"cell":button}]}
+	var turn := {"kind":"turn","data":{"contact":old}}
+	var fold := {"valid":true,"steps":[turn,{"kind":"wave"},{"kind":"scissors"}],
+		"moves":[{"final":none},{"final":entering}]}
+	# An already submerged paper can be first in the cargo iterator.
+	assert(cue.trigger_cells(state,fold) == {entering:true, state.wave.cell:true})
+	fold.valid = false
+	assert(cue.trigger_cells(state,fold).is_empty())
+	assert(cue.trigger_cells(state,{}).is_empty())
+	fold.valid = true
+	fold.steps = [turn]
+	state.turntable.button = button
+	assert(cue.trigger_cells(state,fold) == {button:true})
+	fold.steps = [{"kind":"vine","indices":[0]}]
+	assert(cue.trigger_cells(state,fold) == {button:true})
+	var transfer := {"valid":true,"cuts":[old],"transfer_from":entering,"transfer_to":button}
+	assert(cue.trigger_cells(state,transfer) == {old:true,entering:true,button:true})
+	transfer.valid = false
+	assert(cue.trigger_cells(state,transfer).is_empty())
+
+
 func run() -> void:
+	check_trigger_cells()
 	root.size = Vector2i(430,820)
 	root.add_child(board)
 	board.size = Vector2(398,560)
@@ -81,6 +110,16 @@ func run() -> void:
 			board.paper = h.paper
 			board.direction = h.direction
 			board.preview = fold
+			var marks: Dictionary = cue.trigger_cells(session.state,fold)
+			if i == 19 and session.history.size() == 2:
+				assert(fold.has("wave") and fold.has("turn") and fold.cut_count > 0)
+				assert(marks.size() == 2 and marks.has(session.state.wave.cell))
+			if fold.has("turn") and session.state.turntable.button.x >= 0:
+				assert(marks.has(session.state.turntable.button))
+			if fold.transfer_from.x >= 0:
+				assert(marks.has(fold.transfer_from) and marks.has(fold.transfer_to))
+			for cell in fold.cuts:
+				assert(marks.has(cell))
 			await frame("turn%d"%[i+1] if fold.has("turn") else "")
 			board.preview = {}
 			board.selected = board.Rules.NONE

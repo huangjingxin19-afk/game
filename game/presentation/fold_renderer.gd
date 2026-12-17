@@ -209,7 +209,7 @@ static func draw(board: Control, fold: Dictionary, angle: float, buried: Diction
 			"occluder": occluder, "decal": false}, axis, turn, surface)
 		if fold.get("entry_from", Rules.NONE) == source:
 			var margin: float = tile * (1.0 - board.portal.entry_ratio) * 0.5
-			_append_pieces(pieces, {"rect": rect.grow(-margin), "face": board.portal.moving,
+			_append_pieces(pieces, {"rect": rect.grow(-margin), "face": board.portal.face(board.portal.moving),
 				"landing": null, "occluder": occluder, "decal": true},
 				axis, turn, surface)
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

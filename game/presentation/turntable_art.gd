@@ -43,7 +43,7 @@ func background(canvas: Control) -> void:
 	button = device.button
 	sky = button.x >= 0
 	unit = board.tile() / 27.0
-	cue = board.preview.get("turn", {})
+	cue = board.preview.get("turn", {}) if board.preview.get("valid",false) else {}
 	if sky:
 		Platform.base(board, device.pivot)
 		var motion := PI/2*smoothstep(0.23,0.80,t) + 0.055*sin(PI*smoothstep(0.80,1.04,t))
@@ -282,6 +282,11 @@ func vortex():
 
 
 func cloud(p,s):
+	# A low stepped plinth stays put as the cloud compresses.
+	px(-9,4,18,3,"665781")
+	px(-7,7,14,1,"665781")
+	px(-8,4,16,2,"dfa05c")
+	px(-7,4,14,1,"ffeaab")
 	for i in 3:
 		var col=[LILAC,"d5cfea",CREAM][i]
 		var y=p.y+(1-i)*s
@@ -293,8 +298,8 @@ func cloud(p,s):
 func windmark(p):
 	for j in 2:
 		var q=p+Vector2(j*2-1,j*3-2)
-		px(q.x-4,q.y+1,6,2,"b68459")
-		px(q.x-4,q.y,6,1,"ffce76")
+		px(q.x-4,q.y+1,6,2,"935834")
+		px(q.x-4,q.y,6,1,"f3ad49")
 		px(q.x+2,q.y-2,2,3,"ce8e4d")
 		px(q.x+1,q.y-2,2,1,"ffdb8e")
 

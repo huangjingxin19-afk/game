@@ -7,6 +7,33 @@ const CLASSIC_EXIT = preload("res://assets/board_pixel/portal_exit.png")
 const SKY_ENTRY = preload("res://assets/board_pixel/portal_sky_fixed.png")
 const SKY_MOVING = preload("res://assets/board_pixel/portal_sky_moving.png")
 const SKY_EXIT = preload("res://assets/board_pixel/portal_sky_exit.png")
+# Cache the native 24px face so a moving inlet keeps its silhouette on folded
+# and rotating paper as well as in the atlas.
+const RIFT := [
+	"....llllll....",
+	"..llvvvvvvll..",
+	".lvvppppppvvl.",
+	"lvppppppppppvl",
+	"vppppppppppppv",
+	".vppppppppppv.",
+	"..vvppppppvv..",
+	"....vvvvvv...."]
+const STAR := [
+	"......b......",
+	".....bgb.....",
+	".....bwb.....",
+	"....bgwgb....",
+	"...bgwwwgb...",
+	".bbgwwwwwgbb.",
+	"bgwwwlllwwwgb",
+	".bbgwwwwwgbb.",
+	"...bgwwwgb...",
+	"....bgwgb....",
+	".....bwb.....",
+	".....bgb.....",
+	"......b......"]
+const INKS := {"p":"432e68","v":"735090","l":"d6bbff","b":"985824","g":"ffbf43","w":"fff8bf"}
+static var faces := {}
 const STEPS := 36
 const STEP_TIME := 1.0 / 12.0
 const SKY_DURATION := 0.46
@@ -45,8 +72,25 @@ func advance(delta: float) -> bool:
 	return true
 
 
+static func face(base: Texture2D) -> Texture2D:
+	if base != SKY_ENTRY and base != SKY_MOVING and base != SKY_EXIT:
+		return base
+	if not faces.has(base):
+		var image := base.get_image()
+		var outlet := base == SKY_EXIT
+		var rows := STAR if outlet else RIFT
+		var origin := Vector2i(6,2) if outlet else Vector2i(5,8)
+		for y in rows.size():
+			for x in rows[y].length():
+				var key: String = rows[y][x]
+				if key != ".":
+					image.set_pixelv(origin + Vector2i(x,y),Color(INKS[key]))
+		faces[base] = ImageTexture.create_from_image(image)
+	return faces[base]
+
+
 func _entry(board: Control) -> Texture2D:
-	return fixed if board.state.portal_owner == Rules.FIXED_PORTAL else moving
+	return face(fixed if board.state.portal_owner == Rules.FIXED_PORTAL else moving)
 
 
 func _rect(board: Control, cell: Vector2i, outlet: bool, idle: bool) -> Rect2:
@@ -62,9 +106,6 @@ func draw_entry(board: Control, cell: Vector2i, idle := false) -> void:
 	board.draw_texture_rect(_entry(board), rect, false)
 	if sky:
 		var u := maxf(1, roundf(rect.size.x/16))
-		var p := rect.get_center().round()
-		board.draw_rect(Rect2(p-Vector2(3,1)*u, Vector2(6,2)*u), Color("#584078"))
-		board.draw_rect(Rect2(p-Vector2(2,2)*u, Vector2(4,4)*u), Color("#584078"))
 		if board.state.portal_owner != Rules.FIXED_PORTAL:
 			# A folded tab in the carrier's own paper color anchors the inlet.
 			var corner := Vector2(rect.end.x, rect.position.y).round()
@@ -80,9 +121,7 @@ func draw_entry(board: Control, cell: Vector2i, idle := false) -> void:
 
 func draw_exit(board: Control, cell: Vector2i, idle := false) -> void:
 	var rect := _rect(board, cell, true, idle)
-	board.draw_texture_rect(exit_texture, rect, false)
-	if sky:
-		_spark(board, rect.get_center().round(), maxi(1, roundi(rect.size.x/16)), Color("#fffbdc"))
+	board.draw_texture_rect(face(exit_texture), rect, false)
 	if idle:
 		_flow(board, rect, true)
 
@@ -203,7 +242,7 @@ func _emerge(board: Control, fold: Dictionary, to: Vector2, tile: float, u: floa
 	board._draw_goal_cell(fold.transfer_to, true, Rect2(), fold.state.stacks.get(fold.transfer_to, []))
 	var burst := roundf(3 * lift)
 	var rect := _rect(board, fold.transfer_to, true, false)
-	board.draw_texture_rect(exit_texture, rect.grow_individual(burst, 0, burst, 0), false)
+	board.draw_texture_rect(face(exit_texture), rect.grow_individual(burst, 0, burst, 0), false)
 	if u < 0.9:
 		for i in [-1, 1]:
 			var drift := Vector2(i * (0.10 + u * 0.23), -0.15 - u * 0.26)

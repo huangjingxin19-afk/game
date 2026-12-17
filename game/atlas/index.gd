@@ -35,7 +35,7 @@ const CORE := {"crab":"split"}
 const TOPIC := {"split":"螃蟹剪","cutwall":"螃蟹剪","reef":"风浪推动",
 	"distant":"云隙星门","wheel_range":"风之纸轮","ride":"随行星门"}
 const NOTES := {
-	"star":"落进入口的纸格会从出口出现。即使相隔很远，它们仍是同一张纸。",
+	"star":"从紫色云隙进，从金星出。隔开后仍是同一张纸。",
 }
 var visited := {}
 var seen := {}

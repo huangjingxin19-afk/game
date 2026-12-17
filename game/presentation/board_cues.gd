@@ -2,6 +2,7 @@ extends RefCounted
 ## Short-lived visual feedback only. Never store it in a puzzle snapshot.
 const Links = preload("res://board/paper_links.gd")
 const DIRS = [Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN]
+const NONE := Vector2i(-1,-1)
 const OPEN_TIME := 1.15
 const RETURN_TIME := 0.78
 var pulse := 0.0
@@ -159,6 +160,56 @@ static func goal_frame(canvas: Control, box: Rect2, ink: Color, strength: float)
 	canvas.draw_rect(box.grow(-2), Color(ink, 0.065 * strength))
 	canvas.draw_rect(box.grow(-1), Color("#fff9e4", strength), false, 3)
 	canvas.draw_rect(box.grow(-2), Color(ink, 0.82 * strength), false, 1)
+
+
+# Only resolved effects get an accent. Never infer a trigger from proximity:
+# a rotating sheet can land on a wave before the scissors are checked.
+static func trigger_cells(state: Dictionary, fold: Dictionary) -> Dictionary:
+	var cells := {}
+	if not fold.get("valid", false):
+		return cells
+	for cell in fold.get("cuts", []):
+		cells[cell] = true
+	if fold.get("transfer_from", NONE) != NONE:
+		cells[fold.transfer_from] = true
+		cells[fold.transfer_to] = true
+	for step in fold.get("steps", []):
+		match step.kind:
+			"turn":
+				var button: Vector2i = state.turntable.button
+				if button != NONE:
+					cells[button] = true
+				else:
+					# Contact in the turn data can belong to another already
+					# submerged layer. Only mark a newly arrived paper cell.
+					for move in fold.moves:
+						var offset: Vector2i = (move.final - state.turntable.pivot).abs()
+						if move.final != NONE and offset.x <= 1 and offset.y <= 1:
+							cells[move.final] = true
+							break
+			"wave":
+				cells[state.wave.cell] = true
+			"vine":
+				for index in step.indices:
+					cells[state.plates[index].cell] = true
+	# The crab already marks the exact severed edges, not whole cells.
+	return cells
+
+
+static func preview_accents(board: Control) -> void:
+	if board.selected == board.Rules.NONE or not board.preview.get("valid", false):
+		return
+	var u := maxf(1,roundf(board.tile()/30.0))
+	for cell: Vector2i in trigger_cells(board.state,board.preview):
+		var box: Rect2 = board._marker_rect(cell)
+		# Short side ticks leave corners for target badges, layers and wind grade.
+		for d: Vector2i in DIRS:
+			var axis := Vector2(d)
+			var center := (box.get_center()+axis*(box.size*0.5-Vector2.ONE*(u+2))).round()
+			var size := axis.orthogonal().abs()*roundf(board.tile()*0.26)+axis.abs()*u
+			var tick := Rect2((center-size/2).round(),size)
+			board.draw_rect(tick.grow(1),Color("935723"))
+			board.draw_rect(tick,Color("ffed95"))
 
 
 func foreground(board: Control, stacks: Dictionary) -> void:

@@ -6,6 +6,7 @@ const Crab = preload("res://presentation/crab_art.gd")
 const Wheel = preload("res://presentation/turntable_art.gd")
 const Wave = preload("res://presentation/wave_art.gd")
 const Wall = preload("res://presentation/wall_art.gd")
+const Portal = preload("res://presentation/portal_art.gd")
 const Gate = preload("res://assets/board_pixel/portal_sky_fixed.png")
 const Moving = preload("res://assets/board_pixel/portal_sky_moving.png")
 var vine := preload("res://presentation/vine_art.gd").new()
@@ -58,7 +59,7 @@ func _draw() -> void:
 				Crab.stamp(self,Crab.OPEN if fmod(clock,2)<1.7 else Crab.CLOSED,Vector2(-13 if side<0 else 6,-7),side>0)
 				Crab.stamp(self,Crab.FOOT,Vector2(-9 if side<0 else 5,4),side>0)
 		"star","carrier":
-			draw_texture_rect(Gate if key=="star" else Moving,Rect2(c-Vector2.ONE*27,Vector2.ONE*54),false)
+			draw_texture_rect(Portal.face(Gate if key=="star" else Moving),Rect2(c-Vector2.ONE*27,Vector2.ONE*54),false)
 		"vortex","wheel":
 			var art := Wheel.new()
 			art.board = self

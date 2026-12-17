@@ -135,7 +135,10 @@ static func forecast(board: Control, plan: Dictionary) -> void:
 		board.draw_rect(area,Color(board.PAPER[move.paper],0.46))
 		board.draw_rect(area,ink,false,2)
 
-	# Forecast tints can cover the trigger. Restore the badge above them.
+	# Keep the direction and grade readable under compound landing previews.
 	var wave: Dictionary = board.state.wave
 	var shared: bool = not board._goal_ids(wave.cell).is_empty()
-	_badge(board,anchor_for(board,shared),unit_for(board.tile(),shared),sky,wave.grade)
+	if board.state.stacks.has(wave.cell):
+		_badge(board,anchor_for(board,shared),unit_for(board.tile(),shared),sky,wave.grade)
+	else:
+		draw(board,0.0,shared)
