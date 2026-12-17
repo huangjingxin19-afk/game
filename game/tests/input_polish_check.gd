@@ -176,9 +176,11 @@ func route(index: int) -> void:
 		touch(p,true)
 		drag(end)
 		touch(end,false)
-		for frame in 600:
-			if not game.animating: break
+		# Match animation time even when headless rendering runs above 60 FPS.
+		var remaining := 10.0
+		while game.animating and remaining > 0.0:
 			await process_frame
+			remaining -= game.get_process_delta_time()
 		check(not game.animating and not game.gesture.active and game.selection==Rules.AUTO,title+" unlock")
 		check(s.history.size()==before+1 and Table.state_key(s.state)==expected,title+" single commit")
 		if index==1 and before==0 and moves==1:
