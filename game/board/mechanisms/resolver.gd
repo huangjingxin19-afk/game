@@ -58,6 +58,7 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 		for cell: Vector2i in next.stacks:
 			if water.has_point(cell):
 				result.merge(Turntable._blocked(cell,cell),true)
+				result.exit_obstacle = "backflow"
 				return result
 	if next.has("plates"):
 		var unlock := preload("vine.gd").trigger(next)

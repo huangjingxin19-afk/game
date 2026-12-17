@@ -132,6 +132,11 @@ func run() -> void:
 			expect("辅助纸" not in book.index.relevant,l.id+" no automatic helper hint")
 		game.completed_ids[l.id] = true
 		expect(not manager.available(l,true).is_empty(),l.id+" review")
+	game._open_level(14)
+	expect(game.modal=="" and game.pixel_nodes.toast.visible and "逆时针" in game.hint_label.text,
+		"15 introduces the reverse current without a modal")
+	game._open_level(14)
+	expect(not game.pixel_nodes.toast.visible,"15 does not repeat the notice")
 	for i in [15,16,23]:
 		game._open_level(i)
 		var board = manager.card.demo

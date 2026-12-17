@@ -45,6 +45,12 @@ static func _describe(fold: Dictionary) -> String:
 			return "海浪推过这里时没有足够空间。"
 		"wave_occupied": return "纸片会在受阻的位置停下。"
 		"turn_blocked":
+			match fold.get("exit_obstacle",""):
+				"backflow": return "海浪会把纸推回漩涡，那里不能停留。"
+				"outside": return "纸张会被甩出棋盘。"
+				"wall": return "礁石挡住了甩出的路线。"
+				"paper": return "甩出的路上有同色纸片。"
+				"obstacle": return "这里没有足够的空间让纸离开漩涡。"
 			if fold.has("impact_edge"):
 				return "这段墙挡住了旋转。"
 			if fold.has("overhang"):
@@ -112,7 +118,7 @@ func _mark(board, ink: Color, light: Color, shake: float, cell: Vector2i) -> voi
 				board.draw_line(point,tip,ink,3)
 	if hit.has("path_from") and not hit.has("overhang"):
 		var start: Vector2 = board._center(hit.path_from)
-		if hit.reason == "turn_blocked" and start != pos:
+		if hit.reason == "turn_blocked" and not hit.has("exit_obstacle") and start != pos:
 			var pivot: Vector2 = board._center(board.state.turntable.pivot)
 			if board.state.turntable.get("eject",false):
 				pivot -= Vector2.ONE*tile*0.5
@@ -129,7 +135,8 @@ func _mark(board, ink: Color, light: Color, shake: float, cell: Vector2i) -> voi
 			for side in [-1,1]:
 				board.draw_line(stop,stop-dir*6+dir.orthogonal()*side*5,ink,2)
 		else:
-			board.draw_dashed_line(start,pos,ink,2,5)
+			if start.distance_to(pos) > 1.0:
+				board.draw_dashed_line(start,pos,ink,2,5)
 	var unit := maxf(2.0,roundf(tile/21.0))
 	for outline in [true,false]:
 		for i in range(-2,3):

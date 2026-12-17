@@ -78,12 +78,15 @@ func check_ejection() -> void:
 		and chain.cut_count==1,"eject onto wave then cut at final position")
 	combo.wave.direction = Vector2i.UP
 	var backflow := Rules.resolve_fold(combo,0,start,Vector2i.RIGHT)
-	expect(not backflow.valid and backflow.reason=="turn_blocked","wave cannot strand a piece in pool")
+	expect(not backflow.valid and backflow.reason=="turn_blocked" and backflow.exit_obstacle=="backflow",
+		"wave cannot strand a piece in pool")
 	for obstacle in [{"holes":{Vector2i(3,4):true}}, {"wall_edges":{Vector4i(3,4,4,4):true}}, {"size":Vector2i(6,5)}]:
 		var blocked := state.duplicate(true)
 		blocked.merge(obstacle,true)
 		var session := Session.new({"state":blocked,"goals":[]})
 		var fold := session.preview(0,start,Vector2i.RIGHT)
+		var cause := "outside" if obstacle.has("size") else ("wall" if obstacle.has("wall_edges") else "obstacle")
+		expect(fold.get("exit_obstacle","")==cause, "identify blocked launch: "+cause)
 		expect(not fold.valid and fold.reason=="turn_blocked" and not session.commit(fold)
 			and session.history.is_empty(),"blocked exit cancels whole move")
 

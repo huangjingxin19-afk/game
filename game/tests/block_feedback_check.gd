@@ -64,15 +64,31 @@ func run() -> void:
 	for i in 6:
 		await process_frame
 	var board = game.board
-	var start: Vector2 = board.get_global_transform_with_canvas()*board._center(Vector2i(5,0))
-	var down: Vector2 = start + Vector2.DOWN*board.tile()*0.42
-	game._touch(1,start,true,false)
-	game._drag(1,down)
+	var start: Vector2 = board.get_global_transform_with_canvas()*board._center(Vector2i(1,1))
+	var right := Vector2.RIGHT*float(board.tile())*0.42
 	var mark = board.obstruction
-	expect(mark.hit.is_empty() and game.candidate.valid and game.candidate.wave.groups.size()==2,"two paper forecast")
+	game._touch(1,start,true,false)
+	game._drag(1,start+right)
+	expect(mark.hit.get("exit_obstacle")=="backflow" and mark.hit.get("blocked_cell")==Vector2i(2,2)
+		and "海浪" in game.hint_label.text,"wave returns orange to water")
+	game._touch(1,start+right,false,false)
+	expect(game.session.history.is_empty(),"invalid backflow costs no move")
+	# Move orange clear of the water, then repeat the very same cyan drag.
+	for y in [1,3]:
+		var point: Vector2 = board.get_global_transform_with_canvas()*board._center(Vector2i(0,y))
+		game._touch(1,point,true,false)
+		game._touch(1,point+Vector2.DOWN*board.tile()*0.42,false,false)
+		var remaining := 5.0
+		while game.animating and remaining > 0.0:
+			await process_frame
+			remaining -= game.get_process_delta_time()
+		expect(not game.animating,"orange setup finished")
+	game._touch(1,start,true,false)
+	game._drag(1,start+right)
+	expect(mark.hit.is_empty() and game.candidate.get("valid",false) and game.candidate.get("wave",{}).get("groups",[]).size()==2,"two paper forecast")
 	game._drag(1,start)
 	game._touch(1,start,false,false)
-	expect(mark.hit.is_empty() and game.session.history.is_empty(),"cancel forecast")
+	expect(mark.hit.is_empty() and game.session.history.size()==2,"cancel forecast")
 	for index in [3,4]:
 		game._open_level(index)
 		if game.modal == "tutorial":

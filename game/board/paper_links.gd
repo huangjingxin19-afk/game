@@ -71,6 +71,33 @@ static func initial_links(stacks: Dictionary) -> Array:
 	return links
 
 
+# Visual history only. A missing link can also be a natural notch.
+# Saves reconstruct these edges from recorded bites; hints depend only on links.
+static func mark_cut(state: Dictionary, color: int, bond: Vector4i) -> void:
+	if not state.has("cut_edges"):
+		state.cut_edges = {}
+	if not state.cut_edges.has(color):
+		state.cut_edges[color] = {}
+	state.cut_edges[color][bond] = true
+
+
+static func move_cuts(state: Dictionary, color: int, destinations: Dictionary) -> void:
+	if not state.get("cut_edges", {}).has(color):
+		return
+	var marks: Dictionary = state.cut_edges[color]
+	state.cut_edges.erase(color)
+	for bond: Vector4i in marks:
+		var a := Vector2i(bond.x, bond.y)
+		var b := Vector2i(bond.z, bond.w)
+		a = destinations.get(a,a)
+		b = destinations.get(b,b)
+		var dist := (a-b).abs()
+		if a.x >= 0 and b.x >= 0 and dist.x + dist.y == 1 and not state.links[color].has(edge(a,b)):
+			mark_cut(state,color,edge(a,b))
+	if state.cut_edges.is_empty():
+		state.erase("cut_edges")
+
+
 static func after_fold(before: Dictionary, after: Dictionary, color: int, moves: Array, piece: Dictionary) -> void:
 	var destinations := {}
 	var teleported := {}
@@ -102,6 +129,7 @@ static func after_fold(before: Dictionary, after: Dictionary, color: int, moves:
 		_close_folded_notches(before, color, moves, piece, destinations, links)
 	preserve_identity(links, survivors)
 	after.links[color] = links
+	move_cuts(after, color, destinations)
 
 
 static func _close_folded_notches(before: Dictionary, color: int, moves: Array,

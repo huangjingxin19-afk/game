@@ -9,6 +9,8 @@
 [ext_resource type="Script" path="res://tutorial/crab_step.gd" id="crab_step"]
 [ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
 
+[ext_resource type="Script" path="res://tutorial/tutorial_step.gd" id="plain"]
+
 [sub_resource type="Resource" id="p0"]
 script = ExtResource("sheet")
 id = &"p0"
@@ -44,15 +46,24 @@ paper = 0
 start = Vector2i(0, 1)
 direction = Vector2i(1, 0)
 prompt = "向右折，看看红线在哪里停"
-result_note = "左边还连着，右边可分开折"
+result_note = "礁石挡住了螃蟹，左边还连着"
 hold = 5.4
+
+[sub_resource type="Resource" id="step1"]
+script = ExtResource("plain")
+paper = 0
+start = Vector2i(3, 1)
+direction = Vector2i(-1, 0)
+prompt = "沿剪口，把右上角向左折"
+result_note = "右下角留在原地"
+hold = 1.8
 
 [resource]
 script = ExtResource("data")
 id = "cutwall"
-title = "礁石挡剪"
+title = "沿剪口翻折"
 icon = ExtResource("icon")
-note = "礁石会挡住螃蟹。试着把右上角向左折，右下角会留在原地。"
+note = "礁石能挡住螃蟹。沿着剪口，可以单独折起一片纸翼。"
 initial_prompt = "看看剪线旁的礁石"
 example = SubResource("example")
-steps = [SubResource("step0")]
+steps = [SubResource("step0"), SubResource("step1")]

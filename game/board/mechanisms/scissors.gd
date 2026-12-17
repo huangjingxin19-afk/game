@@ -84,6 +84,7 @@ static func sever(state: Dictionary, step: Dictionary) -> Dictionary:
 	var next := state.duplicate(true)
 	for color in step.colors:
 		next.links[color].erase(step.bond)
+		mark_cut(next,color,step.bond)
 	return next
 
 
@@ -113,6 +114,8 @@ static func plan(landed: Dictionary, blocker: Callable, recorded: int) -> Dictio
 		return {}
 	var next := landed.duplicate()
 	next.links = landed.links.duplicate(true)
+	if landed.has("cut_edges"):
+		next.cut_edges = landed.cut_edges.duplicate(true)
 	var d: Vector2i = landed.scissors.direction
 	var bites := []
 	var stop := "edge"
@@ -122,6 +125,7 @@ static func plan(landed: Dictionary, blocker: Callable, recorded: int) -> Dictio
 		bites.append(step)
 		for color in step.colors:
 			next.links[color].erase(step.bond)
+			mark_cut(next,color,step.bond)
 		var vertex: Vector2i = step.vertex + d
 		wall = wall_at(next,vertex,d)
 		if wall != Vector4i.ZERO:

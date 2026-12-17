@@ -357,6 +357,11 @@ func _resume_game(confirm := false, chapter_unlock := false, fresh := false) -> 
 				_check_lessons()
 		if modal == "":
 			_start_goal_cue()
+			if challenges.current.is_empty() and id == "ocean_005" and session.history.is_empty() \
+					and not tutorials.read_ids.has("vortex_ccw"):
+				tutorials.read_ids["vortex_ccw"] = true
+				_notify_player("这里的漩涡逆时针转。拖动看箭头。", 3.2)
+				_persist()
 
 
 func _start_goal_cue() -> void:

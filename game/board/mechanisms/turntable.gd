@@ -57,6 +57,12 @@ static func _blocked(cell: Vector2i, origin: Vector2i, edge := Vector4i.ZERO) ->
 	return failure
 
 
+static func _exit_blocked(at: Vector2i, origin: Vector2i, cause: String, wall := Vector4i.ZERO) -> Dictionary:
+	var failure := _blocked(at,origin,wall)
+	failure.exit_obstacle = cause
+	return failure
+
+
 static func _vortex(area: Rect2i, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
 	if _touches(area, piece):
 		return {}
@@ -144,20 +150,21 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 			var wet := false
 			for cell: Vector2i in cargo:
 				var at: Vector2i = targets[cell] + shift
+				var origin: Vector2i = targets[cell]
 				if not Shape.can_land(landed,at) or at == landed.cutter:
-					return _blocked(at, cell)
+					return _exit_blocked(at,origin,"obstacle" if Shape.inside(landed,at) else "outside")
 				for layer in cargo[cell]:
 					if layer in rest.get(at,[]):
-						return _blocked(at,cell)
+						return _exit_blocked(at,origin,"paper")
 					for d: Vector2i in [Vector2i.RIGHT,Vector2i.DOWN]:
 						if landed.links[layer].get(Links.edge(cell,cell+d),false):
 							var side := Walls.between(at,targets[cell+d]+shift)
 							if landed.get("wall_edges",{}).has(side):
-								return _blocked(at,cell,side)
+								return _exit_blocked(at,origin,"wall",side)
 				if shift != Vector2i.ZERO:
 					var edge := Walls.between(at-out,at)
 					if landed.get("wall_edges",{}).has(edge):
-						return _blocked(at,at-out,edge)
+						return _exit_blocked(at,at-out,"wall",edge)
 				wet = wet or area.has_point(at)
 			if not wet:
 				break
@@ -190,6 +197,11 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 				return _blocked(a, Vector2i(edge.x,edge.y), Walls.between(a,b))
 			rotated[Links.edge(a,b)] = landed.links[layer][edge]
 		after.links[layer] = rotated
+		if after.get("cut_edges",{}).has(layer):
+			var destinations := {}
+			for cell: Vector2i in moving[layer]:
+				destinations[cell] = targets[cell]
+			Links.move_cuts(after,layer,destinations)
 	after.turntable.phase = posmod(int(device.phase) + int(device.sign), 4)
 	var inward := (axis - center / maxf(1,cargo.size())).normalized()
 	return {"valid":true, "state":after, "landed":landed, "cargo":cargo, "rest":rest,

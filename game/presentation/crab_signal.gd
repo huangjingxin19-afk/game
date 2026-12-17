@@ -38,7 +38,12 @@ static func draw(board: Control, start: Vector2, axis: Vector2, length: int, mot
 		var size := roundf(left+(j+0.63)*step)-x
 		var rect := Rect2(x,-floorf(width/2),size,width)
 		var glow := maxf(0,1.0-absf(phase*1.65*(count+2)-1-j)*0.7)
-		board.draw_rect(rect.grow(1),CREAM)
+		# Keep the direction and range readable without filling a real slit.
+		if board.state.has("cut_edges") and _on_cut(board.state, floori((x+size*0.5)/tile)):
+			rect.position.y = -1
+			rect.size.y = 2
+		else:
+			board.draw_rect(rect.grow(1),CREAM)
 		board.draw_rect(rect,ink.lerp(CREAM,glow*0.55))
 	# Two stepped chevrons, then a diamond at the last reachable vertex.
 	for border in [true,false]:
@@ -53,3 +58,12 @@ static func draw(board: Control, start: Vector2, axis: Vector2, length: int, mot
 			board.draw_rect(Rect2(span-half,y*scale,2*half+1,scale).grow(extra),color)
 	board.draw_rect(Rect2(span-1,0,3,scale),CREAM)
 	board.draw_set_transform(Vector2.ZERO)
+
+
+static func _on_cut(state: Dictionary, step: int) -> bool:
+	var axis: Vector2i = state.scissors.direction
+	var bond := preload("res://board/paper_links.gd").crossing(state.scissors.start + axis*step, axis)
+	var top: Array = state.stacks.get(Vector2i(bond.x,bond.y),[])
+	var other: Array = state.stacks.get(Vector2i(bond.z,bond.w),[])
+	return not top.is_empty() and not other.is_empty() and top.back()==other.back() \
+		and state.cut_edges.get(top.back(),{}).has(bond)

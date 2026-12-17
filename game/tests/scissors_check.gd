@@ -167,6 +167,17 @@ func run() -> void:
 	var blocked_sounds := stroke(session, true)
 	expect(blocked_sounds.count(&"crab_block") == 1 and not blocked_sounds.has(&"paper_separate"),"blocked without separation")
 	var partial := session.state
+	expect(partial.cut_edges[0].size()==3 and not landed.has("cut_edges"),"only completed bites leave marks")
+	var unmarked := partial.duplicate()
+	unmarked.erase("cut_edges")
+	expect(Hint.state_key(partial)==Hint.state_key(unmarked),"visual marks do not change the solver key")
+	var moved := partial.duplicate(true)
+	var positions := {}
+	for cell: Vector2i in partial.stacks:
+		positions[cell] = cell + Vector2i(8,0)
+	Links.move_cuts(moved,0,positions)
+	for bond: Vector4i in partial.cut_edges[0]:
+		expect(moved.cut_edges[0].has(bond+Vector4i(8,0,8,0)), "move both banks of each slit")
 	expect(partial.stacks == landed.stacks and pieces(partial) == 1,"partial cut remains one sheet")
 	expect(landed.links[0].size() - partial.links[0].size() == 3,"exact blocked prefix")
 	expect(Hint.state_key(partial) != Hint.state_key(landed),"encode incomplete incision")

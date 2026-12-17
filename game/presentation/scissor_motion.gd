@@ -57,6 +57,7 @@ func _release_banks(bite: Dictionary) -> bool:
 		var links: Dictionary = shown_state.links[color]
 		if not links.erase(bite.bond):
 			continue
+		Links.mark_cut(shown_state,color,bite.bond)
 		var left := Links.component(links, a)
 		if left.has(b):
 			continue
@@ -116,6 +117,8 @@ func start(steps: Array) -> bool:
 	_clip = clip
 	shown_state = clip.before.duplicate()
 	shown_state.links = clip.before.links.duplicate(true)
+	if clip.before.has("cut_edges"):
+		shown_state.cut_edges = clip.before.cut_edges.duplicate(true)
 	vertex = clip.bites[0].vertex
 	active = true
 	if ocean:
@@ -335,11 +338,30 @@ func draw_seams(board: Control, stacks: Dictionary) -> void:
 				continue
 			var trailing := active and color in previous_lifted_colors and bond == Links.crossing(lip_vertex - direction, direction)
 			if not fresh and not trailing and not separated(board.state.links[color], bond):
+				if board.state.get("cut_edges",{}).get(color,{}).has(bond):
+					_draw_slit(board,cell,d,color)
+					continue
 				var rect: Rect2 = board._cell_rect(cell)
 				var start := rect.position + Vector2(d) * rect.size
 				board.draw_dashed_line(start.round(), rect.end.round(), Color(board.PAPER[color], 0.52), 1.0, 3.0)
 				continue
 			_draw_cut_edges(board, stacks, cell, d, color, fresh, trailing)
+
+
+# Keep the sensor dashes visible between the two paper lips.
+func _draw_slit(board: Control, cell: Vector2i, d: Vector2i, color: int) -> void:
+	var rect: Rect2 = board._cell_rect(cell)
+	var normal := Vector2(d)
+	var start := (rect.position + normal * rect.size).round()
+	var span := rect.end.round() - start
+	var rim := normal * 3
+	board.draw_rect(Rect2(start-rim, span+rim*2),board.cell_colors[(cell.x+cell.y)%2])
+	for side in [-1,1]:
+		var lip := start + rim * float(side)
+		var stroke := normal * float(side)
+		board.draw_rect(Rect2(lip, span+stroke).abs(),board.INK)
+		var tint: Color = board.PAPER_DEPTH[color] if side < 0 else board.PAPER_HIGHLIGHT[color]
+		board.draw_rect(Rect2(lip+stroke, span+stroke*2).abs(),tint)
 
 
 func _draw_cut_edges(board: Control, stacks: Dictionary, cell: Vector2i,

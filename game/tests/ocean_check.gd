@@ -194,6 +194,8 @@ func _initialize() -> void:
 	expect(launch.has("turn") and alternate.commit(launch) and alternate.won(),"11 eject directly onto goals")
 	var blocked := Session.new(levels[19])
 	var wrong := blocked.preview(0,Vector2i(1,1),Vector2i.RIGHT)
+	expect(wrong.get("blocked_cell")==Vector2i(2,2) and "海浪" in preload("res://presentation/block_feedback.gd").message(wrong),
+		"20 backflow marks the stranded cell and explains the wave")
 	expect(not wrong.valid and wrong.reason=="turn_blocked" and blocked.history.is_empty(),"20 cannot strand orange in pool")
 	for i in ROUTES.size():
 		var level := levels[i+10]
@@ -217,6 +219,8 @@ func _initialize() -> void:
 				turns.append(m.paper)
 			if i==4:
 				if j==0:
+					expect(session.state.cut_edges[0].has(Vector4i(4,0,4,1)) and not before.has("cut_edges"),
+						"15 mark the actual bite without mutating history")
 					expect(fold.has("turn") and fold.turn.shift==Vector2i(0,-2) and fold.cut_count==1,
 						"15 counterclockwise launch opens one seam")
 				if j==1:
