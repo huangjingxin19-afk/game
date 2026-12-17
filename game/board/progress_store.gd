@@ -44,6 +44,8 @@ func save_progress(completed: Dictionary, level: int, paper: int, session: Sessi
 	var data := {"version": VERSION, "completed_levels": completed.keys(),
 		"current_level_id": levels[level].id, "layout_revision": levels[level].layout_revision, "paper": paper,
 		"moves": session.actions, "read_guides": read_guides}
+	if session.state.has("scissors"):
+		data.branch_folds = true
 	file.store_string(JSON.stringify(data))
 	file.flush()
 	var error := file.get_error()
@@ -141,6 +143,9 @@ func _read(source: String) -> Dictionary:
 			count = _integer(move[5], 0, maxi(session.state.size.x, session.state.size.y))
 			if count < 0:
 				return {}
+		if not decoded.get("branch_folds", false) and session.legacy_fold_changed(color, Vector2i(x,y), Vector2i(dx,dy)):
+			result.paper = Rules.AUTO
+			return result
 		if not session.replay(color, Vector2i(x,y), Vector2i(dx,dy), count):
 			return {}
 	if session.won() and not completed.has(id):

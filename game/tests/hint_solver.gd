@@ -54,27 +54,20 @@ func _expand(state: Dictionary) -> void:
 		_reverse.append(source)
 		return
 	var creases := {}
-	var pieces := {}
 	var cells: Array = state.stacks.keys()
 	cells.sort()
 	for cell: Vector2i in cells:
 		for paper: int in state.stacks[cell]:
-			# Only cells on the same connected sheet share a crease.
-			var piece_id := paper
-			if state.has("links"):
-				var key := Vector3i(paper, cell.x, cell.y)
-				if not pieces.has(key):
-					var id := pieces.size()
-					for member: Vector2i in Rules.Paper.component(state.links[paper], cell):
-						pieces[Vector3i(paper, member.x, member.y)] = id
-				piece_id = pieces[key]
 			for direction: Vector2i in Rules.DIRECTIONS:
-				var axis := cell.x if direction.x != 0 else cell.y
-				var crease := Vector3i(piece_id, Rules.DIRECTIONS.find(direction), axis)
-				if creases.has(crease):
+				var index := Rules.DIRECTIONS.find(direction)
+				if creases.has(Vector4i(paper, cell.x, cell.y, index)):
 					continue
-				creases[crease] = true
 				var result := Rules.resolve_fold(state, paper, cell, direction)
+				# Only starts on this moving branch share the same crease.
+				for move: Dictionary in result.moves:
+					var other: Vector2i = move.from
+					if (other.x == cell.x if direction.x else other.y == cell.y):
+						creases[Vector4i(paper, other.x, other.y, index)] = true
 				if not result.valid or not _enough_paper(result.state):
 					continue
 				if filter.is_valid() and not filter.call(result.state, goals):
@@ -86,5 +79,5 @@ func _expand(state: Dictionary) -> void:
 					_seen[target] = true
 					_boards.append(result.state)
 				var edges: Array = _incoming.get(target, [])
-				edges.append({"source": source, "paper": paper, "cell": cell, "direction": crease.y})
+				edges.append({"source": source, "paper": paper, "cell": cell, "direction": index})
 				_incoming[target] = edges

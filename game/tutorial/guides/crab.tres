@@ -18,7 +18,7 @@ script = ExtResource("3")
 start = Vector2i(0, 1)
 direction = Vector2i(1, 0)
 prompt = "向右拖，先别松手"
-result_note = "左边还连着，右边剪开了"
+result_note = "左边还连着，右边可分开折"
 hold = 5.4
 
 [resource]

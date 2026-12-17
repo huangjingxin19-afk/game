@@ -44,7 +44,7 @@ paper = 0
 start = Vector2i(0, 1)
 direction = Vector2i(1, 0)
 prompt = "向右折，看看红线在哪里停"
-result_note = "还有连接，纸仍是一整张"
+result_note = "左边还连着，右边可分开折"
 hold = 5.4
 
 [resource]
@@ -52,7 +52,7 @@ script = ExtResource("data")
 id = "cutwall"
 title = "礁石挡剪"
 icon = ExtResource("icon")
-note = "螃蟹碰到墙头就停。如果还有一段没剪开，整张纸仍然相连。"
+note = "礁石会挡住螃蟹。试着把右上角向左折，右下角会留在原地。"
 initial_prompt = "看看剪线旁的礁石"
 example = SubResource("example")
 steps = [SubResource("step0")]

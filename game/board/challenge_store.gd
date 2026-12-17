@@ -37,7 +37,11 @@ func resume(level: Dictionary) -> Dictionary:
 			if not action is Array or action.size()!=(6 if session.state.has("scissors") else 5) or not action.all(_integer):
 				session.restart()
 				break
-			var fold := session.preview(int(action[0]),Vector2i(action[1],action[2]),Vector2i(action[3],action[4]))
+			var cell := Vector2i(action[1],action[2])
+			var direction := Vector2i(action[3],action[4])
+			if not r.get("branch_folds", false) and session.legacy_fold_changed(int(action[0]),cell,direction):
+				return {"session":session, "paper":-1}
+			var fold := session.preview(int(action[0]),cell,direction)
 			if not fold.valid or fold.get("cut_count",-1)!=(action[5] if action.size()==6 else -1) or not session.commit(fold) or session.won():
 				session.restart()
 				break
@@ -55,6 +59,8 @@ func save(level: Dictionary, session: Session, paper: int) -> Error:
 		best = session.actions.size()
 	records[level.id] = {"revision":level.layout_revision, "won":session.won() or r.get("won",false),
 		"best":best, "moves":[] if session.won() else session.actions.duplicate(true), "paper":paper}
+	if session.state.has("scissors"):
+		records[level.id].branch_folds = true
 	var file := FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not file:
 		return FileAccess.get_open_error()

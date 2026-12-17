@@ -95,7 +95,49 @@ func save_roundtrip(session: Session, level: Dictionary) -> void:
 	DirAccess.remove_absolute(path)
 
 
+func _branch_checks() -> void:
+	var level: Dictionary = preload("res://levels/catalog.gd").all()[18]
+	var session := Session.new(level)
+	expect(session.commit(session.preview(2, Vector2i(4,0), Vector2i.RIGHT)), "19 cut after purple fold")
+	var slit := session.state
+	var top := Vector2i(4,2)
+	var bottom := Vector2i(4,3)
+	for tip: Vector2i in [top,bottom]:
+		var fold := session.preview(0,tip,Vector2i.LEFT)
+		expect(fold.valid and fold.moves.size()==1 and fold.moves[0].from==tip, "19 fold only grabbed tip")
+		var pair := session.preview(0,tip+Vector2i.LEFT,Vector2i.LEFT)
+		expect(pair.valid and pair.moves.size()==2 and pair.moves.all(func(m):return m.from.y==tip.y),
+			"19 fold two cells of one branch")
+	var root_fold := session.preview(0,Vector2i(1,2),Vector2i.RIGHT)
+	expect(root_fold.valid and root_fold.moves.size()==2, "19 intact root moves together")
+	var middle := slit.duplicate(true)
+	middle.links[0][Links.edge(top,bottom)] = true
+	expect(Rules.resolve_fold(middle,0,top,Vector2i.LEFT).moves.size()==2, "internal slit joins at far end")
+	var covered := slit.duplicate(true)
+	covered.stacks[top].append(1)
+	expect(Hint.new([level])._visible_start(covered,0,top,Vector2i.LEFT)==top, "hint cannot swap flaps")
+	expect(session.legacy_fold_changed(0,top,Vector2i.LEFT), "detect old whole-column move")
+	expect(session.commit(session.preview(0,top,Vector2i.LEFT)), "commit flap")
+	expect(session.state.stacks.has(bottom) and not session.state.stacks.has(top) and pieces(session.state)==1,
+		"lower tip stays attached to root")
+	save_roundtrip(session,level)
+	var path := "user://legacy-flap-%d.json" % Time.get_ticks_usec()
+	var store := Store.new([level],path)
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version":6,"current_level_id":level.id,"completed_levels":[level.id],
+		"layout_revision":level.layout_revision,"paper":0,"moves":session.actions,"read_guides":["crab"]}))
+	file.close()
+	var loaded := store.load_progress()
+	expect(loaded.has("session") and loaded.session.state==slit and loaded.session.history.size()==1
+		and loaded.completed.has(level.id) and loaded.read_guides.has("crab"), "legacy save keeps compatible prefix")
+	DirAccess.remove_absolute(path)
+	expect(session.undo() and session.state==slit, "undo flap restores slit")
+	session.restart()
+	expect(session.state==level.state, "restart restores all bonds")
+
+
 func run() -> void:
+	_branch_checks()
 	for direction: Vector2i in Rules.DIRECTIONS:
 		for length in [3,5,6]:
 			var level := fixture(length,direction)

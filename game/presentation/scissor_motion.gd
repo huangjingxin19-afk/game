@@ -317,7 +317,7 @@ static func cut_notice(steps: Array) -> String:
 		for color in bite.colors:
 			if separated(cut.state.links[color], bite.bond):
 				return "海浪把纸推到剪线上，螃蟹剪开了纸。" if steps.any(func(s): return s.kind == "wave") else ""
-	return "只剪开了一部分，纸还连在一起。"
+	return "纸还连着，试试单折剪开的纸角。"
 
 
 func draw_seams(board: Control, stacks: Dictionary) -> void:

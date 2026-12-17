@@ -48,6 +48,20 @@ func commit(result: Dictionary) -> bool:
 	return true
 
 
+## Older saves folded both branches together. Keep the exact compatible
+## prefix instead of silently replaying a different move or losing progress.
+func legacy_fold_changed(paper: int, cell: Vector2i, direction: Vector2i) -> bool:
+	if not state.has("scissors") or Rules.paper_at(state, cell, paper) != paper:
+		return false
+	var piece := Rules.Paper.component(state.links[paper], cell)
+	var branch := Rules.Paper.fold_piece(state, paper, cell, direction, piece)
+	for member: Vector2i in piece:
+		var delta := member - cell
+		if delta.x * direction.x + delta.y * direction.y <= 0 and not branch.has(member):
+			return true
+	return false
+
+
 ## Recorded cuts are an exact prefix, never a new trigger on load.
 func replay(paper: int, cell: Vector2i, direction: Vector2i, count: int) -> bool:
 	if state.has("scissors") != (count >= 0):

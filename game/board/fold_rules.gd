@@ -51,6 +51,9 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 	var piece := {}
 	if state.has("links"):
 		piece = Paper.component(state.links[paper_id], start_cell)
+	# Keep the full piece for settling forces and rebuilding bonds. Only the
+	# grabbed branch may move when the stationary side joins two flaps.
+	var branch := Paper.fold_piece(state, paper_id, start_cell, direction, piece)
 	var stays := false
 	var outside := false
 	for cell: Vector2i in state.stacks:
@@ -60,6 +63,8 @@ static func resolve_fold(state: Dictionary, paper_id: int, start_cell: Vector2i,
 		var offset := delta.x * direction.x + delta.y * direction.y
 		if offset > 0:
 			stays = true
+			continue
+		if not branch.is_empty() and not branch.has(cell):
 			continue
 		var target := cell + direction * (1 - 2 * offset)
 		result.moves.append({"from": cell, "to": target, "final": target})

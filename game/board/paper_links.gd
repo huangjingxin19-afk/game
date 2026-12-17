@@ -7,7 +7,7 @@ static func edge(a: Vector2i, b: Vector2i) -> Vector4i:
 	return Vector4i(a.x, a.y, b.x, b.y)
 
 
-static func component(links: Dictionary, start: Vector2i) -> Dictionary:
+static func component(links: Dictionary, start: Vector2i, direction := Vector2i.ZERO) -> Dictionary:
 	var seen := {start: true}
 	var pending := [start]
 	while not pending.is_empty():
@@ -18,10 +18,27 @@ static func component(links: Dictionary, start: Vector2i) -> Dictionary:
 			if a != cell and b != cell:
 				continue
 			var other := b if cell == a else a
+			var delta := other - start
+			if delta.x * direction.x + delta.y * direction.y > 0:
+				continue
 			if not seen.has(other):
 				seen[other] = true
 				pending.append(other)
 	return seen
+
+
+## Only a slit inside this piece changes the usual whole-sheet fold.
+## Keep intact concave sheets and non-local portal identities unchanged.
+static func fold_piece(state: Dictionary, color: int, start: Vector2i, direction: Vector2i,
+		piece: Dictionary) -> Dictionary:
+	if not state.has("scissors"):
+		return piece
+	var links: Dictionary = state.links[color]
+	for cell: Vector2i in piece:
+		for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			if piece.has(cell + d) and not links.has(edge(cell, cell + d)):
+				return component(links, start, direction)
+	return piece
 
 
 static func preserve_identity(links: Dictionary, cells: Array) -> void:

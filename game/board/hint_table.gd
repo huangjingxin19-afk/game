@@ -54,7 +54,12 @@ func suggest(level: int, state: Dictionary, history: Array) -> Dictionary:
 func _visible_start(state: Dictionary, paper: int, cell: Vector2i, direction: Vector2i) -> Vector2i:
 	if Rules.paper_at(state, cell) == paper:
 		return cell
-	var cells: Array = Rules.Paper.component(state.links[paper], cell).keys() if state.has("links") else state.stacks.keys()
+	var cells: Array
+	if state.has("links"):
+		var piece := Rules.Paper.component(state.links[paper], cell)
+		cells = Rules.Paper.fold_piece(state, paper, cell, direction, piece).keys()
+	else:
+		cells = state.stacks.keys()
 	cells.sort()
 	for other: Vector2i in cells:
 		var same_edge := other.x == cell.x if direction.x != 0 else other.y == cell.y

@@ -12,7 +12,7 @@ const ROUTES := [
 	"002R 013U",
 	"004R 012D 014U 140D",
 	"022R 032R 043L",
-	"020D 023U 021D 032R 134L",
+	"023U 020D 021D 032R 134L",
 	"010D 024U 044L",
 	"003U 012R 021U",
 	"023U 011D 033U 052L",
@@ -86,7 +86,7 @@ func check_devices(level: Dictionary) -> void:
 			continue
 		state.erase(device)
 		if device == "wall_edges" and level.id == "ocean_004":
-			var m := move_at(3,0)
+			var m := move_at(3,1)
 			var first := Rules.resolve_fold(state,m.paper,m.cell,m.direction)
 			expect(first.valid and first.state.links[1].size()<state.links[1].size(),"unprotected orange sail is cut")
 			continue
