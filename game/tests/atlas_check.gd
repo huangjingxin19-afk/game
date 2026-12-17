@@ -178,6 +178,9 @@ func run() -> void:
 				book.demo.queue_redraw()
 				await process_frame
 			start += clip.length
+		if id=="vortex":
+			expect(player.clips.size()==1 and player.clips[0].fold.turn.shift==Vector2i(0,2)
+				and preload("res://board/fold_rules.gd").matches(player.clips[0].after,player.goals),"one fold teaches right entry and downward launch")
 		if id=="vortex_stay":
 			expect(player.clips[0].fold.turn.shift==Vector2i(0,2) and not player.clips[1].fold.has("turn"),"vortex ejects before next fold")
 		if id=="split":

@@ -9,7 +9,7 @@ const Solver = preload("res://tests/hint_solver.gd")
 const Seams = preload("res://presentation/scissor_motion.gd")
 # Independent reference routes for device order and replay.
 const ROUTES := [
-	"002R 013U",
+	"024U 043U",
 	"012D 143U 141L 013R",
 	"022R 032R 043L",
 	"023U 020D 021D 032R 134L",
@@ -171,7 +171,7 @@ func _initialize() -> void:
 		done[levels[i].id] = true
 	var legacy := FileAccess.open(path,FileAccess.WRITE)
 	legacy.store_string(JSON.stringify({"version":6, "completed_levels":done.keys(),
-		"current_level_id":"ocean_001", "layout_revision":1, "moves":[[0,1,4,0,-1]],
+		"current_level_id":"ocean_001", "layout_revision":2, "moves":[[0,1,4,0,-1]],
 		"paper":0, "read_guides":["vortex"]}))
 	legacy.close()
 	var loaded := store.load_progress()
@@ -187,6 +187,11 @@ func _initialize() -> void:
 	loaded = store.load_progress()
 	expect(loaded.layout_reset and loaded.level==11 and loaded.completed==prior
 		and loaded.read_guides.has("vortex") and loaded.session.history.is_empty(),"12 migrate old pool")
+	var alternate := Session.new(levels[10])
+	var trim := alternate.preview(0,Vector2i(3,4),Vector2i.LEFT)
+	expect(not trim.has("turn") and alternate.commit(trim),"11 trim before entering")
+	var launch := alternate.preview(0,Vector2i(1,4),Vector2i.UP)
+	expect(launch.has("turn") and alternate.commit(launch) and alternate.won(),"11 eject directly onto goals")
 	var blocked := Session.new(levels[19])
 	var wrong := blocked.preview(0,Vector2i(5,0),Vector2i.DOWN)
 	expect(wrong.valid and wrong.wave.groups.size()==2 and blocked.history.is_empty(),"preview carries orange too")
