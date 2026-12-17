@@ -737,7 +737,7 @@ func _input(event: InputEvent) -> void:
 		_drag(event.index, event.position)
 	elif event.device != InputEvent.DEVICE_ID_EMULATION:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-			_touch(MOUSE, event.position, event.pressed, false)
+			_touch(MOUSE, event.position, event.pressed, event.canceled)
 		elif event is InputEventMouseMotion:
 			_drag(MOUSE, event.position)
 
@@ -756,6 +756,8 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			_cancel(true)
 		elif not pressed:
 			_drag(index, position, true)
+			if not gesture.active:
+				return
 			var cell := gesture.cell
 			var picked := gesture.paper
 			var tap := gesture.active and tap_possible and Time.get_ticks_msec()-touch_started < 400 and Vector2i(point.floor()) == cell
@@ -795,11 +797,13 @@ func _touch(index: int, position: Vector2, pressed: bool, canceled: bool) -> voi
 			return
 		get_viewport().set_input_as_handled()
 		var stack: Array = session.state.stacks.get(start, [])
+		if stack.is_empty():
+			return
 		if selection != Rules.AUTO and (stack.size() < 2 or selection not in stack):
 			_select_paper(Rules.AUTO)
 		tap_possible = start == Vector2i(point.floor())
 		touch_started = Time.get_ticks_msec()
-		if gesture.begin(index, point, session.state, selection, start):
+		if gesture.begin(index, point, session.state, selection, start, board.tile()):
 			board.cues.clear()
 			_clear_obstruction()
 			_show_gesture()
@@ -817,10 +821,10 @@ func _drag(index: int, position: Vector2, releasing := false) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	var point := _board_point(position)
-	if point.distance_to(gesture.origin) > Gesture.RESET_DISTANCE:
+	if point.distance_to(gesture.origin) > gesture.reset_distance:
 		tap_possible = false
 	var prior := gesture.direction
-	gesture.drag(index, point, _drag_bounds())
+	gesture.drag(index, point, _drag_bounds(), releasing)
 	if not gesture.active:
 		_cancel(true)
 		return

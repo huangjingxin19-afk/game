@@ -3,9 +3,14 @@ extends RefCounted
 const Rules = preload("res://board/fold_rules.gd")
 const START_DISTANCE := 0.30
 const RESET_DISTANCE := 0.18
+const TURN_RATIO := 1.45
+const MIN_START_PX := 14.0
+const MAX_START_PX := 18.0
 const AXIS_RATIO := 1.25
 const FULL_LIFT_DISTANCE := 1.20
 
+var start_distance := START_DISTANCE
+var reset_distance := RESET_DISTANCE
 var active := false
 var finger := 0
 var origin := Vector2.ZERO
@@ -34,7 +39,7 @@ static func pick_cell(point: Vector2, state: Dictionary, margin: float) -> Vecto
 	return best
 
 
-func begin(index: int, point: Vector2, state: Dictionary, mode: int, start := Rules.NONE) -> bool:
+func begin(index: int, point: Vector2, state: Dictionary, mode: int, start := Rules.NONE, tile := 0.0) -> bool:
 	if active:
 		return false
 	if start == Rules.NONE:
@@ -42,6 +47,9 @@ func begin(index: int, point: Vector2, state: Dictionary, mode: int, start := Ru
 	var hit := Rules.paper_at(state, start, mode)
 	if hit == Rules.AUTO:
 		return false
+	# Freeze logical-pixel thresholds for the lifetime of this contact.
+	start_distance = clampf(tile * START_DISTANCE, MIN_START_PX, MAX_START_PX) / tile if tile > 0 else START_DISTANCE
+	reset_distance = start_distance * (RESET_DISTANCE / START_DISTANCE)
 	active = true
 	finger = index
 	origin = point
@@ -51,30 +59,34 @@ func begin(index: int, point: Vector2, state: Dictionary, mode: int, start := Ru
 	return true
 
 
-func drag(index: int, point: Vector2, bounds: Rect2) -> void:
+func drag(index: int, point: Vector2, bounds: Rect2, releasing := false) -> void:
 	if not active or index != finger:
 		return
 	if not bounds.has_point(point):
 		cancel()
 		return
+	var prior := direction
 	var delta := point - origin
 	var horizontal := absf(delta.x)
 	var vertical := absf(delta.y)
-	if delta.length() <= RESET_DISTANCE:
+	if delta.length() <= reset_distance:
 		direction = Vector2i.ZERO
-	elif horizontal >= START_DISTANCE and horizontal >= vertical * AXIS_RATIO:
+	elif horizontal >= start_distance and horizontal >= vertical * (TURN_RATIO if direction.y else AXIS_RATIO):
 		direction = Vector2i(int(signf(delta.x)), 0)
-	elif vertical >= START_DISTANCE and vertical >= horizontal * AXIS_RATIO:
+	elif vertical >= start_distance and vertical >= horizontal * (TURN_RATIO if direction.x else AXIS_RATIO):
 		direction = Vector2i(0, int(signf(delta.y)))
-	elif delta.dot(Vector2(direction)) <= RESET_DISTANCE:
+	elif delta.dot(Vector2(direction)) <= reset_distance:
 		direction = Vector2i.ZERO
+	# A flick can arrive as down/up only. Never substitute a different fold on up.
+	if releasing and prior != Vector2i.ZERO and direction != prior:
+		cancel()
 
 
 func release(index: int, point: Vector2, bounds: Rect2) -> bool:
 	if not active or index != finger:
 		return false
 	var accepted := bounds.has_point(point) and direction != Vector2i.ZERO \
-		and point.distance_to(origin) > RESET_DISTANCE
+		and point.distance_to(origin) > reset_distance
 	cancel()
 	return accepted
 
@@ -83,7 +95,7 @@ func lift_ratio(point: Vector2) -> float:
 	if not active or direction == Vector2i.ZERO:
 		return 0.0
 	var travel := (point - origin).dot(Vector2(direction))
-	return clampf(inverse_lerp(RESET_DISTANCE, FULL_LIFT_DISTANCE, travel), 0.0, 1.0)
+	return clampf(inverse_lerp(reset_distance, FULL_LIFT_DISTANCE, travel), 0.0, 1.0)
 
 
 func cancel() -> void:

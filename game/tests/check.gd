@@ -465,8 +465,8 @@ func _screen_turn() -> void:
 	drag.position = point + Vector2.RIGHT * offset
 	root.push_input(drag, true)
 	_send_touch(point + Vector2.DOWN * offset, false)
-	_expect(game.session.history.size() == 1 and _key(game.session.state) == expected,
-		"Release accounts for a final turn without a preceding drag event")
+	_expect(game.session.history.is_empty() and game.candidate.is_empty() and not game.gesture.active,
+		"Release-only direction change cancels instead of committing an unseen fold")
 	game.queue_free()
 	await process_frame
 	_remove_save(path)
