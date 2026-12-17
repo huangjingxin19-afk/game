@@ -9,32 +9,34 @@
 script = ExtResource("sheet")
 id = &"jade"
 color = 0
-cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(1, 4), Vector2i(2, 4), Vector2i(2, 1), Vector2i(0, 4)])
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(1, 3)])
 required = true
-target = Array[Vector2i]([Vector2i(5, 1), Vector2i(4, 1)])
+target = Array[Vector2i]([Vector2i(1, 4), Vector2i(2, 4), Vector2i(1, 5)])
 
 [sub_resource type="Resource" id="paper1"]
 script = ExtResource("sheet")
 id = &"orange"
 color = 1
-cells = Array[Vector2i]([Vector2i(5, 2), Vector2i(5, 1), Vector2i(5, 0), Vector2i(4, 0)])
+cells = Array[Vector2i]([Vector2i(5, 4), Vector2i(4, 4), Vector2i(3, 4), Vector2i(4, 3), Vector2i(4, 2), Vector2i(5, 3)])
 required = true
-target = Array[Vector2i]([Vector2i(4, 4), Vector2i(4, 3), Vector2i(3, 4)])
+target = Array[Vector2i]([Vector2i(3, 0), Vector2i(4, 0), Vector2i(3, 1), Vector2i(4, 1)])
 
 [sub_resource type="Resource" id="turntable"]
 script = ExtResource("turntable")
 id = &"turntable"
-pivot = Vector2i(3, 2)
+pivot = Vector2i(3, 3)
+eject = true
 clockwise = true
 
 [resource]
 script = ExtResource("base")
 id = "ocean_002"
-layout_revision = 3
+layout_revision = 4
 title = "两岸来信"
 difficulty = "简单"
 minimum = 4
-hint = "让橙纸入水，带动已经碰到水域的青纸一起转。"
-board_size = Vector2i(7, 5)
+tutorial_ids = Array[String](["vortex_stay"])
+hint = "先收好两封信，再从相反方向折进漩涡。"
+board_size = Vector2i(6, 6)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0"), SubResource("paper1")])
 devices = Array[ExtResource("dev")]([SubResource("turntable")])

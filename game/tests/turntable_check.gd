@@ -43,6 +43,7 @@ func run() -> void:
 	if "--capture" in OS.get_cmdline_user_args():
 		await capture()
 	else:
+		check_ejection()
 		check_ocean()
 		check_sky()
 	for suffix in ["", ".tmp", ".bak"]:
@@ -50,6 +51,41 @@ func run() -> void:
 			DirAccess.remove_absolute(path+suffix)
 	print("Turntable checks: %d, failures: %d" % [checks, failures])
 	quit(int(failures>0))
+
+
+func check_ejection() -> void:
+	var cells := [Vector2i(0,1),Vector2i(1,1),Vector2i(2,1),Vector2i(1,2)]
+	var start := Vector2i(1,2)
+	var pivot := Vector2i(3,3)
+	var wet := Rules.new_state(Vector2i(6,6),[Vector2i(2,2)],[])
+	expect(not Rules.Turntable.configure(wet,pivot,Rules.NONE,true,true),"no wet start")
+	for clockwise in [true,false]:
+		var dest := Vector2i(3,4) if clockwise else Vector2i(2,1)
+		var state := Rules.new_state(Vector2i(6,6),cells,[dest])
+		expect(Rules.Turntable.configure(state,pivot,Rules.NONE,clockwise,true),"configure pool")
+		var fold := Rules.resolve_fold(state,0,start,Vector2i.RIGHT)
+		expect(fold.valid and fold.turn.shift==Vector2i(0,2 if clockwise else -2),"rotate then fully eject")
+		expect(fold.state.stacks.get(dest)==[1,0],"different colors stack in order")
+		expect(Rules.Paper.component(fold.state.links[0],dest).size()==3,"preserve bonds")
+		for cell in fold.state.stacks:
+			expect(not Rect2i(2,2,2,2).has_point(cell),"no resting paper in water")
+	var state := Rules.new_state(Vector2i(6,6),cells,[])
+	Rules.Turntable.configure(state,pivot,Rules.NONE,true,true)
+	var combo := Rules.Scissors.configure(state,Vector2i(3,5),Vector2i.RIGHT)
+	combo.wave = {"cell":Vector2i(3,4),"direction":Vector2i.LEFT,"grade":1}
+	var chain := Rules.resolve_fold(combo,0,start,Vector2i.RIGHT)
+	expect(chain.valid and chain.steps.map(func(step):return step.kind)==["fold","turn","wave","scissors"]
+		and chain.cut_count==1,"eject onto wave then cut at final position")
+	combo.wave.direction = Vector2i.UP
+	var backflow := Rules.resolve_fold(combo,0,start,Vector2i.RIGHT)
+	expect(not backflow.valid and backflow.reason=="turn_blocked","wave cannot strand a piece in pool")
+	for obstacle in [{"holes":{Vector2i(3,4):true}}, {"wall_edges":{Vector4i(3,4,4,4):true}}, {"size":Vector2i(6,5)}]:
+		var blocked := state.duplicate(true)
+		blocked.merge(obstacle,true)
+		var session := Session.new({"state":blocked,"goals":[]})
+		var fold := session.preview(0,start,Vector2i.RIGHT)
+		expect(not fold.valid and fold.reason=="turn_blocked" and not session.commit(fold)
+			and session.history.is_empty(),"blocked exit cancels whole move")
 
 
 func check_ocean() -> void:

@@ -183,8 +183,9 @@ static func trigger_cells(state: Dictionary, fold: Dictionary) -> Dictionary:
 					# Contact in the turn data can belong to another already
 					# submerged layer. Only mark a newly arrived paper cell.
 					for move in fold.moves:
-						var offset: Vector2i = (move.final - state.turntable.pivot).abs()
-						if move.final != NONE and offset.x <= 1 and offset.y <= 1:
+						var size := 2 if state.turntable.get("eject",false) else 3
+						var area := Rect2i(state.turntable.pivot-Vector2i.ONE,Vector2i(size,size))
+						if move.final != NONE and area.has_point(move.final):
 							cells[move.final] = true
 							break
 			"wave":

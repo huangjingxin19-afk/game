@@ -47,7 +47,7 @@ static func compile(level: Resource, state: Dictionary) -> Dictionary:
 	var issue := preload("res://board/mechanisms/vine.gd").configure(state,spec)
 	if not issue.is_empty():
 		return {"error":issue}
-	if not Rules.Turntable.configure(state, spec.turn_pivot, spec.turn_button, spec.turn_clockwise):
+	if not Rules.Turntable.configure(state, spec.turn_pivot, spec.turn_button, spec.turn_clockwise, spec.get("eject",false)):
 		return {"error":"转盘区域或压板位置无效"}
 	if spec.has("wave"):
 		var hit: Vector2i = spec.wave.cell

@@ -6,10 +6,14 @@ const Walls = preload("res://board/mechanisms/walls.gd")
 const NONE := Vector2i(-1,-1)
 
 
-static func configure(state: Dictionary, pivot: Vector2i, button: Vector2i, clockwise: bool) -> bool:
+static func configure(state: Dictionary, pivot: Vector2i, button: Vector2i, clockwise: bool, eject := false) -> bool:
+	if eject and (button != NONE or pivot == NONE):
+		return false
 	if pivot == NONE:
 		return button == NONE
-	var area := Rect2i(pivot - Vector2i.ONE, Vector2i(3,3))
+	var area := Rect2i(pivot - Vector2i.ONE, Vector2i(2,2) if eject else Vector2i(3,3))
+	if eject and _touches(area, state.stacks):
+		return false
 	for x in range(area.position.x, area.end.x):
 		for y in range(area.position.y, area.end.y):
 			if not Shape.can_land(state, Vector2i(x,y)):
@@ -22,6 +26,8 @@ static func configure(state: Dictionary, pivot: Vector2i, button: Vector2i, cloc
 		if area.has_point(Vector2i(pair.x,pair.y)) and area.has_point(Vector2i(pair.z,pair.w)):
 			return false
 	state.turntable = {"pivot":pivot, "button":button, "sign":1 if clockwise else -1, "phase":0}
+	if eject:
+		state.turntable.eject = true
 	if not state.has("links"):
 		state.links = Links.initial_links(state.stacks)
 	return true
@@ -93,7 +99,8 @@ static func _collect(area: Rect2i, landed: Dictionary, require_inside: bool) -> 
 static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: Dictionary, moves: Array) -> Dictionary:
 	var device: Dictionary = landed.turntable
 	var pivot: Vector2i = device.pivot
-	var area := Rect2i(pivot - Vector2i.ONE, Vector2i(3,3))
+	var eject: bool = device.get("eject",false)
+	var area := Rect2i(pivot - Vector2i.ONE, Vector2i(2,2) if eject else Vector2i(3,3))
 	var trigger := _vortex(area, landed, color, piece, moves) if device.button == NONE \
 		else _pinwheel(area, before, landed, device.button)
 	if not trigger.has("moving"):
@@ -122,9 +129,41 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 	# Rotate the original stacks as a unit. The animated suction never enters the grid math.
 	var rest := stationary.duplicate(true)
 	var carries := false
+	var axis := Vector2(pivot) - (Vector2(0.5,0.5) if eject else Vector2.ZERO)
+	var obstruction := _arc_hit(landed, cargo, axis, device.sign)
+	if not obstruction.is_empty():
+		return obstruction
 	for cell: Vector2i in cargo:
-		var d := cell - pivot
-		var target: Vector2i = pivot + Vector2i(-d.y,d.x) * int(device.sign)
+		var d := Vector2(cell) - axis
+		targets[cell] = Vector2i(axis + Vector2(-d.y,d.x) * int(device.sign))
+	var shift := Vector2i.ZERO
+	if eject:
+		var direction: Vector2i = (moves[0].to - moves[0].from).sign()
+		var out := Vector2i(-direction.y,direction.x) * int(device.sign)
+		while true:
+			var wet := false
+			for cell: Vector2i in cargo:
+				var at: Vector2i = targets[cell] + shift
+				if not Shape.can_land(landed,at) or at == landed.cutter:
+					return _blocked(at, cell)
+				for layer in cargo[cell]:
+					if layer in rest.get(at,[]):
+						return _blocked(at,cell)
+					for d: Vector2i in [Vector2i.RIGHT,Vector2i.DOWN]:
+						if landed.links[layer].get(Links.edge(cell,cell+d),false):
+							var side := Walls.between(at,targets[cell+d]+shift)
+							if landed.get("wall_edges",{}).has(side):
+								return _blocked(at,cell,side)
+				if shift != Vector2i.ZERO:
+					var edge := Walls.between(at-out,at)
+					if landed.get("wall_edges",{}).has(edge):
+						return _blocked(at,at-out,edge)
+				wet = wet or area.has_point(at)
+			if not wet:
+				break
+			shift += out
+	for cell: Vector2i in cargo:
+		var target: Vector2i = targets[cell] + shift
 		if not Shape.can_land(landed, target) or target == landed.cutter:
 			return _blocked(target, cell)
 		if not stationary.has(target):
@@ -137,9 +176,6 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 				after.entry = target
 				carries = true
 		targets[cell] = target
-	var obstruction := _arc_hit(landed, cargo, pivot, device.sign)
-	if not obstruction.is_empty():
-		return obstruction
 	for layer in moving.size():
 		if moving[layer].is_empty():
 			continue
@@ -155,21 +191,22 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 			rotated[Links.edge(a,b)] = landed.links[layer][edge]
 		after.links[layer] = rotated
 	after.turntable.phase = posmod(int(device.phase) + int(device.sign), 4)
-	var inward := (Vector2(pivot) - center / maxf(1,cargo.size())).normalized()
+	var inward := (axis - center / maxf(1,cargo.size())).normalized()
 	return {"valid":true, "state":after, "landed":landed, "cargo":cargo, "rest":rest,
-		"targets":targets, "inward":inward, "contact":contact, "carries":carries}
+		"targets":targets, "shift":shift, "inward":inward, "contact":contact, "carries":carries}
 
 
 ## Follow each cell centre through the quarter-circle, checking both lanes
 ## at a diagonal corner. Sample spacing never exceeds a quarter tile.
-static func _arc_hit(state: Dictionary, cargo: Dictionary, pivot: Vector2i, spin: int) -> Dictionary:
+static func _arc_hit(state: Dictionary, cargo: Dictionary, pivot: Vector2, spin: int) -> Dictionary:
 	var walls: Dictionary = state.get("wall_edges", {})
 	for cell: Vector2i in cargo:
-		var radius := Vector2(cell-pivot)
+		var radius := Vector2(cell)-pivot
 		var last := cell
 		var count := maxi(1, ceili(radius.length() * TAU))
 		for i in range(1,count+1):
-			var at := pivot + Vector2i(radius.rotated(spin * PI * 0.5 * i / count).round())
+			var point := radius.rotated(spin * PI * 0.5 * i / count)
+			var at := Vector2i((pivot + point).round()) if state.turntable.get("eject",false) else Vector2i(pivot + point.round())
 			if at == last:
 				continue
 			if not Shape.can_land(state,at):

@@ -12,6 +12,7 @@ var unit: float
 var sign_dir: int
 var angle := 0.0
 var sky: bool
+var eject: bool
 var button: Vector2i
 var turn := {}
 var cue := {}
@@ -39,7 +40,10 @@ func background(canvas: Control) -> void:
 	board = canvas
 	var device: Dictionary = board.state.turntable
 	sign_dir = device.sign
+	eject = device.get("eject",false)
 	c = board._center(device.pivot)
+	if eject:
+		c -= Vector2.ONE * board.tile() * 0.5
 	button = device.button
 	sky = button.x >= 0
 	unit = board.tile() / 27.0
@@ -61,6 +65,10 @@ func background(canvas: Control) -> void:
 			windmark(pos)
 		reset_xf()
 	else:
+		if eject:
+			angle = sign_dir*PI/2*smoothstep(0.16,0.55,t)
+			_pool()
+			return
 		angle = sign_dir*PI/2*smoothstep(0.26,0.73,t)
 		vortex()
 		for y in range(-1, 2):
@@ -94,6 +102,11 @@ func draw_moving() -> void:
 		var overshoot := smoothstep(0.62,0.78,t)*(1-smoothstep(0.78,0.90,t))
 		offset = turn.inward.rotated(angle)*board.tile()*(0.37*pull - 0.08*overshoot)
 		lift = 1.5*unit*pull
+	if eject:
+		var suction := sin(PI*smoothstep(0.0,0.55,t))
+		offset = turn.inward.rotated(angle)*board.tile()*0.14*suction
+		offset += Vector2(turn.shift)*board.tile()*smoothstep(0.55,0.85,t)
+		lift = unit*suction
 	var m := Transform2D(angle,Vector2.ZERO)
 	m.origin = c - m*c + offset + Vector2.UP*lift
 	board.draw_set_transform_matrix(m)
@@ -123,7 +136,7 @@ func foreground(stacks: Dictionary) -> void:
 		var foam := Color("#fffdeb") if ready else Color("#fffdebab")
 		for x in [-1,1]:
 			for y in [-1,1]:
-				var corner := c + Vector2(x,y)*unit*38
+				var corner := c + Vector2(x,y)*unit*(25 if eject else 38)
 				for i in (5 if ready else 2):
 					for d in [Vector2(x,0), Vector2(0,y)]:
 						var at: Vector2 = corner - d*unit*i*4
@@ -176,6 +189,16 @@ func foreground(stacks: Dictionary) -> void:
 		board.draw_rect(box,tint)
 		board.draw_rect(box,board.PAPER[color],false,2)
 		board.draw_rect(box.grow(-2),Color("fff5b5"),false,2)
+	if eject and not active and not cue.is_empty():
+		var d := Vector2(cue.shift).normalized()
+		var normal := Vector2(-d.y,d.x)
+		var tip := c + d*unit*20
+		var tail := tip - d*unit*11
+		for width in [5,3]:
+			var ink := Color("265769") if width==5 else Color("fff4b7")
+			board.draw_line(tail,tip,ink,width*unit)
+			for side in [-1,1]:
+				board.draw_line(tip,tip + (normal*side-d)*unit*5,ink,width*unit)
 	if sky and not active:
 		Platform.rim(board,self)
 	board = null
@@ -240,6 +263,43 @@ func reset_xf():
 
 func origin_at(where):
 	board.draw_set_transform(where,0,Vector2.ONE*unit)
+
+
+## 60-pixel pool from the two-bank prototype. Mirror the spiral for left turns.
+func _pool() -> void:
+	var scale: float = board.tile()/30.0
+	board.draw_set_transform(c,0,Vector2.ONE*scale)
+	var pull := sin(PI*smoothstep(0.0,0.55,t))
+	for i in 4:
+		px((i%2-1)*30,(i/2-1)*30,30,30,"cee5df" if i in [0,3] else "bedbdf")
+	for layer in 10:
+		var radius := 28-layer*2.35
+		for y in range(-floori(radius),floori(radius)+1):
+			var dx := roundi(sqrt(radius*radius-y*y)*0.97)
+			px(-dx+roundi(0.82*sin(0.37*y+0.66*layer+clock)),y,2*dx+1,1,"38999c30" if layer<5 else "28758e39")
+	for k in 4:
+		var base := spin+k*PI/2+0.11*sin(k*7+clock*0.7)
+		for j in 86:
+			var f := j/86.0
+			var a := sign_dir*(base+f*3.72+0.08*sin(f*10+clock+k))
+			var r := 26-23*f+1.1*sin(f*7+3*k+clock)-pull*3*sin(PI*f)
+			var w := roundi(2*sin(f*PI))
+			blob(polar(a,r),w,["84c5c3","70b6b9","5ba5b0","4b95a8"][int(f*4)])
+			var p: Vector2 = polar(a,r+w)
+			if j<58:
+				px(p.x,p.y,1,1,"a9ded6")
+			if j<70 and sin(j*0.24-clock*1.45+k)>0.25:
+				px(p.x,p.y,2 if j<33 else 1,1,CREAM if j<39 else "c2e9df")
+		var foam: Vector2 = polar(sign_dir*(base+0.43),26-9*pull+1.5*sin(k+clock*1.3))
+		px(foam.x-1,foam.y-1,2,2,CREAM)
+	blob(Vector2.ZERO,5,"458a9d")
+	blob(Vector2.ZERO,3,"336f84")
+	for j in 36:
+		var p: Vector2 = polar(sign_dir*(spin+j*0.145),4.6-j*0.1)
+		px(p.x,p.y,1,1,"87caca" if j<18 else "c8efe2")
+	px(-30,0,60,1,"366d7d38")
+	px(0,-30,1,60,"366d7d38")
+	reset_xf()
 
 
 func vortex():

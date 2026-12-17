@@ -179,7 +179,7 @@ func run() -> void:
 				await process_frame
 			start += clip.length
 		if id=="vortex_stay":
-			expect(player.clips[0].fold.has("turn") and not player.clips[1].fold.has("turn"),"vortex stays")
+			expect(player.clips[0].fold.turn.shift==Vector2i(0,2) and not player.clips[1].fold.has("turn"),"vortex ejects before next fold")
 		if id=="split":
 			book.index.focus_level(game.levels[12],player.clips[0].after)
 			expect(book.index.relevant.front()=="螃蟹剪","split discovery")

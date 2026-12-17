@@ -114,6 +114,8 @@ func _mark(board, ink: Color, light: Color, shake: float, cell: Vector2i) -> voi
 		var start: Vector2 = board._center(hit.path_from)
 		if hit.reason == "turn_blocked" and start != pos:
 			var pivot: Vector2 = board._center(board.state.turntable.pivot)
+			if board.state.turntable.get("eject",false):
+				pivot -= Vector2.ONE*tile*0.5
 			var radius := start-pivot
 			var angle := radius.angle_to(pos-pivot)
 			for i in range(0,12,2):

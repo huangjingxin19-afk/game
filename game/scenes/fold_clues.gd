@@ -13,7 +13,7 @@ const OPENING := {
 	"forest_009":"顺着藤蔓找一找，哪段倒木可以沉下去？",
 	"forest_010":"有几种颜色需要归位？剩下的纸能做什么？",
 	"ocean_001":"先从终点倒推，转过四分之一圈前是什么形状？",
-	"ocean_002":"新纸入水时，已经在水里的纸会怎样？",
+	"ocean_002":"从哪边折入，才能被甩到对岸？",
 	"ocean_003":"把两处终点分开看，各需要多大一片纸？",
 	"ocean_004":"剪刀遇到礁石会停，哪里还会连着？",
 	"ocean_005":"旋转后，哪一段纸会跨过剪切线？",
@@ -79,6 +79,8 @@ static func _context(id: String, session, hint: Dictionary, fold: Dictionary) ->
 	if fold.has("turn"):
 		var rotor: Dictionary = state.turntable
 		if rotor.button == Rules.NONE:
+			if rotor.get("eject",false):
+				return ["折入方向也会跟着转四分之一圈。", "看看%s离水后落在哪一边。" % name, [fold.turn.contact]]
 			cells.append(rotor.pivot)
 			if fold.has("wave"):
 				cells.append(state.wave.cell)

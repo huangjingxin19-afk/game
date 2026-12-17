@@ -10,7 +10,7 @@ const Seams = preload("res://presentation/scissor_motion.gd")
 # Independent reference routes for device order and replay.
 const ROUTES := [
 	"002R 013U",
-	"004R 012D 014U 140D",
+	"012D 143U 141L 013R",
 	"022R 032R 043L",
 	"023U 020D 021D 032R 134L",
 	"010D 024U 044L",
@@ -46,6 +46,10 @@ func check_hints(level: Dictionary) -> void:
 	# Also check branches outside the reference route, including dead ends.
 	for state in solver._boards:
 		var key := Hints.state_key(state)
+		if state.get("turntable",{}).get("eject",false):
+			var area := Rect2i(state.turntable.pivot-Vector2i.ONE,Vector2i(2,2))
+			for cell in state.stacks:
+				expect(not area.has_point(cell), "no paper left in ejecting vortex")
 		var h := table.suggest(0, state, [level.state])
 		if not entries.has(key):
 			expect(h.get("undo", 0) == 1, level.id + " undo to known state")
@@ -173,6 +177,16 @@ func _initialize() -> void:
 	var loaded := store.load_progress()
 	expect(loaded.layout_reset and loaded.level==10 and loaded.completed==done
 		and loaded.read_guides.has("vortex") and loaded.session.history.is_empty(),"old ocean layout")
+	var prior := done.duplicate()
+	prior[levels[10].id] = true
+	legacy = FileAccess.open(path,FileAccess.WRITE)
+	legacy.store_string(JSON.stringify({"version":6,"completed_levels":prior.keys(),
+		"current_level_id":"ocean_002","layout_revision":3,"moves":[[0,0,4,1,0]],
+		"paper":0,"read_guides":["vortex"]}))
+	legacy.close()
+	loaded = store.load_progress()
+	expect(loaded.layout_reset and loaded.level==11 and loaded.completed==prior
+		and loaded.read_guides.has("vortex") and loaded.session.history.is_empty(),"12 migrate old pool")
 	var blocked := Session.new(levels[19])
 	var wrong := blocked.preview(0,Vector2i(5,0),Vector2i.DOWN)
 	expect(wrong.valid and wrong.wave.groups.size()==2 and blocked.history.is_empty(),"preview carries orange too")
@@ -224,7 +238,7 @@ func _initialize() -> void:
 		expect(session.won() and session.history.size()==level.minimum,level.id+" complete")
 		expect(waves==int(i>=5),level.id+" one trigger")
 		if i==1:
-			expect(turns==[0,1],"re-enter with cyan and rotate orange")
+			expect(turns==[1,0],"eject orange up and cyan down")
 		session.restart()
 		expect(session.state==level.state and session.history.is_empty(),level.id+" restart")
 	for suffix in ["",".bak",".tmp"]:

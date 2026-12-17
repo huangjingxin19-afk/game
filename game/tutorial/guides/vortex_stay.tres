@@ -12,19 +12,20 @@
 script = ExtResource("sheet")
 id = &"p0"
 color = 0
-cells = Array[Vector2i]([Vector2i(0, 2), Vector2i(0, 3), Vector2i(0, 4), Vector2i(1, 4)])
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)])
 required = true
-target = Array[Vector2i]([Vector2i(1, 0), Vector2i(1, 1)])
+target = Array[Vector2i]([Vector2i(3, 4), Vector2i(4, 4)])
 
 [sub_resource type="Resource" id="turntable"]
 script = ExtResource("turntable")
 id = &"turntable"
-pivot = Vector2i(2, 2)
+pivot = Vector2i(3, 3)
+eject = true
 
 [sub_resource type="Resource" id="example"]
 script = ExtResource("base")
 id = "demo_vortex_stay"
-board_size = Vector2i(5, 5)
+board_size = Vector2i(6, 6)
 holes = Array[Vector2i]([])
 sheets = Array[ExtResource("sheet")]([SubResource("p0")])
 devices = Array[ExtResource("device")]([SubResource("turntable")])
@@ -33,19 +34,19 @@ bake_hints = false
 [sub_resource type="Resource" id="step0"]
 script = ExtResource("sky_step")
 paper = 0
-start = Vector2i(0, 4)
-direction = Vector2i(0, -1)
-prompt = "向上折，让一角入水"
-result_note = "整张纸一起转了四分之一圈"
+start = Vector2i(1, 2)
+direction = Vector2i(1, 0)
+prompt = "向右折入四格漩涡"
+result_note = "顺时针转了四分之一圈，向下甩出"
 hold = 2.6
 
 [sub_resource type="Resource" id="step1"]
 script = ExtResource("sky_step")
 paper = 0
-start = Vector2i(2, 0)
-direction = Vector2i(-1, 0)
-prompt = "留在水域内，再折一次"
-result_note = "仍在水中，不会再次旋转"
+start = Vector2i(4, 5)
+direction = Vector2i(0, -1)
+prompt = "把最下面一格向上折"
+result_note = "纸已离水，可以继续折"
 hold = 1.5
 
 [resource]
@@ -53,7 +54,7 @@ script = ExtResource("data")
 id = "vortex_stay"
 title = "潮汐漩涡"
 icon = ExtResource("icon")
-note = "有新纸片折入水域，碰到水域的纸片都会整片转四分之一圈。留在里面不会自行再转。"
-initial_prompt = "留意伸进漩涡的纸角"
+note = "折入四格漩涡，整片纸和折入方向一起转四分之一圈，再沿新方向甩出水面。"
+initial_prompt = "观察纸从哪边离开水面"
 example = SubResource("example")
 steps = [SubResource("step0"), SubResource("step1")]

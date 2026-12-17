@@ -52,6 +52,13 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 			next = wave.state
 			result.wave = wave.data
 			steps.append(wave)
+	# A wave cannot leave paper parked inside an ejecting vortex.
+	if next.get("turntable",{}).get("eject",false) and result.has("wave"):
+		var water := Rect2i(next.turntable.pivot - Vector2i.ONE,Vector2i(2,2))
+		for cell: Vector2i in next.stacks:
+			if water.has_point(cell):
+				result.merge(Turntable._blocked(cell,cell),true)
+				return result
 	if next.has("plates"):
 		var unlock := preload("vine.gd").trigger(next)
 		if not unlock.is_empty():
