@@ -11,6 +11,7 @@ const FULL_LIFT_DISTANCE := 1.20
 
 var start_distance := START_DISTANCE
 var reset_distance := RESET_DISTANCE
+var had_direction := false
 var active := false
 var finger := 0
 var origin := Vector2.ZERO
@@ -22,7 +23,7 @@ var direction := Vector2i.ZERO
 # Only expand into empty space. Equidistant corners must not pick an arbitrary paper.
 static func pick_cell(point: Vector2, state: Dictionary, margin: float) -> Vector2i:
 	var exact := Vector2i(point.floor())
-	if state.stacks.has(exact):
+	if state.stacks.has(exact) or state.get("holes", {}).has(exact):
 		return exact
 	var best := exact
 	var nearest := INF
@@ -51,6 +52,7 @@ func begin(index: int, point: Vector2, state: Dictionary, mode: int, start := Ru
 	start_distance = clampf(tile * START_DISTANCE, MIN_START_PX, MAX_START_PX) / tile if tile > 0 else START_DISTANCE
 	reset_distance = start_distance * (RESET_DISTANCE / START_DISTANCE)
 	active = true
+	had_direction = false
 	finger = index
 	origin = point
 	cell = start
@@ -77,9 +79,12 @@ func drag(index: int, point: Vector2, bounds: Rect2, releasing := false) -> void
 		direction = Vector2i(0, int(signf(delta.y)))
 	elif delta.dot(Vector2(direction)) <= reset_distance:
 		direction = Vector2i.ZERO
-	# A flick can arrive as down/up only. Never substitute a different fold on up.
-	if releasing and prior != Vector2i.ZERO and direction != prior:
+	# A down/up flick may start a fold. After a preview, only a live drag
+	# can choose a new direction, including after returning to the origin.
+	if releasing and had_direction and direction != prior:
 		cancel()
+	elif direction != Vector2i.ZERO:
+		had_direction = true
 
 
 func release(index: int, point: Vector2, bounds: Rect2) -> bool:
