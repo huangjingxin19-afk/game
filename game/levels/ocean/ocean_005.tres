@@ -10,29 +10,31 @@
 script = ExtResource("sheet")
 id = &"jade"
 color = 0
-cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(1, 1), Vector2i(1, 2), Vector2i(1, 3), Vector2i(2, 0)])
+cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3), Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4)])
 required = true
-target = Array[Vector2i]([Vector2i(2, 3), Vector2i(3, 4)])
+target = Array[Vector2i]([Vector2i(4, 0), Vector2i(3, 1)])
 
 [sub_resource type="Resource" id="turntable"]
 script = ExtResource("turntable")
 id = &"turntable"
-pivot = Vector2i(3, 2)
+pivot = Vector2i(3, 3)
+eject = true
 clockwise = false
 
 [sub_resource type="Resource" id="scissors"]
 script = ExtResource("scissors")
 id = &"scissors"
-start = Vector2i(3, 2)
-direction = Vector2i(0, 1)
+start = Vector2i(4, 1)
+direction = Vector2i(1, 0)
 
 [resource]
 script = ExtResource("base")
 id = "ocean_005"
+layout_revision = 2
 title = "回旋剪"
 difficulty = "普通"
-minimum = 3
-hint = "从顶端往下折。看红线，螃蟹会在漩涡转完后剪开纸。"
-board_size = Vector2i(7, 5)
+minimum = 4
+hint = "第一刀只剪开了一个纸角。试试单独翻折剪口上方的纸翼。"
+board_size = Vector2i(6, 6)
 sheets = Array[ExtResource("sheet")]([SubResource("paper0")])
 devices = Array[ExtResource("dev")]([SubResource("turntable"), SubResource("scissors")])

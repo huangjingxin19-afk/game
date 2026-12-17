@@ -16,7 +16,7 @@ const OPENING := {
 	"ocean_002":"从哪边折入，才能被甩到对岸？",
 	"ocean_003":"把两处终点分开看，各需要多大一片纸？",
 	"ocean_004":"剪刀遇到礁石会停，哪里还会连着？",
-	"ocean_005":"旋转后，哪一段纸会跨过剪切线？",
+	"ocean_005":"逆时针甩出后，哪一角能单独折？",
 	"ocean_006":"从终点往回数，浪最多能送几格？",
 	"ocean_007":"哪一处礁石能让纸提前靠岸？",
 	"ocean_008":"潮水退去时，纸会横跨哪段剪切线？",
@@ -34,7 +34,7 @@ const OPENING := {
 	"sky_010":"两翼要在云间相会，入口要先经过哪里？",
 	"forest_challenge_01":"有终点的纸，在归位前也能替同伴开路。",
 	"forest_challenge_02":"同一个咔嚓夹，能修剪几种颜色的纸？",
-	"ocean_challenge_01":"回廊里看似没路的地方，下面还藏着哪张纸？",
+	"ocean_challenge_01":"哪两张纸可以叠在一起，搭同一波浪？",
 	"ocean_challenge_02":"从剪切线往回想，起浪前需要留出哪些位置？",
 	"sky_challenge_01":"云朵弹起的那一刻，风纹格上会出现什么？",
 	"sky_challenge_02":"入口会移动，出口却只有一个。怎样再用一次？",
@@ -79,14 +79,14 @@ static func _context(id: String, session, hint: Dictionary, fold: Dictionary) ->
 	if fold.has("turn"):
 		var rotor: Dictionary = state.turntable
 		if rotor.button == Rules.NONE:
-			if rotor.get("eject",false):
-				return ["折入方向也会跟着转四分之一圈。", "看看%s离水后落在哪一边。" % name, [fold.turn.contact]]
-			cells.append(rotor.pivot)
+			cells.append(fold.turn.contact if rotor.get("eject", false) else rotor.pivot)
 			if fold.has("wave"):
 				cells.append(state.wave.cell)
 				return ["旋转结束时，哪一格会接上浪？", "留意%s转过后的形状和浪格。" % name, cells]
 			if fold.get("cut_count", 0) > 0:
 				return ["旋转后，纸会在哪儿被剪开？", "对照%s转动后的轮廓和剪切线。" % name, cells]
+			if rotor.get("eject", false):
+				return ["折入方向也会跟着转四分之一圈。", "看看%s离水后落在哪一边。" % name, cells]
 			return ["新纸入水，碰到水域的纸都会转。", "看看%s和水域交界的纸边。" % name, cells]
 		cells.append(rotor.button)
 		var held: bool = state.stacks.has(rotor.button)

@@ -5,9 +5,9 @@ const REVIEW := {
 	"forest_001":["fold_goal"], "forest_002":["crease"],
 	"forest_003":["colors","overlap","layers"],
 	"forest_009":["vine","clip"], "forest_010":["helper","vine","clip"],
-	"ocean_002":["vortex_stay"], "ocean_005":["vortex_stop","split"],
+	"ocean_002":["vortex_stay"], "ocean_005":["vortex","cutwall","split"],
 	"ocean_008":["wave","split"], "ocean_009":["incoming","helper","split"],
-	"ocean_010":["vortex_stop","reef","cutwall"],
+	"ocean_010":["vortex","reef","cutwall"],
 	"sky_005":["stop","incoming"], "sky_006":["storm","gust"],
 	"sky_010":["ride","wheel_range"],
 }

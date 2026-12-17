@@ -13,12 +13,12 @@ const ROUTES := [
 	"012D 143U 141L 013R",
 	"022R 032R 043L",
 	"023U 020D 021D 032R 134L",
-	"010D 024U 044L",
+	"011R 030D 021R 041L",
 	"003U 012R 021U",
 	"023U 011D 033U 052L",
 	"003R 023R 031R 042L",
 	"012R 240R 043L 032R 044R 163D",
-	"100D 102D 040D 124U 044L 054U",
+	"101D 103D 011R 124D 044L 054D",
 ]
 var failures := 0
 
@@ -193,8 +193,8 @@ func _initialize() -> void:
 	var launch := alternate.preview(0,Vector2i(1,4),Vector2i.UP)
 	expect(launch.has("turn") and alternate.commit(launch) and alternate.won(),"11 eject directly onto goals")
 	var blocked := Session.new(levels[19])
-	var wrong := blocked.preview(0,Vector2i(5,0),Vector2i.DOWN)
-	expect(wrong.valid and wrong.wave.groups.size()==2 and blocked.history.is_empty(),"preview carries orange too")
+	var wrong := blocked.preview(0,Vector2i(1,1),Vector2i.RIGHT)
+	expect(not wrong.valid and wrong.reason=="turn_blocked" and blocked.history.is_empty(),"20 cannot strand orange in pool")
 	for i in ROUTES.size():
 		var level := levels[i+10]
 		check_hints(level)
@@ -215,6 +215,16 @@ func _initialize() -> void:
 				break
 			if fold.has("turn"):
 				turns.append(m.paper)
+			if i==4:
+				if j==0:
+					expect(fold.has("turn") and fold.turn.shift==Vector2i(0,-2) and fold.cut_count==1,
+						"15 counterclockwise launch opens one seam")
+				if j==1:
+					expect(fold.moves.size()==2 and session.state.stacks.has(Vector2i(1,0)),
+						"15 only right flap moves")
+				if j==2:
+					expect(fold.cut_count==1 and Rules.Paper.component(session.state.links[0],Vector2i(4,0)).size()==1,
+						"15 second cut separates tip")
 			if i==3 and j in [0,2]:
 				var state := session.state
 				var cells: Array = state.stacks.keys().filter(func(c): return 0 in state.stacks[c])

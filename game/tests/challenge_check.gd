@@ -217,7 +217,7 @@ func play(level: Dictionary) -> void:
 	check(papers.size()==level.state.paper_ids.size(),id+" uses every sheet")
 	match id:
 		"ocean_challenge_01":
-			check(buried>0 and events.has("turn") and events.has("scissors"),"buried crease")
+			check(buried>0 and events.count("turn")==2 and events.has("wave") and events.has("scissors"),"two launches and buried crease")
 		"ocean_challenge_02":
 			check(",".join(events).contains("turn,wave,scissors"),"relay")
 		"forest_challenge_01":
