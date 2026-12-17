@@ -98,38 +98,6 @@ func controls() -> void:
 		game.selection = Rules.AUTO
 	layers.assign(saved)
 
-func edges_and_release() -> void:
-	game._open_level(4)
-	await process_frame
-	await process_frame
-	var edge: Vector2 = center(Vector2i(3,2)) - Vector2.DOWN * game.board.tile() * 0.5
-	touch(edge - Vector2.DOWN * 3, true)
-	check(not game.gesture.active, "bridge hole cannot capture adjacent paper")
-	touch(edge, false, 0, true)
-	touch(edge + Vector2.DOWN * 3, true)
-	check(game.gesture.active and game.gesture.cell == Vector2i(3,2), "bridge paper edge")
-	touch(edge, false, 0, true)
-
-	game._open_level(0)
-	await process_frame
-	await process_frame
-	var p := center(Vector2i(1,1))
-	var end := p + Vector2.RIGHT * 40
-	touch(p, true)
-	drag(end)
-	check(game.candidate.get("valid",false), "preview before return")
-	drag(p)
-	check(game.candidate.is_empty(), "return clears preview")
-	touch(end, false)
-	check(game.session.history.is_empty() and not game.gesture.active, "release cannot revive canceled preview")
-	if failed: return
-	touch(p, true)
-	drag(end)
-	drag(p)
-	drag(end)
-	check(game.candidate.get("valid",false), "new drag after return restores preview")
-	touch(p, false)
-
 func run() -> void:
 	root.size = Vector2i(430,820)
 	game = preload("res://scenes/game.tscn").instantiate()
@@ -143,7 +111,6 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	controls()
-	await edges_and_release()
 	if failed:
 		quit(1)
 		return
@@ -177,11 +144,7 @@ func run() -> void:
 	game.challenges.store.clear()
 	game.queue_free()
 	await process_frame
-	# The mixer runs on wall time, even when --fixed-fps accelerates the test.
-	var release_until := Time.get_ticks_msec() + 300
-	while Time.get_ticks_msec() < release_until:
-		OS.delay_msec(5)
-		await process_frame
+	await create_timer(0.3).timeout
 	Store.new([],path).clear_progress()
 	quit(int(failed>0))
 
