@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>两岸来信 · 旋流试验</title>
+<style>@font-face{font-family:paper;src:url(data:font/otf;base64,FONTDATA)}*{box-sizing:border-box;user-select:none}body{margin:0;display:grid;place-items:center;height:100dvh;background:#49666b;color:#503e34;font:16px paper,monospace}main{width:min(100vw,52.44dvh);aspect-ratio:430/820;position:relative;container-type:inline-size;isolation:isolate;overflow:hidden}main:before{content:'';position:absolute;inset:0;background:url(data:image/png;base64,BGDATA) center/cover;image-rendering:pixelated;z-index:-1}header,footer,nav{display:flex;gap:2.4cqw;position:absolute;left:5%;width:90%}header{top:5%}section,button,#msg{background:#f3daab;border: .65cqw solid #574234;box-shadow:inset 0 .85cqw #fff3ce,inset 0 -1.1cqw #c59665,0 1cqw #574234,0 2cqw #62554332;border-radius:1.4cqw;text-align:center;padding:2cqw;flex:1}section{font-size:4cqw}section:first-child{flex:3}b{display:block;font-size:6cqw;font-weight:400;margin-top:1cqw}canvas{position:absolute;top:26%;left:5%;width:90%;touch-action:none;cursor:grab;border:.8cqw solid #513f37;box-shadow:0 0 0 1cqw #d9ad75,0 0 0 1.6cqw #544337,0 2.6cqw #68534066}#msg{position:absolute;top:76%;left:6%;width:88%;font-size:3.85cqw;background:#fff6df;box-shadow:0 .8cqw #aa8863}footer{bottom:5%}button{color:inherit;font:4.6cqw paper;cursor:pointer;height:13cqw;background:#bcddda}button:last-child{background:#ffe09a}button:active{transform:translateY(1cqw)}nav{top:16.5%;justify-content:center}nav button{flex:none;font-size:3.7cqw;height:9cqw;background:#fff5dc;padding:1cqw 3cqw}button:disabled{opacity:.6;cursor:default}</style>
+<main><header><section>浅海浮台 · 第12关试作<b>两岸来信</b></section><section>步数<b id=count>0</b></section></header>
+<nav><button id=speed>速度 ×1</button><button id=demo>观看演示</button></nav>
+<canvas width=720 height=720 id=board></canvas><div id=msg></div><footer><button id=undo>撤销</button><button id=reset>重来</button><button id=hint>提示</button></footer>
+<dialog id=ask><p>重新开始？本局步骤将清空。</p><button onclick="ask.close()">继续</button> <button id=yes>确认重来</button></dialog></main>
+<script>
+const G=GRAPHDATA,goal=GOALID,C=board.getContext('2d'),D=[[0,-1],[0,1],[-1,0],[1,0]],ink=['#256e56','#984c2d'],fill=['#a9d9bf','#edb483'],arr=['↑','↓','←','→'],xy=v=>[v%6,Math.floor(v%36/6)],col=v=>+(v>=36),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>x*x*(3-2*x)
+let id=0,historyList=[],drag=null,preview=null,ani=null,slow=false,auto=false,nextAt=0,tip=null
+const rev=G.map(()=>[]),best=[],q=[goal];best[goal]=-1
+G.forEach(([,m],i)=>{for(let k in m)rev[m[k][0]].push([i,+k])})
+for(let i of q)for(let [j,k] of rev[i])if(best[j]==null){best[j]=k;q.push(j)}
+function note(t){msg.textContent=t|| (id==goal?'两岸来信 · 已送达！': '折入蓝色四格，顺时针转 90° 后甩出')}
+function sync(){count.textContent=historyList.length;undo.disabled=!historyList.length||!!ani||auto;hint.disabled=auto||!!ani||id==goal;demo.textContent=auto?'停止演示':'观看演示';reset.disabled=!!ani||auto;note()}
+function stop(){drag=preview=tip=ani=null;auto=false;sync()}
+function start(){historyList=[];id=0;stop()}
+speed.onclick=()=>{slow=!slow;speed.textContent=slow?'速度 ×0.5':'速度 ×1'}
+demo.onclick=()=>{if(auto)return stop();if(historyList.length&&id!=goal){ask.showModal();yes.onclick=()=>{ask.close();play()}}else play()}
+function play(){start();auto=true;nextAt=performance.now()+500;sync()}
+reset.onclick=()=>{if(historyList.length<2||id==goal)return start();ask.showModal();yes.disabled=true;setTimeout(()=>yes.disabled=false,250);yes.onclick=()=>{ask.close();start()}}
+undo.onclick=()=>{id=historyList.pop();stop()}
+hint.onclick=()=>{tip=best[id];note(tip==null?'这条路线走不通，试试撤销上一折':'按住标出的纸格，沿箭头滑动')}
+function rect(x,y,w,h,c){C.fillStyle=c;C.fillRect(x,y,w,h)}
+function sheet(list,p){
+ let set=new Set(list.map(v=>v%36))
+ for(let v of list){let [x,y]=xy(v);x*=120;y*=120;rect(x,y,120,120,fill[p]);for(let [dx,dy] of D){
+ let horiz=!!dy, a=x+(dx>0?114:0),b=y+(dy>0?114:0)
+ if(set.has(v%36+dx+6*dy)&&x/120+dx>=0&&x/120+dx<6){for(let n=8;n<120;n+=28)rect(a+(horiz?n:0),b+(horiz?0:n),horiz?14:2,horiz?2:14,'#41362328')}
+ else{rect(a,b,horiz?120:6,horiz?6:120,'#57483c');rect(a-dx*7,b-dy*7,horiz?120:6,horiz?6:120,dy+dx<0?'#ffffff85':'#67462a44')}
+ }}
+}
+WATERDATAfunction outline(v,c,w=7){let [x,y]=xy(v);C.strokeStyle=c;C.lineWidth=w;C.strokeRect(x*120+11,y*120+11,98,98)}
+function arrow(k){let [x,y]=xy(k>>2),[dx,dy]=D[k%4];C.save();C.translate(x*120+60,y*120+60);C.rotate(Math.atan2(dy,dx));C.fillStyle='#67472a';C.strokeStyle='#fff2b6';C.lineWidth=9;C.beginPath();C.moveTo(-32,-9);for(let [a,b] of [[5,-9],[5,-26],[36,0],[5,26],[5,9],[-32,9]])C.lineTo(a,b);C.closePath();C.stroke();C.fill();C.restore()}
+function plan(k){let e=G[id][1][k];if(!e)return null
+ let [dest,n]=e,cell=k>>2,[x,y]=xy(cell),[dx,dy]=D[k%4],p=col(G[id][0].find(v=>v%36==cell)),still=[],flap=[],land=new Set()
+ for(let v of G[id][0].filter(v=>col(v)==p)){let [a,b]=xy(v),off=(a-x)*dx+(b-y)*dy;if(off<=0){flap.push(v);land.add(v+(dx+6*dy)*(1-2*off))}else{still.push(v);land.add(v)}}
+ return {k,dest,n,p,x,y,dx,dy,flap,still,land:[...land]}}
+function launch(z){ani={...z,start:performance.now(),rate:slow?2:1};tip=preview=null;sync();note(z.n?'纸角入水':'沿折痕翻折')}
+function frame(t){
+ if(auto&&!ani&&t>=nextAt){if(id==goal)stop();else if(!preview){tip=best[id];preview=plan(tip);nextAt=t+700;note('沿箭头翻折')}else launch(preview)}
+ let z=ani,ms=z?(t-z.start)/z.rate:0,u=ease(clamp((ms-300)/310)),out=clamp((ms-610)/300)
+ if(z&&ms>=(z.n?960:310)){historyList.push(id);id=z.dest;ani=z=null;nextAt=t+450;sync()}
+ for(let i=0;i<36;i++){let [x,y]=xy(i);rect(x*120,y*120,120,120,'#c5bda7');rect(x*120+1,y*120+1,118,118,(x+y)%2?'#e0f0f2':'#f7f8ec')}
+ vortex(t,z?.n?u:0)
+ for(let p of [0,1])if(p!==z?.p)sheet(G[id][0].filter(v=>col(v)==p),p)
+ if(z){let {x,y,dx,dy,n,p}=z
+ C.save()
+ if(ms<260){sheet(z.still,p);let a=Math.cos(Math.PI*ease(clamp(ms/260))),X=(x+.5+dx*.5)*120,Y=(y+.5+dy*.5)*120;C.translate(X,Y);C.scale(dx?a:1,dy?a:1);C.translate(-X,-Y);sheet(z.flap,p)}
+ else{if(n){let d=120*n*(ease(out)+.024*Math.sin(out*Math.PI*3)*out);C.translate(360-dy*d,360+dx*d);C.rotate(u*Math.PI/2);let s=1-.085*Math.sin(u*Math.PI);C.scale(s,s);C.translate(-360,-360);note(ms<610?'顺时针旋转 90°':'向'+['右','左','上','下'][z.k%4]+'甩出 '+n+' 格')}sheet(z.land,p)}C.restore()
+ if(n&&out>0&&out<1)for(let j=0;j<16;j++){let a=j*2.4,r=80+out*70;rect(360+Math.cos(a)*r,360+Math.sin(a)*r,8,8,'#ffffffcc')}
+ }
+ for(let v of G[goal][0]){let [x,y]=xy(v),p=col(v);C.setLineDash([27,22]);outline(v,ink[p]);C.setLineDash([]);C.fillStyle=ink[p];C.font='bold 51px sans-serif';C.textAlign='center';C.fillText(!z&&G[id][0].includes(v)?'✓':p?'◇':'○',x*120+60,y*120+77)}
+ if(preview){for(let v of G[preview.dest][0])if(col(v)==preview.p){outline(v,'#fffdf0',13);outline(v,'#257c9c',6)}}
+ if(tip!=null)arrow(tip)
+ requestAnimationFrame(frame)}
+function pos(e){let r=board.getBoundingClientRect();return [(e.clientX-r.x-board.clientLeft)*6/board.clientWidth,(e.clientY-r.y-board.clientTop)*6/board.clientHeight]}
+board.onpointerdown=e=>{if(ani||auto||drag||id==goal)return;let [x,y]=pos(e),v=Math.floor(x)+6*Math.floor(y);if(!G[id][0].some(a=>a%36==v))return;board.setPointerCapture(e.pointerId);drag={x,y,v,i:e.pointerId};tip=null}
+board.onpointermove=e=>{if(drag?.i!==e.pointerId)return;let [x,y]=pos(e),a=x-drag.x,b=y-drag.y,h=Math.abs(a),v=Math.abs(b);if(Math.hypot(a,b)<.17){preview=tip=null;note();return}if(Math.max(h,v)<.28)return
+ let j=h>v*1.3?(a>0?3:2):v>h*1.3?(b>0?1:0):-1;if(j<0)return
+ tip=drag.v*4+j;preview=plan(tip);note(!preview?'无法落稳，请换个折痕或方向':preview.n?'顺时针转 90° · 向'+['右','左','上','下'][j]+'甩出 '+preview.n+' 格':'蓝框为落点 · 拖回可取消')}
+board.onpointerup=e=>{if(drag?.i!==e.pointerId)return;board.onpointermove(e);drag=null;tip=null;if(preview)launch(preview)}
+board.onpointercancel=e=>{if(drag?.i===e.pointerId)stop()};sync();requestAnimationFrame(frame)
+for(const btn of document.querySelectorAll('button')){
+ btn.addEventListener('touchend',e=>{
+  e.preventDefault()
+  const t=e.changedTouches[0]
+  if(!btn.disabled&&document.elementFromPoint(t.clientX,t.clientY)===btn)btn.click()
+ },{passive:false})
+}
+</script>
