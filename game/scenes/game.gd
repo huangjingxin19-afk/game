@@ -156,10 +156,11 @@ func _select_level(index: int) -> void:
 	if session != null and index == level_index and not session.won():
 		_resume_game(true)
 	elif session != null and not session.won() and not session.history.is_empty():
-		_show_dialog("switch", "切换关卡", "切换后将开始新一盘，当前一盘的折叠记录会被替换。", [
-			["继续当前一盘", _resume_game.bind(true)],
-			["切换关卡", _open_level.bind(index, true)],
-			["取消", _show_levels],
+		var target := "第 %d 关" % (index + 1)
+		var note := "第 %d 关本局的 %d 步将丢失。\n已通关记录会保留。" % [level_index + 1, session.history.size()]
+		_show_dialog("switch", "第%d关 · %s" % [index + 1, levels[index].title], note, [
+			["留在地图", _show_levels],
+			["进入" + target, _open_level.bind(index, true)],
 		])
 	else:
 		_open_level(index, true)

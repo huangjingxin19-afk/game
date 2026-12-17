@@ -289,7 +289,9 @@ static func decorate_dialog(u: Dictionary, kind: String) -> void:
 		if b.text in ["清除存档","确认清除"]:
 			UI.style_action(b,"PixelDanger")
 			continue
-		if b.text == "查看教学":
+		if kind == "switch":
+			icon_name = "back" if i == 0 else "next"
+		elif b.text == "查看教学":
 			icon_name = "hint"
 		elif b.text.contains("保存并返回"):
 			icon_name = "home"
