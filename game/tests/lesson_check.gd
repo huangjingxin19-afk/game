@@ -84,7 +84,7 @@ func run() -> void:
 	await process_frame
 	await snap("pause")
 	var snapshot := FileAccess.get_file_as_string(path)
-	game.overlay_actions.get_child(2).pressed.emit()
+	game.overlay_actions.get_child(1).pressed.emit()
 	for id in ["colors","overlap","layers"]:
 		expect(game.modal=="tutorial" and manager.card.demo.player.guide.id==id,"replay "+id)
 		manager.advance()

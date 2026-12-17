@@ -209,14 +209,10 @@ func run() -> void:
 	var before := FileAccess.get_file_as_string(path)
 	click(game.pause_button)
 	await checkpoint("pause")
-	expect(game.modal == "pause" and game.overlay_actions.get_child(1).text == "折纸图鉴","replay button")
+	expect(game.modal == "pause" and game.overlay_actions.get_child_count() == 3 and game.overlay_actions.get_child(1).text == "查看教学","replay button")
 	click(game.overlay_actions.get_child(1))
 	await process_frame
-	expect(game.modal == "atlas", "manual replay")
-	click(game.atlas.entries["折纸"])
-	await process_frame
-	expect(game.atlas.item == "折纸", "book example")
-	game._back()
+	expect(game.modal == "tutorial", "manual replay")
 	game._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	expect(game.modal == "pause" and game.session.history.size() == 1 and before == FileAccess.get_file_as_string(path),"back to pause")
 	game._back()
@@ -270,7 +266,7 @@ func run() -> void:
 	game._open_level(1)
 	expect(game.modal=="" and game.coach.lesson==1,"no second popup")
 	game._pause()
-	expect(game.modal == "pause" and game.overlay_actions.get_child(1).text=="折纸图鉴" and game.overlay_actions.get_child(2).text=="查看教学","atlas and lesson replay")
+	expect(game.modal == "pause" and game.overlay_actions.get_child(1).text=="查看教学" and game.overlay_actions.get_child(2).text=="保存并返回地图","lesson replay and return")
 	for i in 12:
 		game.completed_ids[game.levels[i].id] = true
 	game._open_level(12)

@@ -63,7 +63,6 @@ var overlay: ColorRect
 var overlay_actions: VBoxContainer
 var overlay_title: Label
 var overlay_note: Label
-var atlas_from_pause := false
 var atlas := preload("res://atlas/book.gd").new()
 var coach := preload("res://tutorial/board_coach.gd").new()
 var tutorials := preload("res://tutorial/tutorial_manager.gd").new()
@@ -496,15 +495,17 @@ func _pause() -> void:
 	_clear_hint()
 	_cancel()
 	game_audio.play_cue(&"ui_pause_open")
-	var actions := [
-		["继续", _resume_game],
-		["保存", _manual_save.bind(false)],
-		["保存并返回地图", _manual_save.bind(true)],
-	]
-	actions.insert(1, ["折纸图鉴", _open_atlas])
+	_show_pause_menu()
+
+
+func _show_pause_menu() -> void:
+	var actions := [["继续", _resume_game]]
 	if challenges.current.is_empty() and not Lessons.review_ids(levels[level_index]).is_empty():
-		actions.insert(2, ["查看教学", _open_tutorial.bind(true)])
-	_show_dialog("pause", "已暂停", "已自动记录上一折。" if not save_failed else "自动保存未完成，请重试。", actions)
+		actions.append(["查看教学", _open_tutorial.bind(true)])
+	if save_failed:
+		actions.append(["重试保存", _manual_save.bind(false)])
+	actions.append(["保存并返回地图", _manual_save.bind(true)])
+	_show_dialog("pause", "已暂停", "自动保存未完成，请重试。" if save_failed else "进度已自动保存", actions)
 
 
 func _update_book() -> void:
@@ -515,8 +516,7 @@ func _update_book() -> void:
 
 
 func _open_atlas() -> void:
-	if animating or gesture.active or modal not in ["","pause"]: return
-	atlas_from_pause = modal == "pause"
+	if animating or gesture.active or modal != "": return
 	var playing := game_page.visible
 	overlay.hide()
 	game_audio.open_book()
@@ -535,9 +535,7 @@ func _close_atlas() -> void:
 	game_audio.play_cue(&"ui_guide_close")
 	_update_book()
 	_close_dialog()
-	if atlas_from_pause:
-		_pause()
-	elif game_page.visible:
+	if game_page.visible:
 		_refresh()
 
 
@@ -548,9 +546,9 @@ func _manual_save(return_home: bool) -> void:
 		if return_home:
 			_show_levels()
 		else:
-			overlay_note.text = "已保存当前棋盘。"
-			PixelLayout.mark_dialog_warning(pixel_nodes, false)
+			_show_pause_menu()
 	else:
+		_show_pause_menu()
 		overlay_note.text = "保存失败，请重试。当前棋盘仍在。"
 		PixelLayout.mark_dialog_warning(pixel_nodes, true)
 

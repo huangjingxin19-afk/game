@@ -217,9 +217,12 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	var before := FileAccess.get_file_as_string(path)
-	click(game.overlay_actions.get_child(1))
+	expect(shortcut.disabled,"pause blocks book shortcut")
+	game._back()
 	await process_frame
-	expect(game.modal=="atlas" and book.index.preferred("风浪推动")[0]=="gust","pause context")
+	click(shortcut)
+	await process_frame
+	expect(game.modal=="atlas" and book.index.preferred("风浪推动")[0]=="gust","level context after pause")
 	await snap("related")
 	expect("墙壁" in book.index.relevant,"related wall")
 	for level in game.levels:
@@ -231,14 +234,13 @@ func run() -> void:
 	expect(book.item=="风浪推动","related entry")
 	game._back()
 	game._back()
-	expect(game.modal=="pause" and before==FileAccess.get_file_as_string(path),"return unchanged")
+	expect(game.modal=="" and before==FileAccess.get_file_as_string(path),"return unchanged")
 	var count: int = book.guides.size()
 	game._close_dialog()
 	for n in 3:
 		game._open_level(n)
 		await process_frame
 		expect(game.modal=="" and not game.coach.visible,"completed opening level")
-		game._pause()
 		game._open_atlas()
 		book.open_related(book.index.relevant.front())
 		expect(book.demo.player.guide.id==["fold_goal","crease","colors"][n],"opening replay")
@@ -266,7 +268,6 @@ func run() -> void:
 					await RenderingServer.frame_post_draw
 					root.get_texture().get_image().save_png(folder.path_join("%03d.png"%i))
 		game.tutorials.close()
-		game._pause()
 		game._open_atlas()
 		var key: String = book.index.relevant[0]
 		book.open_related(key)

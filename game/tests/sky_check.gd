@@ -193,10 +193,9 @@ func run() -> void:
 					if t == 3.36:
 						await capture(l.id+"-tutorial")
 				game.tutorials.close()
-				game._pause()
 				game._open_atlas()
 				game.atlas.open_related(game.atlas.index.relevant.front())
-				expect(game.modal == "atlas" and game.atlas.demo.player.guide.id=={20:"star",21:"distant",22:"carrier",23:"gust",26:"wheel",27:"wheel_range",28:"ride"}[i], "pause replay")
+				expect(game.modal == "atlas" and game.atlas.demo.player.guide.id=={20:"star",21:"distant",22:"carrier",23:"gust",26:"wheel",27:"wheel_range",28:"ride"}[i], "level book replay")
 				game.atlas.dismiss()
 				game._close_dialog()
 				game._refresh()

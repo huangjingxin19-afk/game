@@ -72,11 +72,10 @@ func run() -> void:
 	game._restart()
 	game._open_level(6)
 	game._pause()
-	await check_book()
 	game._resume_game()
+	await check_book()
 	expect(audio.music.get_stream_playback() == original, "Same track persists")
 	game._open_level(15)
-	game._pause()
 	game._open_atlas()
 	await create_timer(0.55).timeout
 	expect(not audio.outgoing.playing and audio.music.stream_paused, "Book interrupts crossfade")
