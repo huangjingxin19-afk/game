@@ -66,7 +66,7 @@ func background(canvas: Control) -> void:
 		reset_xf()
 	else:
 		if eject:
-			angle = sign_dir*PI/2*smoothstep(0.10,0.78,t)
+			angle = sign_dir*PI/2*smoothstep(0.06,0.86,t)
 			_pool()
 			return
 		angle = sign_dir*PI/2*smoothstep(0.26,0.73,t)
@@ -98,12 +98,14 @@ func draw_moving() -> void:
 	var offset := Vector2.ZERO
 	var lift := rise()*2.5*unit
 	if eject:
-		# Rotate the exit vector with the sheet so the current carries it
-		# outward before the quarter-turn ends. At landing it equals shift.
-		var suction := sin(PI*smoothstep(0.0,0.72,t))
-		var outward := Vector2(turn.shift).rotated(angle - sign_dir*PI/2)
-		offset = turn.inward.rotated(angle)*board.tile()*0.14*suction
-		offset += outward*board.tile()*smoothstep(0.33,0.86,t)
+		# Bow toward the incoming side, then sweep into the exact landing.
+		# Both the turn and the arc come to rest on the same frame.
+		var suction := sin(PI*smoothstep(0.0,0.68,t))
+		var travel := smoothstep(0.20,0.86,t)
+		var exit_delta := Vector2(turn.shift)
+		var side := exit_delta.rotated(-sign_dir*PI/2)
+		var arc := side*1.48*travel*(1.0-travel)
+		offset = (exit_delta*pow(travel, 1.35) + arc + turn.inward.rotated(angle)*0.14*suction)*board.tile()
 		lift = unit*suction
 	elif not sky:
 		var pull := smoothstep(0.10,0.26,t)*(1-smoothstep(0.45,0.76,t))
