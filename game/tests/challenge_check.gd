@@ -33,6 +33,10 @@ func frame(id: String) -> void:
 		await process_frame
 
 func run() -> void:
+	const Challenges = preload("res://scenes/challenges.gd")
+	check(Challenges.award({"won":true,"best":9},8)=="刷新纪录！","improved best")
+	for prior in [{"won":true},{"won":true,"best":8},{"won":true,"best":7}]:
+		check(Challenges.award(prior,8).is_empty(),"no false record")
 	if DisplayServer.get_name() == "headless":
 		root.size = Vector2i(430,820)
 	game = preload("res://scenes/game.tscn").instantiate()
@@ -161,6 +165,9 @@ func play(level: Dictionary) -> void:
 	var cuts := {}
 	var papers := {}
 	var buried := 0
+	var sounds := []
+	var listen := func(cue): sounds.append(cue)
+	game.game_audio.cue_played.connect(listen)
 	for j in level.minimum:
 		var h = game.hint_table.suggest(0,s.state,s.history)
 		if h.get("remaining",-1)!=level.minimum-j:
@@ -190,6 +197,7 @@ func play(level: Dictionary) -> void:
 		game._drag(1,end)
 		if capture:
 			for z in 6: await frame(id)
+		sounds.clear()
 		game._touch(1,end,false,false)
 		var push_drawn := false
 		while game.animating:
@@ -201,6 +209,13 @@ func play(level: Dictionary) -> void:
 		if f.has("wave") and DisplayServer.get_name() != "headless":
 			check(push_drawn,id+" push must render during playback")
 		await process_frame
+		if f.has("wave") or f.has("turn"):
+			var gained := false
+			for p in s.goals.size():
+				for cell in s.goals[p]:
+					if p in s.state.stacks.get(cell,[]) and p not in s.history.back().stacks.get(cell,[]):
+						gained = true
+			check(sounds.count(&"goal")==int(gained and not s.won()),id+" relay goal cue")
 		if s.actions.size()!=j+1 or s.state!=f.state:
 			check(false,id+" pointer "+str(j))
 			return
@@ -219,9 +234,11 @@ func play(level: Dictionary) -> void:
 				game.challenges.enter(level.id,game)
 				check(s.state==game.session.state,"pause resume")
 				s=game.session
+	game.game_audio.cue_played.disconnect(listen)
 	print(id," ",events," folded=",papers," cuts=",cuts," transfers=",transfers," taps=",buried)
 	check(s.won() and game.modal=="result" and game.completed_ids.size()==30,"result")
 	check(papers.size()==level.state.paper_ids.size(),id+" uses every sheet")
+	check(game.overlay_title.text=="首次挑战成功！", "first win "+id)
 	match id:
 		"ocean_challenge_01":
 			check(buried>0 and events.count("turn")==2 and events.has("wave") and events.has("scissors"),"two launches and buried crease")

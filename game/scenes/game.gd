@@ -945,6 +945,8 @@ func _play_fold(result: Dictionary) -> void:
 	_clear_hint()
 	layout_reset = false
 	var completed := session.won()
+	if completed and not challenges.current.is_empty():
+		challenges.previous = challenges.store.record(challenges.current).duplicate()
 	result.clear = completed
 	if completed and challenges.current.is_empty():
 		map_unlock = not completed_ids.has(levels[level_index].id)
@@ -955,7 +957,9 @@ func _play_fold(result: Dictionary) -> void:
 	result = result.duplicate()
 	result.state = result.landed
 	result.landing_cue = sound.landing
-	result.new_matches = [] if result.has("turn") else BoardFeedback.new_matches(before, result, session.goals)
+	# A relay can move several colors off the initial landing cells.
+	var relay := result.has("turn") or result.has("wave")
+	result.new_matches = [] if relay else BoardFeedback.new_matches(before, result, session.goals)
 	_mark_moving_entry(before, result)
 	var during := before.duplicate()
 	during.stacks = FoldRenderer.lift_stacks(before.stacks, result)
@@ -970,6 +974,8 @@ func _play_fold(result: Dictionary) -> void:
 		_show_result(true)
 	else:
 		board.cues.settled(before, session.state, session.goals, result.has("wave"))
+		if relay and board.cues.confirm_matches(before, session.state, session.goals):
+			game_audio.play_cue(&"goal")
 		var notice := preload("res://presentation/scissor_motion.gd").cut_notice(steps)
 		if not notice.is_empty():
 			_notify_player(notice)

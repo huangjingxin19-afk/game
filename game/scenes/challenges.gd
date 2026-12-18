@@ -6,6 +6,9 @@ const Table = preload("res://board/hint_table.gd")
 var store := Store.new()
 var main := {}
 var current := {}
+# Snapshot before the winning move is persisted. The store already holds
+# the new minimum by the time the animation reaches the result dialog.
+var previous := {}
 var pairs := []
 
 func attach(game) -> void:
@@ -69,6 +72,7 @@ func enter(id: String, game) -> void:
 	if main.is_empty():
 		main = {"levels":game.levels, "index":game.level_index,"session":game.session,
 			"selection":game.selection, "table":game.hint_table, "reset":game.layout_reset}
+	previous = {}
 	current = next
 	game.pixel_nodes.level_map.branch_cues.erase(next.branch*2+next.slot)
 	var loaded := store.resume(current)
@@ -98,6 +102,13 @@ func leave(game) -> void:
 	game._show_levels()
 	locate(game, Catalog.ANCHORS[index])
 
+static func award(record: Dictionary, steps: int) -> String:
+	if not record.get("won",false):
+		return "首次挑战成功！"
+	var best := int(record.get("best",0))
+	return "刷新纪录！" if best > 0 and steps < best else ""
+
+
 func result(game, play: bool) -> void:
 	var other: Dictionary = pairs[current.branch][1-current.slot]
 	var note := "本次 %d 步 · 最佳 %d 步"%[game.session.actions.size(),store.record(current).get("best",0)]
@@ -108,6 +119,9 @@ func result(game, play: bool) -> void:
 		actions.append(["挑战"+other.number+" · "+other.title,enter.bind(other.id,game)])
 	actions.append(["重新挑战",game._restart])
 	actions.append(["返回地图",game._leave_result])
-	game._show_dialog("result","挑战成功！",note,actions)
+	var title := award(previous,game.session.actions.size()) if play and not game.save_failed else ""
+	game._show_dialog("result","挑战成功！" if title.is_empty() else title,note,actions)
+	if not title.is_empty():
+		game.pixel_nodes.dialog_hero.texture = preload("res://level_map/branch_art.gd").award_texture(current.branch*2+current.slot)
 	if play:
 		game.game_audio.play_result(false,false,current.chapter_id,false)

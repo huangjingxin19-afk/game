@@ -12,6 +12,9 @@ var focus := {}
 var focus_time := 0.0
 var ripple := 0.0
 var preparing := ""
+const MATCH_TIME := 0.48
+var matched := {}
+var match_time := 0.0
 var bites := []
 var observation := {}
 var observation_devices: Array = []
@@ -40,7 +43,9 @@ func stop_observation() -> void:
 func lead(step: Dictionary, remaining: float) -> void:
 	if remaining > 0.16 or not preparing.is_empty() or step.is_empty():
 		return
-	if step.kind == "wave":
+	if step.kind == "turn":
+		preparing = "turn"
+	elif step.kind == "wave":
 		preparing = "wave"
 	elif step.kind == "scissors" and step.bites.any(func(b): return not b.colors.is_empty()):
 		preparing = "scissors"
@@ -58,19 +63,33 @@ func clear() -> void:
 	reminder = false
 	extras.clear()
 	focus.clear()
+	matched.clear()
+	match_time = 0.0
 	focus_time = 0
 	ripple = 0
 	end_lead()
 
 
 func advance(delta: float) -> bool:
-	if maxf(maxf(pulse, ripple), maxf(focus_time, observation_time)) <= 0:
+	if match_time <= 0 and maxf(maxf(pulse, ripple), maxf(focus_time, observation_time)) <= 0:
 		return false
+	match_time = maxf(0, match_time - delta)
 	observation_time = maxf(0, observation_time - delta)
 	pulse = maxf(0, pulse - delta)
 	ripple = maxf(0, ripple - delta)
 	focus_time = maxf(0, focus_time - delta)
 	return true
+
+
+# Compare settled stacks, including passengers and shared targets.
+func confirm_matches(before: Dictionary, state: Dictionary, goals: Array) -> bool:
+	matched.clear()
+	for id in goals.size():
+		for cell in goals[id]:
+			if id in state.stacks.get(cell, []) and id not in before.stacks.get(cell, []):
+				matched[cell] = id if not matched.has(cell) else -1
+	match_time = MATCH_TIME if not matched.is_empty() else 0.0
+	return not matched.is_empty()
 
 
 func settled(before: Dictionary, state: Dictionary, goals: Array, pushed := false) -> void:
@@ -112,6 +131,12 @@ func outline(board: Control, cells: Dictionary, tint: Color) -> void:
 
 
 func sheets(board: Control, stacks: Dictionary, lifting: bool) -> void:
+	if lifting and board.selected != NONE:
+		# Use only the still-visible stack under the lifted flap.
+		for pos in stacks:
+			if board.state.stacks.get(pos, []).size() > 1 and board.paper not in stacks[pos]:
+				board.draw_rect(board._cell_rect(pos, 2), Color("#493c5326"))
+		return
 	if lifting or not board.animation.is_empty() or board.push != null or board.rotor.active:
 		return
 	var held: bool = board.selected != board.Rules.NONE
@@ -214,6 +239,26 @@ static func preview_accents(board: Control) -> void:
 
 
 func foreground(board: Control, stacks: Dictionary) -> void:
+	if match_time > 0:
+		var strength := sin(PI * match_time / MATCH_TIME)
+		for cell in matched:
+			var id: int = matched[cell]
+			var ink: Color = board.PAPER[id] if id >= 0 else Color("b67b37")
+			goal_frame(board, board._marker_rect(cell).grow(-2), ink, strength)
+	if preparing == "turn":
+		var device: Dictionary = board.state.turntable
+		if device.button != NONE:
+			goal_frame(board, board._marker_rect(device.button), Color("947ead"), 0.9)
+		# Two tangential chevrons mark the actual spin, including reverse vortices.
+		var u := maxf(1, roundf(board.tile()/26))
+		for side in [-1, 1]:
+			var center: Vector2 = board.rotor.c + Vector2.UP * side * board.tile() * (0.78 if board.rotor.eject else 1.16)
+			for border in [1, 0]:
+				var ink := Color("515577" if board.rotor.sky else "366576") if border else Color("fff5ce")
+				for i in range(-3, 4):
+					var offset := Vector2((2-absi(i))*side*int(device.sign), i)
+					var mark := Rect2((center + offset*u).round(), Vector2.ONE*2*u)
+					board.draw_rect(mark.grow(border), ink)
 	if observation_time > 0 and board.selected == board.Rules.NONE:
 		var strength := sin(PI * observation_time / OPEN_TIME)
 		outline(board, observation, Color(board.PAPER[observation_color], strength * 0.8))
@@ -249,6 +294,10 @@ func foreground(board: Control, stacks: Dictionary) -> void:
 			var ink := Color("567283cc")
 			if preparing == "wave":
 				ink = Color("fff5ce")
+				goal_frame(board, board._marker_rect(wave.cell), Color("366576"), 0.9)
+				board.draw_line(p-d*unit*5,p+d*unit*4,Color("366576"),unit*4)
+				for side in [-1,1]:
+					board.draw_line(p+d*unit*4,p+(d+n*side*3)*unit,Color("366576"),unit*4)
 			for i in range(-3,4):
 				var at: Vector2 = p + d * unit * (4 - abs(i)) + n * unit * i
 				board.draw_rect(Rect2(at - Vector2.ONE * unit, Vector2.ONE * 2 * unit), ink)

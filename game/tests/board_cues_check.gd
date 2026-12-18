@@ -74,6 +74,15 @@ func run() -> void:
 	var sample := {"stacks":{a:[0,1],b:[1],c:[0]},"helpers":{1:true}}
 	cue.settled({}, sample, [{a:true},{}])
 	assert(cue.extras == {c:true})
+	var shared := [{a:true},{a:true,b:true}]
+	assert(cue.confirm_matches({"stacks":{}},sample,shared))
+	assert(cue.matched == {a:-1,b:1})
+	assert(not cue.confirm_matches(sample,sample,shared))
+	cue.lead({"kind":"turn"},0.30)
+	assert(cue.preparing.is_empty())
+	cue.lead({"kind":"turn"},0.12)
+	assert(cue.preparing=="turn")
+	cue.end_lead()
 	sample.stacks[a] = [1]
 	cue.settled({}, sample, [{a:true},{}])
 	assert(cue.extras.is_empty())
@@ -130,8 +139,14 @@ func run() -> void:
 			board.state = session.state
 			board.scissors.park(session.state)
 			cue.settled(before,session.state,session.goals,fold.has("wave"))
-			if i == 19 and session.history.size() == 3:
-				await frame("wave20")
+			if fold.has("turn") or fold.has("wave"):
+				var gained := cue.confirm_matches(before,session.state,session.goals)
+				cue.advance(0.24)
+				if i == 19 and session.history.size() == 3:
+					assert(gained and cue.matched.size()==3)
+					await frame("wave20")
+				cue.advance(0.30)
+				assert(cue.match_time==0.0)
 			await frame("land%d"%[i+1] if session.history.size()==1 else "")
 			folds += 1
 	print("Board feedback: %d levels, %d folds"%[levels.size(),folds])

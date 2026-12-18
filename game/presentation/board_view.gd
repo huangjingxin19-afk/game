@@ -511,6 +511,8 @@ func _layer_tabs(cell: Vector2i, stack: Array) -> void:
 	var t := minf(box.size.x, box.size.y)
 	var rim := maxf(1, roundf(t / 32.0))
 	var end := (box.end - Vector2.ONE * rim).round()
+	# Keep the chosen layer legible after the lift settles, without a second tab.
+	var pinned := chosen_layer in stack and animation.is_empty() and not rotor.active and push == null and selected == Rules.NONE
 	var count := stack.size() - 1
 	var width := roundf(t * (0.46 if count == 1 else 0.56))
 	# Stepped crease with a pale lip. Draw the bottom sheet last so it stays visible.
@@ -532,8 +534,14 @@ func _layer_tabs(cell: Vector2i, stack: Array) -> void:
 			var strip := Rect2(pos, Vector2(next - x + minf(1, roll), next))
 			draw_rect(strip.grow(rim), INK)
 			strips.append(strip)
+		var chosen := pinned and chosen_layer == id
+		var face: Color = PALE[id].lerp(PAPER[id], 0.40) if chosen else PALE[id]
 		for strip in strips:
-			draw_rect(strip, PALE[id])
+			draw_rect(strip, face)
+			if chosen:
+				draw_rect(Rect2(strip.position, Vector2(strip.size.x, minf(strip.size.y, rim*2))), PAPER[id])
+			elif pinned and chosen_layer == stack.back() and i == count - 1:
+				draw_rect(Rect2(strip.position + Vector2.UP * rim*2, Vector2(strip.size.x, rim*2)), PAPER[chosen_layer])
 			draw_rect(Rect2(strip.position, Vector2(strip.size.x, rim)), Color("#fff9e4"))
 		if curl > 0:
 			for strip in strips:

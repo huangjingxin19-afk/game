@@ -122,6 +122,31 @@ const LANDMARKS := [
 	"            a"
 	]
 ]
+# Use the same landmark and completion star as the map at an integer 4x scale.
+static func award_texture(index: int) -> Texture2D:
+	var image := Image.create_empty(43,26,false,Image.FORMAT_RGBA8)
+	var rows: Array = LANDMARKS[index]
+	var width := 0
+	for row in rows:
+		width = maxi(width,row.length())
+	var origin := Vector2i((43-width)>>1, (26-rows.size())>>1)
+	for y in rows.size():
+		for x in rows[y].length():
+			var key: String = rows[y][x]
+			if PALETTE.has(key):
+				image.set_pixelv(origin+Vector2i(x,y),Color(PALETTE[key]))
+	for y in STAR.size():
+		for x in STAR[y].length():
+			var key: String = STAR[y][x]
+			if PALETTE.has(key):
+				image.set_pixel(29+x,16+y,Color(PALETTE[key]))
+	for at in [Vector2i(5,8),Vector2i(36,4),Vector2i(8,20)]:
+		image.fill_rect(Rect2i(at-Vector2i.RIGHT,Vector2i(3,1)),Color("e1a444"))
+		image.fill_rect(Rect2i(at-Vector2i.DOWN,Vector2i(1,3)),Color("e1a444"))
+		image.set_pixelv(at,Color("fff4bc"))
+	return ImageTexture.create_from_image(image)
+
+
 static func stamp(map, at: Vector2, rows: Array) -> void:
 	for y in rows.size():
 		for x in rows[y].length():
