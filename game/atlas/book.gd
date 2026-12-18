@@ -293,6 +293,8 @@ func open_related(key: String) -> void:
 	if not choice.is_empty():
 		var extra := index.advanced(choice[0])
 		var relay: bool = choice[0]=="wave" and not extra.is_empty() and "incoming" in index.contextual_guides
+		if choice[0]=="vortex" and index.visited.has("ocean_010") and "wave_vortex" in index.contextual_guides:
+			relay = true
 		detail(key,choice,relay or extra in index.contextual_guides,relay)
 
 
@@ -310,7 +312,8 @@ func detail(key: String, choice: Array, advanced := false, relay := false) -> vo
 	var extra := index.advanced(id)
 	if advanced and extra.is_empty():
 		return
-	var guide = guides.get("incoming" if relay else (extra if advanced else Index.CORE.get(id,id)))
+	var relay_id := "wave_vortex" if id=="vortex" else "incoming"
+	var guide = guides.get(relay_id if relay else (extra if advanced else Index.CORE.get(id,id)))
 	if not guide:
 		return
 	# The full first-visit lesson also shows the switch being released.
@@ -347,6 +350,8 @@ func detail(key: String, choice: Array, advanced := false, relay := false) -> vo
 	var two_pages := not extra.is_empty()
 	if two_pages:
 		var labels := ["基础","遇阻","接力"] if key=="风浪推动" else ["基础操作","进阶技巧"]
+		if id=="vortex" and index.visited.has("ocean_010"):
+			labels = ["基础","方向","浪入涡"]
 		var width := floorf(254.0/labels.size())
 		for i in labels.size():
 			var active := i == (2 if relay else (1 if advanced else 0))

@@ -32,6 +32,8 @@ func advance(delta: float) -> bool:
 
 static func message(fold: Dictionary, sky := false) -> String:
 	var text := _describe(fold)
+	if fold.get("wave_blocked",false):
+		text = "海浪送纸入涡后，" + text
 	return text.replace("来浪","来风").replace("海浪","阵风").replace("浪推","风推") if sky else text
 
 
@@ -46,7 +48,6 @@ static func _describe(fold: Dictionary) -> String:
 		"wave_occupied": return "纸片会在受阻的位置停下。"
 		"turn_blocked":
 			match fold.get("exit_obstacle",""):
-				"backflow": return "海浪会把纸推入漩涡，那里不能停留。" if not fold.has("turn") else "海浪会把纸推回漩涡，那里不能停留。"
 				"outside": return "纸张会被甩出棋盘。"
 				"wall": return "礁石挡住了甩出的路线。"
 				"paper": return "甩出的路上有同色纸片。"

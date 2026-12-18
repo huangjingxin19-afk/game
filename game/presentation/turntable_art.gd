@@ -47,7 +47,7 @@ func background(canvas: Control) -> void:
 	button = device.button
 	sky = button.x >= 0
 	unit = board.tile() / 27.0
-	cue = board.preview.get("turn", {}) if board.preview.get("valid",false) else {}
+	cue = board.preview.get("turn", board.preview.get("wave_turn", {})) if board.preview.get("valid",false) else {}
 	if sky:
 		Platform.base(board, device.pivot)
 		var motion := PI/2*smoothstep(0.23,0.80,t) + 0.055*sin(PI*smoothstep(0.80,1.04,t))

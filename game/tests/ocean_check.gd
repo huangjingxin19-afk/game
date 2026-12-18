@@ -221,11 +221,24 @@ func _initialize() -> void:
 	expect(not trim.has("turn") and alternate.commit(trim),"11 trim before entering")
 	var launch := alternate.preview(0,Vector2i(1,4),Vector2i.UP)
 	expect(launch.has("turn") and alternate.commit(launch) and alternate.won(),"11 eject directly onto goals")
-	var blocked := Session.new(levels[19])
-	var wrong := blocked.preview(0,Vector2i(1,1),Vector2i.RIGHT)
-	expect(wrong.get("blocked_cell")==Vector2i(2,2) and "海浪" in preload("res://presentation/block_feedback.gd").message(wrong),
-		"20 backflow marks the stranded cell and explains the wave")
-	expect(not wrong.valid and wrong.reason=="turn_blocked" and blocked.history.is_empty(),"20 cannot strand orange in pool")
+	var launch_session := Session.new(levels[19])
+	var before_launch_session := launch_session.state.duplicate(true)
+	var wave_chain := launch_session.preview(0,Vector2i(1,1),Vector2i.RIGHT)
+	expect(wave_chain.valid and wave_chain.steps.map(func(step):return step.kind)==["fold","turn","wave","turn","scissors"],
+		"20 wave delivers orange to the vortex before cutting")
+	expect(wave_chain.wave_turn.shift==Vector2i(0,2) and wave_chain.wave_turn.cargo[Vector2i(2,2)]==[1]
+		and wave_chain.wave_turn.landed==wave_chain.steps[2].state,"20 launch uses incoming wave direction")
+	expect(wave_chain.state.wave.cell in wave_chain.state.stacks,"20 ejection covers the wave without reactivating it")
+	expect(launch_session.commit(wave_chain) and launch_session.history.size()==1,"20 single action")
+	var unlocked := {}
+	for n in 19:
+		unlocked[levels[n].id] = true
+	expect(store.save_progress(unlocked,19,-1,launch_session)==OK,"save wave relay")
+	var replayed := store.load_progress()
+	expect(replayed.level==19 and replayed.session.state==wave_chain.state and replayed.session.take_steps().is_empty(),"20 replay entire relay silently")
+	var advice := Hints.new([levels[19]]).suggest(0,replayed.session.state,replayed.session.history)
+	expect(advice.get("undo")==1,"20 unsolvable opening suggests one undo")
+	expect(replayed.session.undo() and replayed.session.state==before_launch_session,"20 undo entire relay")
 	for i in ROUTES.size():
 		var level := levels[i+10]
 		if level.state.has("scissors"):

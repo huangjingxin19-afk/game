@@ -78,8 +78,17 @@ func check_ejection() -> void:
 		and chain.cut_count==1,"eject onto wave then cut at final position")
 	combo.wave.direction = Vector2i.UP
 	var backflow := Rules.resolve_fold(combo,0,start,Vector2i.RIGHT)
-	expect(not backflow.valid and backflow.reason=="turn_blocked" and backflow.exit_obstacle=="backflow",
-		"wave cannot strand a piece in pool")
+	expect(backflow.valid and backflow.has("wave_turn") and backflow.wave_turn.shift.x>0,
+		"upward wave turns clockwise and ejects to the right")
+	# A blocked second launch must reject the whole move, not strand paper.
+	var delivery := Rules.new_state(Vector2i(6,5),[Vector2i(0,2),Vector2i(0,1),Vector2i(1,1)],[])
+	Rules.Turntable.configure(delivery,pivot,Rules.NONE,true,true)
+	delivery.wave = {"cell":Vector2i(1,2),"direction":Vector2i.RIGHT,"grade":1}
+	delivery.holes = {Vector2i(3,4):true}
+	var original := delivery.duplicate(true)
+	var denied := Rules.resolve_fold(delivery,0,Vector2i(0,2),Vector2i.RIGHT)
+	expect(not denied.valid and denied.get("wave_blocked",false) and denied.blocked_cell==Vector2i(3,4)
+		and denied.state==original and delivery==original,"blocked wave launch is atomic")
 	for obstacle in [{"holes":{Vector2i(3,4):true}}, {"wall_edges":{Vector4i(3,4,4,4):true}}, {"size":Vector2i(6,5)}]:
 		var blocked := state.duplicate(true)
 		blocked.merge(obstacle,true)

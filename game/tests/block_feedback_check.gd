@@ -69,10 +69,10 @@ func run() -> void:
 	var mark = board.obstruction
 	game._touch(1,start,true,false)
 	game._drag(1,start+right)
-	expect(mark.hit.get("exit_obstacle")=="backflow" and mark.hit.get("blocked_cell")==Vector2i(2,2)
-		and "海浪" in game.hint_label.text,"wave returns orange to water")
-	game._touch(1,start+right,false,false)
-	expect(game.session.history.is_empty(),"invalid backflow costs no move")
+	expect(mark.hit.is_empty() and game.candidate.has("wave_turn"),"wave launches orange through the vortex")
+	game._drag(1,start)
+	game._touch(1,start,false,false)
+	expect(game.session.history.is_empty(),"cancel relay preview")
 	# Move orange clear of the water, then repeat the very same cyan drag.
 	for y in [1,3]:
 		var point: Vector2 = board.get_global_transform_with_canvas()*board._center(Vector2i(0,y))

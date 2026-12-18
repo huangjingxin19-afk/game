@@ -76,6 +76,8 @@ static func _context(id: String, session, hint: Dictionary, fold: Dictionary) ->
 	var cells: Array = []
 	if id == "sky_005" and session.history.is_empty():
 		return [OPENING[id], "看看%s伸出的纸角和断崖的位置。" % name, state.wall_edges.keys()]
+	if fold.has("wave_turn"):
+		return ["海浪送进漩涡的纸也会被甩出。", "顺着浪的方向转四分之一圈，看看纸会落在哪边。", [state.wave.cell,fold.wave_turn.contact]]
 	if fold.has("turn"):
 		var rotor: Dictionary = state.turntable
 		if rotor.button == Rules.NONE:

@@ -204,6 +204,8 @@ static func trigger_cells(state: Dictionary, fold: Dictionary) -> Dictionary:
 				var button: Vector2i = state.turntable.button
 				if button != NONE:
 					cells[button] = true
+				elif fold.has("wave_turn") and is_same(step.data, fold.wave_turn):
+					cells[step.data.contact] = true
 				else:
 					# Contact in the turn data can belong to another already
 					# submerged layer. Only mark a newly arrived paper cell.

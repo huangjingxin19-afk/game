@@ -147,7 +147,7 @@ func _process(delta: float) -> void:
 		scissors.anticipation = move_toward(scissors.anticipation,1.0 if ready else 0.0,delta*6.0)
 		if frame != floori(scissors.idle_time*24) or previous != scissors.anticipation:
 			queue_redraw()
-	var rotating: bool = preview.get("valid",false) and preview.has("turn")
+	var rotating: bool = preview.get("valid",false) and (preview.has("turn") or preview.has("wave_turn"))
 	if state.has("turntable") and (rotor.active or (is_visible_in_tree() and (not dragging or rotating))):
 		var frame := floori(rotor.clock * 24)
 		rotor.advance(delta, rotating)
@@ -702,11 +702,9 @@ func _draw_preview() -> void:
 		else:
 			draw_texture_rect(GHOST_TEX[paper], _cell_rect(move.to, 0.0), false)
 	if not preview.valid:
-		if preview.get("exit_obstacle") == "backflow":
-			preload("wave_art.gd").conflict(self,preview)
 		return
 	if preview.has("wave"):
-		preload("wave_art.gd").forecast(self,preview.wave)
+		preload("wave_art.gd").forecast(self,preview.wave,preview.get("wave_turn",{}))
 	for cell: Vector2i in preview.cuts:
 		draw_texture_rect(CUT_HIT_TEX, _cell_rect(cell), false)
 	if preview.transfer_from != Rules.NONE:

@@ -119,9 +119,10 @@ func run() -> void:
 			assert(halt.valid and halt.wave.distance == 0)
 			assert(halt.wave.groups[0].contact.edge == Vector4i(4,3,4,4))
 		if i == 19 or level.id == "ocean_challenge_01":
-			var bad := session.preview(0,Vector2i(1,1),Vector2i.RIGHT) if i == 19 else session.preview(2,Vector2i(1,4),Vector2i.LEFT)
-			assert(not bad.valid and bad.exit_obstacle == "backflow" and bad.has("turn") == (i == 19))
-			assert(bad.wave.moves.any(func(m):return m.final == bad.blocked_cell))
+			var chain := session.preview(0,Vector2i(1,1),Vector2i.RIGHT) if i == 19 else session.preview(2,Vector2i(1,4),Vector2i.LEFT)
+			assert(chain.valid and chain.has("wave_turn") and chain.has("turn") == (i == 19))
+			assert(chain.steps.filter(func(step):return step.kind=="wave").size()==1)
+			assert(not chain.state.stacks.keys().any(func(cell):return Rect2i(session.state.turntable.pivot-Vector2i.ONE,Vector2i(2,2)).has_point(cell)))
 		board.state = session.state
 		board.goals = session.goals
 		board.apply_art(level.art)

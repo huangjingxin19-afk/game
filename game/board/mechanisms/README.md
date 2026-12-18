@@ -6,7 +6,7 @@
 
 1. `levels/devices/device_set.gd` 将新资源或旧字段编译为初始状态。失败时 `to_level()` 返回空字典，原因见 `device_error`。关卡结果的 `device_ids` 保存资源 ID 到机关种类的映射。旧关卡不必补填 ID。
 2. `board/fold_rules.gd` 的 `resolve_fold` 检查纸张、可折性、边界、格线墙和空洞。手势、求解器和动作重放都经过同一入口。失败保留原状态，以 `reason` 及可用的 `blocked_cell`、`blocked_edge` 反馈碰撞。
-3. `resolver.gd` 先处理裁剪垫、传送、同色合并和连接，再转盘、海浪、藤蔓压板，最后剪刀。旋转和剪切不回头触发前序机关。成功时 `landed` 为折叠落地快照，`state` 为最终结果，`steps` 依次包含 fold、可选 turn、wave、vine 和 scissors。裁剪和传送使用折叠本身的 cuts、transfer_from 和 transfer_to 绘制。
+3. `resolver.gd` 先处理裁剪垫、传送、同色合并和连接，再转盘、海浪、藤蔓压板，最后剪刀。海浪移动结束时，仍接触甩出式漩涡的相连纸片一起旋转，再沿浪向转过四分之一圈的方向甩出。每折只结算一次浪，追加旋转不再启动海浪。剪刀按最后的位置检查连接。成功时 `landed` 为折叠落地快照，`state` 为最终结果，`steps` 依次包含 fold、可选 turn、wave、浪后 turn、vine 和 scissors。裁剪和传送使用折叠本身的 cuts、transfer_from 和 transfer_to 绘制。
 4. `board/session.gd` 拒绝过期预览，每次提交只增一条历史和动作。判胜与存档读取最终状态。撤销直接恢复上一步快照。界面调用一次 `take_steps()` 取出演出，读档不再播放。
 5. `presentation/mechanism_player.gd` 持有操作锁，负责收起旧折页及顺序播放。取消时传入棋盘及已提交状态，旧播放返回 false，调用方停止旧结算界面。剪刀只改显示副本。绘制上下层、遮挡和切口由 `mechanism_layers.gd` 协调。
 

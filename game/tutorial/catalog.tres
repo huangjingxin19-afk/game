@@ -39,6 +39,8 @@
 [ext_resource type="Resource" path="res://tutorial/guides/incoming.tres" id="incoming"]
 [ext_resource type="Resource" path="res://tutorial/guides/stop.tres" id="stop"]
 
+[ext_resource type="Resource" path="res://tutorial/guides/wave_vortex.tres" id="wave_vortex"]
+
 [resource]
 script = ExtResource("1")
-guides = Array[ExtResource("2")]([ExtResource("fold_goal"), ExtResource("crab"), ExtResource("colors"), ExtResource("overlap"), ExtResource("layers"), ExtResource("helper"), ExtResource("vine"), ExtResource("log"), ExtResource("bridge"), ExtResource("cliff"), ExtResource("clip"), ExtResource("storm"), ExtResource("shell"), ExtResource("vortex"), ExtResource("wave"), ExtResource("wave2"), ExtResource("wave3"), ExtResource("gust"), ExtResource("reef"), ExtResource("cutwall"), ExtResource("split"), ExtResource("star"), ExtResource("distant"), ExtResource("carrier"), ExtResource("wheel"), ExtResource("ride"), ExtResource("reef_wall"), ExtResource("crease"), ExtResource("one_side"), ExtResource("wheel_range"), ExtResource("vortex_stop"), ExtResource("vortex_stay"), ExtResource("incoming"), ExtResource("stop")])
+guides = Array[ExtResource("2")]([ExtResource("fold_goal"), ExtResource("crab"), ExtResource("colors"), ExtResource("overlap"), ExtResource("layers"), ExtResource("helper"), ExtResource("vine"), ExtResource("log"), ExtResource("bridge"), ExtResource("cliff"), ExtResource("clip"), ExtResource("storm"), ExtResource("shell"), ExtResource("vortex"), ExtResource("wave"), ExtResource("wave2"), ExtResource("wave3"), ExtResource("gust"), ExtResource("reef"), ExtResource("cutwall"), ExtResource("split"), ExtResource("star"), ExtResource("distant"), ExtResource("carrier"), ExtResource("wheel"), ExtResource("ride"), ExtResource("reef_wall"), ExtResource("crease"), ExtResource("one_side"), ExtResource("wheel_range"), ExtResource("vortex_stop"), ExtResource("vortex_stay"), ExtResource("incoming"), ExtResource("stop"), ExtResource("wave_vortex")])

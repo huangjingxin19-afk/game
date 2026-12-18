@@ -26,6 +26,18 @@ func render(board, clip: Dictionary, time: float) -> void:
 		var w: Dictionary = clip.before.wave
 		clip.push.prepare_plan(clip.fold.landed,board.stage_art.id,w.cell,w.direction,w.grade,clip.fold.wave)
 		clip.push.paused = true
+	if clip.fold.has("wave_turn"):
+		var spin_time: float = t - clip.push.flow.duration()/1.6
+		if spin_time >= 0:
+			board.rotor.start(clip.fold.wave_turn)
+			var spinning: bool = spin_time < board.rotor.duration()
+			board.render_fold(self, clip, time, "顺着浪向右入水，再向下甩出" if spinning else "")
+			if spinning:
+				board.state = clip.fold.wave_turn.landed
+				board.rotor.t = spin_time
+			else:
+				board.rotor.finish()
+			return
 	var moving: bool = t >= 0 and ((clip.has("push") and t*1.6 < clip.push.flow.duration()) or (clip.fold.has("turn") and t < (1.06 if clip.before.turntable.button.x>=0 else 0.90)))
 	board.render_fold(self, clip, time, prompt if moving else "")
 	if time < clip.landing:

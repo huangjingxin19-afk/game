@@ -72,6 +72,10 @@ func _sound(clip: Dictionary, a: float, b: float) -> void:
 	elif clip.has("push"):
 		if a < 0:
 			play_cue(&"gust_push" if theme=="sky" else &"tide_push")
+		if fold.has("wave_turn") and clip.push.flow != null:
+			var start: float = clip.push.flow.duration()/1.6 + 0.10
+			if a < start and b >= start:
+				play_cue(&"vortex_spin")
 		if clip.push.blocked_edge != Vector4i.ZERO and clip.push.flow != null:
 			var flow = clip.push.flow
 			# Sample both sides of this frame, even when the player changes speed.

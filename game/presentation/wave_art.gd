@@ -165,7 +165,7 @@ static func stop_mark(board: Control, edge: Vector4i, alpha: float) -> void:
 			board.draw_rect(Rect2(pos-Vector2.ONE*2*u,Vector2.ONE*4*u).grow(border),ink)
 
 
-static func forecast(board: Control, plan: Dictionary) -> void:
+static func forecast(board: Control, plan: Dictionary, relay := {}) -> void:
 	var sky: bool = board.stage_art != null and board.stage_art.id == "sky"
 	var ink := Color("6874ab") if sky else RIM
 	var tint := Color("a3cbf5",0.27) if sky else Color(WATER,0.26)
@@ -181,8 +181,11 @@ static func forecast(board: Control, plan: Dictionary) -> void:
 		if g.distance==0:
 			continue
 		for pos: Vector2i in g.cells:
-			var area: Rect2 = board._cell_rect(pos+board.state.wave.direction*g.distance,5)
-			var shared: bool = not board._goal_ids(pos+board.state.wave.direction*g.distance).is_empty()
+			var landing: Vector2i = pos+board.state.wave.direction*g.distance
+			if g.paper in relay.get("cargo",{}).get(landing,[]):
+				continue
+			var area: Rect2 = board._cell_rect(landing,5)
+			var shared: bool = not board._goal_ids(landing).is_empty()
 			board.draw_rect(area,Color(board.PALE[g.paper],0.18 if shared else 0.48))
 			board.draw_rect(area,board.PAPER[g.paper],false,2)
 	for i in plan.lane.size():
@@ -201,36 +204,30 @@ static func forecast(board: Control, plan: Dictionary) -> void:
 	draw(board,0.0,not board._goal_ids(wave.cell).is_empty())
 
 
-# The ejected cargo and the paper driven into the water can be different.
-# Show two independent paths, never a valid landing ghost.
-static func conflict(board: Control, fold: Dictionary) -> void:
-	if fold.has("turn"):
-		var turn: Dictionary = fold.turn
-		for target in turn.targets.values():
-			if target == board.state.wave.cell:
-				_path(board,target-turn.shift,target,true)
-				break
-	for move in fold.wave.moves:
-		if move.final == fold.blocked_cell and move.from != move.final:
-			_path(board,move.from,move.final,false)
-			break
+	if not relay.is_empty():
+		for source: Vector2i in relay.targets:
+			var dest: Vector2i = relay.targets[source]
+			var color: int = relay.cargo[source].back()
+			var area: Rect2 = board._cell_rect(dest,4 if board._goal_ids(dest).is_empty() else 8)
+			board.draw_rect(area,Color(board.PALE[color],0.25))
+			board.draw_rect(area,board.PAPER[color],false,2)
+		_path(board,relay.contact,relay.targets[relay.contact])
 
 
-static func _path(board: Control, source: Vector2i, dest: Vector2i, arc: bool) -> void:
+static func _path(board: Control, source: Vector2i, dest: Vector2i) -> void:
 	if source == dest:
 		return
 	var a: Vector2 = board._center(source)
 	var b: Vector2 = board._center(dest)
 	var d := (b-a).normalized()
 	var tile: float = board.tile()
-	var ink := RIM if arc else Color("9c443b")
-	var fill := Color("9fe7e7" if arc else "ff9d80")
+	var ink := RIM
+	var fill := Color("9fe7e7")
 	var length := a.distance_to(b)-tile*0.42
 	for i in range(0,int(length),7):
 		var t := i / length
 		var pos := a+d*i
-		if arc:
-			pos += d.orthogonal()*tile*0.20*sin(PI*t)
+		pos += d.orthogonal()*tile*0.20*sin(PI*t)
 		board.draw_rect(Rect2(pos.round()-Vector2.ONE*2,Vector2.ONE*5),ink)
 		board.draw_rect(Rect2(pos.round()-Vector2.ONE,Vector2.ONE*3),fill)
 	_arrow(board,b-d*tile*0.36,d,ink,fill)

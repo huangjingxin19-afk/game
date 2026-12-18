@@ -172,7 +172,7 @@ func run() -> void:
 	book.restart()
 	expect(game.game_audio.demo_slots.is_empty(),"restart silences previous demo")
 	var expected_sounds := {"clip":&"cut_forest","storm":&"cut_sky","split":&"scissors_snip",
-		"vortex":&"vortex_spin","wheel_range":&"cloud_release","star":&"portal_exit",
+		"wave_vortex":&"vortex_spin","vortex":&"vortex_spin","wheel_range":&"cloud_release","star":&"portal_exit",
 		"reef":&"tide_impact","gust":&"gust_push","vine":&"log_sink","layers":&"paper_layer"}
 	for id in book.guides:
 		var player := preload("res://tutorial/tutorial_player.gd").new()
@@ -180,7 +180,7 @@ func run() -> void:
 			expect(false,id)
 			continue
 		var theme := 0
-		if id in ["crab","split","cutwall","wave","wave2","wave3","reef","reef_wall","vortex","vortex_stay","vortex_stop","shell"]:
+		if id in ["crab","split","cutwall","wave","wave2","wave3","reef","reef_wall","vortex","vortex_stay","vortex_stop","wave_vortex","shell"]:
 			theme = 1
 		elif id in ["gust","stop","incoming","star","distant","carrier","wheel","wheel_range","ride","storm","cliff"]:
 			theme = 2
@@ -206,6 +206,9 @@ func run() -> void:
 				book.demo.queue_redraw()
 				await process_frame
 			start += clip.length
+		if id=="wave_vortex":
+			expect(player.clips[0].fold.wave_turn.shift==Vector2i(0,2) and preload("res://board/fold_rules.gd").matches(player.clips[0].after,player.goals),"wave launch lands on goals")
+			expect(cues.count(&"tide_push")==1 and cues.count(&"vortex_spin")==1 and cues.find(&"tide_push")<cues.find(&"vortex_spin"),"wave then vortex audio")
 		if id=="vortex":
 			expect(player.clips.size()==1 and player.clips[0].fold.turn.shift==Vector2i(0,2)
 				and preload("res://board/fold_rules.gd").matches(player.clips[0].after,player.goals),"one fold teaches right entry and downward launch")
@@ -272,6 +275,14 @@ func run() -> void:
 	game._back()
 	game._back()
 	expect(game.modal=="" and before==FileAccess.get_file_as_string(path),"return unchanged")
+	game._open_level(19)
+	await process_frame
+	expect(game.modal=="" and game.tutorials.available(game.levels[19],true)[0].guide.id=="wave_vortex","20 optional replay, no forced move")
+	game._open_atlas()
+	book.open_related("潮汐漩涡")
+	expect(book.demo.player.guide.id=="wave_vortex" and book.lesson_tabs.size()==3,"wave delivery in vortex book")
+	book.dismiss()
+	game._close_dialog()
 	var count: int = book.guides.size()
 	game._close_dialog()
 	for n in 3:

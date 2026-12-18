@@ -111,8 +111,24 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 		else _pinwheel(area, before, landed, device.button)
 	if not trigger.has("moving"):
 		return trigger
-	var moving: Array = trigger.moving
+	return _rotate(landed, trigger.moving, area, (moves[0].to - moves[0].from).sign() if eject else Vector2i.ZERO)
 
+
+# A completed wave may deliver multiple connected pieces, including passengers.
+# Use the wave heading, not the player's original fold, for this launch.
+static func after_wave(landed: Dictionary) -> Dictionary:
+	if not landed.get("turntable",{}).get("eject",false):
+		return {}
+	var area := Rect2i(landed.turntable.pivot - Vector2i.ONE, Vector2i(2,2))
+	if not _touches(area, landed.stacks):
+		return {}
+	return _rotate(landed, _collect(area,landed,false).moving, area, landed.wave.direction)
+
+
+static func _rotate(landed: Dictionary, moving: Array, area: Rect2i, direction: Vector2i) -> Dictionary:
+	var device: Dictionary = landed.turntable
+	var pivot: Vector2i = device.pivot
+	var eject: bool = device.get("eject",false)
 	var after := landed.duplicate(true)
 	var stationary: Dictionary = after.stacks
 	var cargo := {}
@@ -144,7 +160,6 @@ static func resolve(before: Dictionary, landed: Dictionary, color: int, piece: D
 		targets[cell] = Vector2i(axis + Vector2(-d.y,d.x) * int(device.sign))
 	var shift := Vector2i.ZERO
 	if eject:
-		var direction: Vector2i = (moves[0].to - moves[0].from).sign()
 		var out := Vector2i(-direction.y,direction.x) * int(device.sign)
 		while true:
 			var wet := false
