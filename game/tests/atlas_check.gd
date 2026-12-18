@@ -213,9 +213,23 @@ func run() -> void:
 			expect(player.clips.size()==1 and player.clips[0].fold.turn.shift==Vector2i(0,2)
 				and preload("res://board/fold_rules.gd").matches(player.clips[0].after,player.goals),"one fold teaches right entry and downward launch")
 		if id=="vortex_stay":
-			expect(player.clips.size()==2 and player.clips[0].fold.turn.shift==Vector2i(0,2)
-				and player.clips[1].fold.turn.shift==Vector2i(0,-2) and preload("res://board/fold_rules.gd").matches(player.clips[1].after,player.goals),
-				"opposite entries launch both colors onto opposite shores")
+			expect(player.clips.size()==2,"two current directions")
+			for i in 2:
+				var clip: Dictionary = player.clips[i]
+				var sign_dir := 1 if i==0 else -1
+				expect(clip.before.stacks==player.clips[0].before.stacks and clip.step.start==Vector2i(1,2)
+					and clip.step.direction==Vector2i.RIGHT and clip.before.turntable.sign==sign_dir
+					and clip.fold.turn.shift==Vector2i(0,2*sign_dir),"same entry, opposite launch")
+		if id=="wheel_range":
+			expect(player.clips.size()==3 and not player.clips[0].fold.has("turn"),"tuck before turning")
+			for i in [1,2]:
+				var clip: Dictionary = player.clips[i]
+				var cargo: Dictionary = clip.fold.turn.cargo
+				expect(clip.after.turntable.phase==i and cargo.values().has([0]) and cargo.values().has([1])
+					and not cargo.values().has([2]),"press and release rotate both riders only")
+				for cell in clip.fold.landed.stacks:
+					if 2 in clip.fold.landed.stacks[cell]:
+						expect(clip.after.stacks.get(cell)==[2],"helper stays on its landing cell")
 		if id=="cutwall":
 			expect(player.clips.size()==2 and player.clips[0].fold.cut_count==2
 				and player.clips[1].fold.moves.size()==1 and player.clips[1].after.stacks.has(Vector2i(3,3))

@@ -8,7 +8,7 @@
 [ext_resource type="Script" path="res://tutorial/sky_step.gd" id="sky_step"]
 [ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
 
-[sub_resource type="Resource" id="p0"]
+[sub_resource type="Resource" id="cw_sheet"]
 script = ExtResource("sheet")
 id = &"p0"
 color = 0
@@ -16,27 +16,42 @@ cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)])
 required = true
 target = Array[Vector2i]([Vector2i(3, 4), Vector2i(4, 4)])
 
-[sub_resource type="Resource" id="p1"]
-script = ExtResource("sheet")
-id = &"p1"
-color = 1
-cells = Array[Vector2i]([Vector2i(4, 3), Vector2i(4, 4), Vector2i(3, 4)])
-required = true
-target = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1)])
-
-[sub_resource type="Resource" id="turntable"]
+[sub_resource type="Resource" id="cw_pool"]
 script = ExtResource("turntable")
 id = &"turntable"
 pivot = Vector2i(3, 3)
+clockwise = true
 eject = true
 
-[sub_resource type="Resource" id="example"]
+[sub_resource type="Resource" id="cw"]
 script = ExtResource("base")
-id = "demo_vortex_stay"
+id = "demo_vortex_cw"
 board_size = Vector2i(6, 6)
-holes = Array[Vector2i]([])
-sheets = Array[ExtResource("sheet")]([SubResource("p0"), SubResource("p1")])
-devices = Array[ExtResource("device")]([SubResource("turntable")])
+sheets = Array[ExtResource("sheet")]([SubResource("cw_sheet")])
+devices = Array[ExtResource("device")]([SubResource("cw_pool")])
+bake_hints = false
+
+[sub_resource type="Resource" id="ccw_sheet"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 1), Vector2i(2, 1)])
+
+[sub_resource type="Resource" id="ccw_pool"]
+script = ExtResource("turntable")
+id = &"turntable"
+pivot = Vector2i(3, 3)
+clockwise = false
+eject = true
+
+[sub_resource type="Resource" id="ccw"]
+script = ExtResource("base")
+id = "demo_vortex_ccw"
+board_size = Vector2i(6, 6)
+sheets = Array[ExtResource("sheet")]([SubResource("ccw_sheet")])
+devices = Array[ExtResource("device")]([SubResource("ccw_pool")])
 bake_hints = false
 
 [sub_resource type="Resource" id="step0"]
@@ -44,25 +59,35 @@ script = ExtResource("sky_step")
 paper = 0
 start = Vector2i(1, 2)
 direction = Vector2i(1, 0)
-prompt = "青纸向右折入"
-result_note = "向右折入，向下甩出"
+prompt = "顺时针旋转，向右折入"
+result_note = "顺时针转，青纸向下甩出"
 hold = 2.6
 
 [sub_resource type="Resource" id="step1"]
 script = ExtResource("sky_step")
-paper = 1
-start = Vector2i(4, 3)
-direction = Vector2i(-1, 0)
-prompt = "橙纸向左折入"
-result_note = "向左折入，向上甩出"
-hold = 2.4
+paper = 0
+start = Vector2i(1, 2)
+direction = Vector2i(1, 0)
+prompt = "逆时针旋转，仍然向右折入"
+result_note = "逆时针转，青纸向上甩出"
+hold = 2.6
+
+[sub_resource type="Resource" id="reverse"]
+script = ExtResource("data")
+id = "reverse_current"
+initial_prompt = "再看逆时针，弧形箭头反过来了"
+example = SubResource("ccw")
+steps = [SubResource("step1")]
+require_win = true
 
 [resource]
 script = ExtResource("data")
 id = "vortex_stay"
 title = "潮汐漩涡"
 icon = ExtResource("icon")
-note = "折入方向也跟着转。看箭头，纸会向哪边甩出？"
-initial_prompt = "观察纸从哪边离开水面"
-example = SubResource("example")
-steps = [SubResource("step0"), SubResource("step1")]
+note = "纸沿弧形箭头转四分之一圈，再沿直箭头甩出。"
+initial_prompt = "先看顺时针，留意水面的弧形箭头"
+example = SubResource("cw")
+steps = [SubResource("step0")]
+require_win = true
+follow_up = SubResource("reverse")

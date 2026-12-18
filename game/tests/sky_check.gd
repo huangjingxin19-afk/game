@@ -260,6 +260,10 @@ func run() -> void:
 				if (game.board.push != null and game.board.push.flow.travel > 0.2) or (game.board.rotor.active and game.board.rotor.t > 0.46) or (f.transfer_from != Rules.NONE and game.board.animation_time > 0.7):
 					captured = true
 					await capture(l.id+"-step"+str(j))
+			# The upgraded save can encounter its first paper overlap mid-level.
+			if game.modal=="tutorial" and game.tutorials.queue.front().guide.id=="layers":
+				expect(s.state.stacks.values().any(func(stack): return stack.size()>1), "layer lesson on overlap")
+				game.tutorials.close()
 			var restored: Dictionary = game.store.load_progress()
 			expect(not restored.is_empty() and restored.session.state == s.state,l.id+" save")
 		print(l.id," ",game.session.history.size()," ",events)
