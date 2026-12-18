@@ -91,25 +91,25 @@ def cut_forest(rng: np.random.Generator) -> np.ndarray:
     n = samples(150)
     buf = np.zeros(n)
     # The contact cue already fires on the closed frame. Keep the attack there.
-    place(buf, modal(samples(40), [342, 733], [11, 6], [1.0, 0.67], rng), 0, 0.86)
-    place(buf, modal(samples(90), [1170, 1747, 2840, 3936, 5610], [24, 19, 27, 14, 9],
-                     [0.48, 0.64, 1, 0.68, 0.36], rng), 1.5, 0.95)
-    place(buf, band(noise(samples(26), rng), 840, 7300) * env_decay(samples(26), 0.2, 5), 0, 1.0)
+    place(buf, modal(samples(40), [480, 835], [7, 5], [1, .72], rng), 0, .43)
+    place(buf, modal(samples(90), [1258, 2147, 3271, 4736, 6740], [10, 8, 11, 6, 4],
+                     [.54, .93, .82, .55, .31], rng), .6, .87)
+    place(buf, band(noise(samples(26), rng), 1250, 9600) * env_decay(samples(26), .18, 4), 0, 1.22)
     m = samples(78)
-    tear = band(noise(m, rng), 2300, 7800) * env_decay(m, 1.0, 14) * grain(m, 190, 0.80, rng)
-    place(buf, tear, 2, 0.42)
+    tear = band(noise(m, rng), 3100, 10100) * env_decay(m, 1, 12) * grain(m, 190, .8, rng)
+    place(buf, tear, 1, .69)
 
-    # Separate seed so changes to the latch never shift the shell or lightning.
+    # Leave a short gap between the jaws and the lighter catch.
     steel = np.random.default_rng(491)
-    for at, weight in [(5, 0.62), (29, 0.87), (39, 0.35), (57, 0.15)]:
-        pop = band(noise(samples(20), steel), 480, 5800)
-        place(buf, pop * env_decay(len(pop), 0.15, 3.6), at, weight)
-        latch = modal(samples(86), [466, 924, 1931, 3212, 5050],
-                      [11, 13, 22, 19, 10], [1, .84, .5, .61, .41], steel)
-        place(buf, soft_attack(latch, .3), at, weight)
-    spring = modal(n, [1385, 1412, 2407, 3825, 3850], [43, 37, 32, 27, 32],
-                   [.54, .5, .66, .71, .54], steel)
-    place(buf, soft_attack(spring, 1.5), 7, .59)
+    for at, weight in [(3, .53), (38, .85), (42, .47), (55, .21)]:
+        pop = band(noise(samples(20), steel), 1800, 9200)
+        place(buf, pop * env_decay(len(pop), .12, 3), at, 1.27*weight)
+        latch = modal(samples(86), [783, 1425, 2648, 4150, 5837],
+                      [6, 10, 16, 12, 9], [.46, .68, 1, .85, .64], steel)
+        place(buf, soft_attack(latch, .18), at, weight)
+    spring = modal(n, [1685, 1712, 2857, 4325, 4370], [30, 29, 26, 24, 26],
+                   [.32, .29, .7, .55, .44], steel)
+    place(buf, soft_attack(spring, 1.5), 41, .31)
     return finalize(np.tanh(buf * .78), -10.0, 17)
 
 
