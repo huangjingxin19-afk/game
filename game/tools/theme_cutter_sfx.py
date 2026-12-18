@@ -12,7 +12,7 @@
     三条音效在裁剪落定时按主题选一条，替代现有的通用裁剪声 paper_cut.wav。
     现有 paper_cut.wav 重心 6757 Hz、94.7% 能量在 3 kHz 以上，是一条纯亮噪声。
     三条变体要在同一个「纸」的家族里各自立住：
-      森林 = 木夹咬合（暖中频模态）+ 纸纤维断裂，对照现有裁切声突出咬合感；
+      森林 = 捕兽夹咬合（金属夹齿、弹簧回震）+ 纸纤维断裂，对照现有裁切声突出咬合感；
       海洋 = 圆润贝壳轻碰（软起音模态）+ 一颗上滑水泡，短尾，不铺浪声；
       天空 = 细小电火花（极短脉冲串）+ 纸片脆裂，压住高频与低频，不做长雷鸣。
 
@@ -87,22 +87,30 @@ def soft_attack(x: np.ndarray, attack_ms: float) -> np.ndarray:
 # 三条主题裁刀音效
 # --------------------------------------------------------------------------
 def cut_forest(rng: np.random.Generator) -> np.ndarray:
-    """咔嚓夹：干脆的木夹弹扣，叠一层纸纤维断裂声。约 140 ms。"""
+    """咔嚓夹：两片钢齿撞合，止扣落下，弹簧短促回震。"""
     n = samples(150)
     buf = np.zeros(n)
-    # 上夹落下：很轻的一下木质预响，给咬合留出「咔」之前的「嚓」
-    place(buf, modal(samples(40), [610, 1040], [8, 5], [1.0, 0.50], rng), 0.0, 0.22)
-    # 咬合：木夹弹扣。中频为主、衰减快，与现有纯亮噪声的裁切声拉开
-    place(buf, modal(samples(90), [520, 890, 1450, 2300, 3400], [18, 14, 11, 8, 6],
-                     [0.80, 1.00, 0.75, 0.50, 0.32], rng), 16.0, 1.0)
-    # 咬合瞬态：极短亮噪声，突出夹口合拢的那一下
-    place(buf, band(noise(samples(26), rng), 1800, 8000) * env_decay(samples(26), 0.4, 3.0), 16.0, 0.80)
-    # 纸纤维断裂：高频噪声叠高颗粒率调制，形成细碎的撕裂感
+    # The contact cue already fires on the closed frame. Keep the attack there.
+    place(buf, modal(samples(40), [342, 733], [11, 6], [1.0, 0.67], rng), 0, 0.86)
+    place(buf, modal(samples(90), [1170, 1747, 2840, 3936, 5610], [24, 19, 27, 14, 9],
+                     [0.48, 0.64, 1, 0.68, 0.36], rng), 1.5, 0.95)
+    place(buf, band(noise(samples(26), rng), 840, 7300) * env_decay(samples(26), 0.2, 5), 0, 1.0)
     m = samples(78)
-    tear = band(noise(m, rng), 2500, 9500) * env_decay(m, 3.0, 22.0) * grain(m, 190.0, 0.80, rng)
-    place(buf, tear, 19.0, 0.90)
-    # 峰值比另外两条高 1.5 dB：咬合是很短的一下，不补一点整体会显得比现有裁切声弱
-    return finalize(buf, -10.0, 12.0)
+    tear = band(noise(m, rng), 2300, 7800) * env_decay(m, 1.0, 14) * grain(m, 190, 0.80, rng)
+    place(buf, tear, 2, 0.42)
+
+    # Separate seed so changes to the latch never shift the shell or lightning.
+    steel = np.random.default_rng(491)
+    for at, weight in [(5, 0.62), (29, 0.87), (39, 0.35), (57, 0.15)]:
+        pop = band(noise(samples(20), steel), 480, 5800)
+        place(buf, pop * env_decay(len(pop), 0.15, 3.6), at, weight)
+        latch = modal(samples(86), [466, 924, 1931, 3212, 5050],
+                      [11, 13, 22, 19, 10], [1, .84, .5, .61, .41], steel)
+        place(buf, soft_attack(latch, .3), at, weight)
+    spring = modal(n, [1385, 1412, 2407, 3825, 3850], [43, 37, 32, 27, 32],
+                   [.54, .5, .66, .71, .54], steel)
+    place(buf, soft_attack(spring, 1.5), 7, .59)
+    return finalize(np.tanh(buf * .78), -10.0, 17)
 
 
 def cut_ocean(rng: np.random.Generator) -> np.ndarray:
