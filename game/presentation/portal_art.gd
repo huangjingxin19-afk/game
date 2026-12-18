@@ -42,6 +42,7 @@ const RELEASE := 0.65
 const VIOLET := Color("#765399")
 
 var sky := false
+var carried_faces := {}
 var fixed: Texture2D = CLASSIC_ENTRY
 var moving: Texture2D = CLASSIC_MOVING
 var exit_texture: Texture2D = CLASSIC_EXIT
@@ -101,8 +102,28 @@ func _rect(board: Control, cell: Vector2i, outlet: bool, idle: bool) -> Rect2:
 	return Rect2(center - Vector2.ONE * span / 2, Vector2.ONE * span)
 
 
-func draw_entry(board: Control, cell: Vector2i, idle := false) -> void:
+# Keep the gold fastening on the projected face, even edge-on during a fold.
+func carried_face(board: Control, owner: int) -> Texture2D:
+	if not sky:
+		return face(moving)
+	if not carried_faces.has(owner):
+		var img := face(moving).get_image()
+		for i in 6:
+			var x := img.get_width()-6+i
+			img.fill_rect(Rect2i(x,i,6-i,1),board.PALE[owner])
+			img.set_pixel(x,i,board.PAPER[owner])
+		img.fill_rect(Rect2i(img.get_width()-4,1,3,3),Color("a76831"))
+		img.fill_rect(Rect2i(img.get_width()-3,1,2,2),Color("ffdb76"))
+		carried_faces[owner] = ImageTexture.create_from_image(img)
+	return carried_faces[owner]
+
+
+func draw_entry(board: Control, cell: Vector2i, idle := false, contraction := 0.0) -> void:
 	var rect := _rect(board, cell, false, idle)
+	if sky and board.state.portal_owner != Rules.FIXED_PORTAL:
+		if board.animation.has("entry_from") and board.animation_time >= board.animation_landing:
+			contraction = 1.0-smoothstep(board.animation_landing,1.0,board.animation_time)
+		rect = rect.grow(-roundf(rect.size.x*0.18*contraction))
 	board.draw_texture_rect(_entry(board), rect, false)
 	if sky:
 		var u := maxf(1, roundf(rect.size.x/16))
@@ -115,6 +136,8 @@ func draw_entry(board: Control, cell: Vector2i, idle := false) -> void:
 				board.draw_rect(Rect2(start, Vector2(4-i,1)*u), board.PALE[owner])
 				board.draw_rect(Rect2(start, Vector2.ONE*u),board.PAPER[owner])
 				board.draw_rect(Rect2(start+Vector2.UP*u, Vector2.ONE*u),Color("#fff6d4"))
+			board.draw_rect(Rect2(corner-Vector2(3,0)*u,Vector2.ONE*2*u),Color("a76831"))
+			board.draw_rect(Rect2(corner-Vector2(2,0)*u,Vector2.ONE*u),Color("ffdb76"))
 	if idle:
 		_flow(board, rect, false)
 

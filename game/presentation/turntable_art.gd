@@ -117,7 +117,7 @@ func draw_moving() -> void:
 	board.draw_set_transform_matrix(m)
 	board._draw_papers(turn.cargo)
 	if turn.carries:
-		board.portal.draw_entry(board, turn.landed.entry)
+		board.portal.draw_entry(board, turn.landed.entry, false, rise())
 	if not sky and lift > 0.2:
 		var rect: Rect2 = board._cell_rect(turn.contact)
 		var corner := Vector2(signf(turn.inward.x), signf(turn.inward.y))
@@ -150,11 +150,25 @@ func foreground(stacks: Dictionary) -> void:
 			board.cues.outline(board, cue.cargo, Color("#b6f6ff"))
 	if sky:
 		var src: Vector2 = board._center(button)
-		if stacks.has(button):
+		# The wheel already took its turn. A passenger arriving by wind
+		# depresses the cloud without a second pulse or a second wind line.
+		var occupied: bool = stacks.has(button)
+		var press := smoothstep(0.0,0.18,t) if active else 1.0
+		if board.push != null and board.push.button_travel > 0:
+			var remaining: float = board.push.button_travel - board.push.flow.travel
+			occupied = remaining < 0.5
+			press = 1.0-smoothstep(0.0,0.5,remaining)
+		if occupied:
 			origin_at(src)
-			var press := smoothstep(0.0,0.18,t) if active else 1.0
 			cloud(Vector2(0,press),1.03-0.26*press)
-			windmark(Vector2.ZERO)
+			windmark(Vector2.ZERO,not active or t > 0.4)
+			reset_xf()
+		if not cue.is_empty() or (active and t < 0.4):
+			origin_at(src)
+			var radius := 12.0 if not active else 11.0 + 4.0*t/0.4
+			for i in 16:
+				var point: Vector2 = polar(TAU*i/16,radius)
+				px(point.x,point.y,2,2,"f5c96a" if i%2==0 else "fff5c5")
 			reset_xf()
 		var releasing: bool = board.state.stacks.has(button) and not cue.is_empty() and board.preview.valid
 		if stacks.has(button) or releasing:
@@ -360,12 +374,12 @@ func cloud(p,s):
 		px(p.x-6*s,y,round(13*s),maxi(1,roundi((4-i)*s)),col)
 
 
-func windmark(p):
+func windmark(p,quiet := false):
 	for j in 2:
 		var q=p+Vector2(j*2-1,j*3-2)
 		px(q.x-4,q.y+1,6,2,"935834")
-		px(q.x-4,q.y,6,1,"f3ad49")
-		px(q.x+2,q.y-2,2,3,"ce8e4d")
+		px(q.x-4,q.y,6,1,"bca2ab" if quiet else "f3ad49")
+		px(q.x+2,q.y-2,2,3,"936f87" if quiet else "ce8e4d")
 		px(q.x+1,q.y-2,2,1,"ffdb8e")
 
 

@@ -48,8 +48,28 @@ func check_trigger_cells() -> void:
 	assert(cue.trigger_cells(state,transfer).is_empty())
 
 
+func check_stops() -> void:
+	const Blower = preload("res://board/mechanisms/blower.gd")
+	# A paper can be stopped by the leading edge of a different piece.
+	var at := Vector2i(0, 1)
+	var front := Vector2i(1, 1)
+	var board_state := {"size":Vector2i(2,2),"stacks":{at:[0],front:[1]}}
+	var push := Blower.preview(board_state,at,Vector2i.RIGHT,3,0)
+	for g in push.groups:
+		assert(g.distance == 0 and g.contact.kind == "edge" and g.contact.edge == Vector4i(2,1,2,2))
+	board_state.size.x = 3
+	board_state.holes = {Vector2i(2,1):true}
+	push = Blower.preview(board_state,at,Vector2i.RIGHT,3,0)
+	assert(push.groups[0].contact.kind == "hole")
+	board_state.holes.clear()
+	board_state.cutter = Vector2i(2,1)
+	push = Blower.preview(board_state,at,Vector2i.RIGHT,3,0)
+	assert(push.groups[0].contact.kind == "cutter")
+
+
 func run() -> void:
 	check_trigger_cells()
+	check_stops()
 	root.size = Vector2i(430,820)
 	root.add_child(board)
 	board.size = Vector2(398,560)
@@ -94,6 +114,14 @@ func run() -> void:
 	for i in levels.size():
 		var level: Dictionary = levels[i]
 		var session := Session.new(level)
+		if i == 16:
+			var halt := session.preview(0,Vector2i(1,1),Vector2i.DOWN)
+			assert(halt.valid and halt.wave.distance == 0)
+			assert(halt.wave.groups[0].contact.edge == Vector4i(4,3,4,4))
+		if i == 19 or level.id == "ocean_challenge_01":
+			var bad := session.preview(0,Vector2i(1,1),Vector2i.RIGHT) if i == 19 else session.preview(2,Vector2i(1,4),Vector2i.LEFT)
+			assert(not bad.valid and bad.exit_obstacle == "backflow" and bad.has("turn") == (i == 19))
+			assert(bad.wave.moves.any(func(m):return m.final == bad.blocked_cell))
 		board.state = session.state
 		board.goals = session.goals
 		board.apply_art(level.art)
@@ -114,6 +142,13 @@ func run() -> void:
 				return
 			var fold := session.preview(h.paper,h.cell,h.direction)
 			assert(fold.valid)
+			if fold.has("wave") and i in [18,19,24]:
+				assert(fold.wave.lane.front()!=session.state.wave.cell)
+				assert(fold.wave.groups[0].anchor==fold.wave.lane.front())
+			if level.id=="sky_challenge_01" and session.history.size()==6:
+				var button: Vector2i = session.state.turntable.button
+				assert(session.state.stacks[button]==[2] and not fold.landed.stacks.has(button))
+				assert(fold.state.stacks[button]==[1] and fold.steps.map(func(s): return s.kind)==["fold","turn","wave"])
 			assert(cue.piece(session.state,h.cell,h.paper).has(h.cell))
 			board.selected = h.cell
 			board.paper = h.paper

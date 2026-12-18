@@ -132,7 +132,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	# Freeze ambient loops during a drag; preserve actual motion and feedback.
 	var dragging := not preview.is_empty()
-	if not dragging and wave_motion and state.has("wave") and push==null and is_visible_in_tree() and not state.stacks.has(state.wave.cell):
+	if (not dragging or preview.has("wave")) and wave_motion and state.has("wave") and push==null and is_visible_in_tree() and not state.stacks.has(state.wave.cell):
 		var old_tick := floori(wave_clock*12)
 		wave_clock += delta
 		if old_tick != floori(wave_clock*12):
@@ -226,7 +226,10 @@ func _draw() -> void:
 	_draw_goal_fills(stacks)
 	if state.has("wave"):
 		var hit: Vector2i = state.wave.cell
-		preload("wave_art.gd").draw(self, wave_clock if wave_motion else 0.0, not _goal_ids(hit).is_empty())
+		const WaveArt = preload("wave_art.gd")
+		if wave_motion and preview.is_empty() and animation.is_empty() and not rotor.active and push == null and not state.stacks.has(hit):
+			WaveArt.idle(self, wave_clock)
+		WaveArt.draw(self, wave_clock if wave_motion else 0.0, not _goal_ids(hit).is_empty())
 	var visible := layers.sheets(self, stacks, entry, lifting)
 	stacks = visible.stacks
 	entry = visible.entry
@@ -699,6 +702,8 @@ func _draw_preview() -> void:
 		else:
 			draw_texture_rect(GHOST_TEX[paper], _cell_rect(move.to, 0.0), false)
 	if not preview.valid:
+		if preview.get("exit_obstacle") == "backflow":
+			preload("wave_art.gd").conflict(self,preview)
 		return
 	if preview.has("wave"):
 		preload("wave_art.gd").forecast(self,preview.wave)

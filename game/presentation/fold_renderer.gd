@@ -208,8 +208,9 @@ static func draw(board: Control, fold: Dictionary, angle: float, buried: Diction
 		_append_pieces(pieces, {"rect": rect, "source": source, "face": face, "landing": landing,
 			"occluder": occluder, "decal": false}, axis, turn, surface)
 		if fold.get("entry_from", Rules.NONE) == source:
-			var margin: float = tile * (1.0 - board.portal.entry_ratio) * 0.5
-			_append_pieces(pieces, {"rect": rect.grow(-margin), "face": board.portal.face(board.portal.moving),
+			var shrink := 0.36*smoothstep(0.0,0.65,angle) if board.portal.sky else 0.0
+			var margin: float = tile * (1.0 - board.portal.entry_ratio*(1.0-shrink)) * 0.5
+			_append_pieces(pieces, {"rect": rect.grow(-margin), "face": board.portal.carried_face(board,fold.paper),
 				"landing": null, "occluder": occluder, "decal": true},
 				axis, turn, surface)
 	pieces.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

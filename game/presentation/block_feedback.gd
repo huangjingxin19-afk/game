@@ -46,7 +46,7 @@ static func _describe(fold: Dictionary) -> String:
 		"wave_occupied": return "纸片会在受阻的位置停下。"
 		"turn_blocked":
 			match fold.get("exit_obstacle",""):
-				"backflow": return "海浪会把纸推回漩涡，那里不能停留。"
+				"backflow": return "海浪会把纸推入漩涡，那里不能停留。" if not fold.has("turn") else "海浪会把纸推回漩涡，那里不能停留。"
 				"outside": return "纸张会被甩出棋盘。"
 				"wall": return "礁石挡住了甩出的路线。"
 				"paper": return "甩出的路上有同色纸片。"
@@ -54,7 +54,7 @@ static func _describe(fold: Dictionary) -> String:
 			if fold.has("impact_edge"):
 				return "这段墙挡住了旋转。"
 			if fold.has("overhang"):
-				return "这部分纸还在风车外。"
+				return "还有纸角在外面，先把整片纸收进纸轮。"
 			return "纸张转到这里会受阻。"
 		"out_of_bounds": return "纸张会从这里翻出棋盘。"
 		"hole": return "纸张不能落在空洞上，也不能跨过空洞。"
@@ -73,7 +73,8 @@ func draw(board) -> void:
 	var light := Color(LIGHT, alpha)
 	if hit.has("overhang"):
 		for cell: Vector2i in hit.overhang:
-			_mark(board,ink,light,shake,cell)
+			board.draw_rect(board._cell_rect(cell,3),Color(CORAL,0.16*alpha))
+			_mark(board,ink,light,0.0,cell)
 	else:
 		_mark(board,ink,light,shake,hit.get("blocked_cell",Rules.NONE))
 

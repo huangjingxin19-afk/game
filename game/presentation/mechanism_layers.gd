@@ -42,3 +42,12 @@ func obstacles(board: Control) -> void:
 			wall_art.draw(board, board.scissors.blocked_edge, board.scissors.elapsed)
 		else:
 			wall_art.draw(board, board.wall_edge, board.wall_time)
+	if board.push != null:
+		for edge in board.push.contacts:
+			var age: float = board.push.flow.elapsed - board.push.contacts[edge]
+			if age >= 0 and age < 0.52:
+				preload("wave_art.gd").stop_mark(board,edge,1.0-smoothstep(0.15,0.52,age))
+	elif board.preview.get("valid",false) and board.preview.has("wave"):
+		for group in board.preview.wave.groups:
+			if group.has("contact"):
+				preload("wave_art.gd").stop_mark(board,group.contact.edge,1.0)

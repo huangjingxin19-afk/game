@@ -49,6 +49,9 @@ static func rim(board: Control, rotor) -> void:
 	var corners := [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]
 	var cloud := Color(CLOUD,1.0 if lit else 0.90)
 	var shade := Color(SHADE,0.88 if lit else 0.64)
+	if board.preview.has("overhang"):
+		cloud = Color("fff3c6")
+		shade = Color("886c96")
 	var u := maxf(1,roundf(tile/28.0))
 	for i in 4:
 		var start: Vector2 = (rotor.c+corners[i]*half).round()

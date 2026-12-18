@@ -34,6 +34,8 @@ static func _tick(state: Dictionary, groups: Array, d: Vector2i, tick: int) -> v
 	var occupied := {}
 	var active := {}
 	var blocked := {}
+	# Carry the original contact through a stopped chain for presentation only.
+	var contacts := {}
 	var ahead := {}
 	for i in groups.size():
 		var g: Dictionary = groups[i]
@@ -52,6 +54,11 @@ static func _tick(state: Dictionary, groups: Array, d: Vector2i, tick: int) -> v
 			var dest := pos + d * (int(g.distance)+1)
 			if not Shape.can_land(state,dest) or dest == state.get("cutter",Vector2i(-1,-1)):
 				blocked[i] = Vector4i.ZERO
+				if not contacts.has(i):
+					var kind := "edge" if not Shape.inside(state,dest) else "hole"
+					if dest == state.get("cutter",Vector2i(-1,-1)) and Shape.inside(state,dest):
+						kind = "cutter"
+					contacts[i] = {"kind":kind,"edge":Walls.between(dest-d,dest)}
 			moves.append({"from":pos,"to":dest})
 			for j in occupied.get(dest,[]):
 				if j!=i:
@@ -59,6 +66,7 @@ static func _tick(state: Dictionary, groups: Array, d: Vector2i, tick: int) -> v
 		var edge := Walls.first_hit(state,g.paper,moves)
 		if edge!=Vector4i.ZERO:
 			blocked[i] = edge
+			contacts[i] = {"kind":"wall","edge":edge}
 	# Back-propagate stops first. A pinned sheet cannot shove a neighbour.
 	var changed := true
 	while changed:
@@ -69,6 +77,7 @@ static func _tick(state: Dictionary, groups: Array, d: Vector2i, tick: int) -> v
 			for j in ahead[i]:
 				if blocked.has(j):
 					blocked[i] = blocked[j]
+					contacts[i] = contacts[j]
 					changed = true
 					break
 	var queue := active.keys()
@@ -78,6 +87,7 @@ static func _tick(state: Dictionary, groups: Array, d: Vector2i, tick: int) -> v
 		cursor += 1
 		if blocked.has(i):
 			groups[i].blocked_edge = blocked[i]
+			groups[i].contact = contacts[i]
 			continue
 		if groups[i].start < 0:
 			groups[i].start = tick
@@ -91,6 +101,16 @@ static func _tick(state: Dictionary, groups: Array, d: Vector2i, tick: int) -> v
 static func inspect_push(state: Dictionary, hit: Vector2i, d: Vector2i, grade: int) -> Dictionary:
 	if d not in [Vector2i.RIGHT,Vector2i.LEFT,Vector2i.UP,Vector2i.DOWN] or grade not in range(1,4):
 		return {}
+	var lane := channel(state,hit,d)
+	var groups := _pieces(state,lane)
+	for tick in grade:
+		_tick(state,groups,d,tick)
+	return _plan(state,hit,d,lane,groups)
+
+
+static func channel(state: Dictionary, hit: Vector2i, d: Vector2i) -> Array:
+	if d == Vector2i.ZERO:
+		return []
 	var first := hit
 	while Shape.can_cross(state,first-d):
 		first -= d
@@ -102,9 +122,10 @@ static func inspect_push(state: Dictionary, hit: Vector2i, d: Vector2i, grade: i
 		if walls.has(Walls.between(at,at+d)):
 			break
 		at += d
-	var groups := _pieces(state,lane)
-	for tick in grade:
-		_tick(state,groups,d,tick)
+	return lane
+
+
+static func _plan(state: Dictionary, hit: Vector2i, d: Vector2i, lane: Array, groups: Array) -> Dictionary:
 	var stationary: Dictionary = state.stacks.duplicate(true)
 	var affected := []
 	var moves := []

@@ -12,6 +12,9 @@ var flow: Flow
 var distance := 0
 var blocked_edge := Vector4i.ZERO
 var impact_time := -1.0
+var contacts := {}
+var stops := {}
+var button_travel := -1.0
 var cue := Cue.new()
 var cells := {}
 var stationary := {}
@@ -78,7 +81,35 @@ func prepare_plan(state: Dictionary, theme: String, hit: Vector2i, direction: Ve
 			else:
 				flow.right += Flow.UNIT
 			next += tangent * int(sign_x)
+	# Sample the actual easing once per stopping distance. The tutorial also
+	# seeks this flow directly, so feedback must not depend on frame count.
+	contacts.clear()
+	stops.clear()
+	button_travel = -1.0
+	for g in groups:
+		var finish := maxi(0,g.start) + int(g.distance)
+		if g.has("contact"):
+			if not stops.has(finish):
+				var low := flow.contact()
+				var high := flow.duration()
+				for i in 12:
+					var mid := (low+high)*0.5
+					flow.sample_time(mid)
+					if flow.travel < finish:
+						low = mid
+					else:
+						high = mid
+				stops[finish] = high
+			var edge: Vector4i = g.contact.edge
+			contacts[edge] = minf(contacts.get(edge,INF),stops[finish])
 	flow.sample_time(-1)
+	if state.has("turntable") and state.turntable.button.x >= 0:
+		for move in plan.moves:
+			if move.final == state.turntable.button:
+				for g in groups:
+					if g.paper == move.paper and g.cells.has(move.from):
+						button_travel = maxi(0,g.start)+g.distance
+						break
 
 
 func advance(delta: float) -> bool:
@@ -134,9 +165,13 @@ func draw(board) -> void:
 	frame = Transform2D(Vector2(axis.y, -axis.x) * scale, axis * scale, origin)
 	inverse = frame.affine_inverse()
 	# Room between the rim and the surrounding HUD, in the effect's local grid.
-	var edge := origin - axis * tile * flow.gap
+	# Match the board entry to the preview, even when the first affected
+	# paper is behind the trigger or several cells downstream.
+	var edge: Vector2 = board._center(lane.front()) - axis * tile * 0.5
 	var available := edge.dot(axis) - minf(0.0, Vector2(board.size).dot(axis))
 	flow.margin = clampf((available-6)/scale, 12, 44 if flow is Tide else 100)
+	if Rect2i(Vector2i.ZERO,source.size).has_point(lane.front()-Vector2i(axis)):
+		flow.margin = 1.0
 	if flow.elapsed < 0:
 		board._draw_papers(source.stacks)
 	else:
@@ -145,6 +180,10 @@ func draw(board) -> void:
 		for g in groups:
 			var travel := clampf(flow.travel-maxi(0,g.start),0,g.distance)
 			var offset := axis*roundf(travel*tile)
+			if g.has("contact"):
+				var age: float = flow.elapsed - stops[maxi(0,g.start)+g.distance]
+				if age > 0 and age < 0.32:
+					offset -= axis * roundf(minf(4,tile*0.055)*sin(PI*age/0.32))
 			var anchor: Vector2 = board._center(g.anchor)
 			var strength := 1.0 if g.direct else smoothstep(g.start-0.15,g.start+0.15,flow.travel)
 			if g.distance==0:
