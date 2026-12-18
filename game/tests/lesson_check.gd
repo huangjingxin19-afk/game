@@ -59,11 +59,8 @@ func run() -> void:
 	expect(game.modal=="" and game.coach.lesson==2,"start with color coach only")
 	await fold(Vector2i(1,0),Vector2i.DOWN)
 	await fold(Vector2i(4,1),Vector2i.LEFT)
-	expect(manager.read_ids.has("overlap") and game.board.tutorial_cell!=Rules.NONE,"overlap notice")
-	await snap("overlap")
-	await fold(Vector2i(1,1),Vector2i.RIGHT)
-	await create_timer(2.1).timeout
-	expect(game.modal=="tutorial" and manager.card.demo.player.guide.id=="layers","buried orange lesson")
+	expect(game.modal=="tutorial" and manager.card.demo.player.guide.id=="layers","first overlap teaches layers immediately")
+	expect(not game.pixel_nodes.toast.visible and "重叠" in manager.card.note.text,"one combined lesson")
 	if game.modal=="tutorial":
 		manager.card.demo.player.seek(manager.card.demo,1.4)
 		await snap("layers")
@@ -71,7 +68,9 @@ func run() -> void:
 		expect(game.board.help_cell==Rules.NONE and game.board.help_direction==Vector2i.ZERO,"teach layer control without revealing solution")
 		await snap("switch")
 	expect(game.store.load_progress().read_guides.has("layers"),"save acknowledgement")
-	expect(game.session.history.size()==3 and game.modal=="","resume after three folds")
+	expect(game.session.history.size()==2 and game.modal=="","resume at first overlap")
+	await fold(Vector2i(1,1),Vector2i.RIGHT)
+	expect(game.session.history.size()==3 and game.modal=="","no duplicate when next fold is buried")
 	var tap := point(Vector2i(2,1))
 	game._touch(1,tap,true,false)
 	game._touch(1,tap,false,false)
@@ -95,14 +94,18 @@ func run() -> void:
 	game._open_level(6)
 	expect(game.modal=="","no duplicate lesson in 7")
 	manager.read_ids.erase("layers")
-	manager.read_ids.erase("overlap")
+	manager.read_ids["overlap"] = true # Old saves may have seen just the toast.
 	game._open_level(2)
 	await process_frame
 	await process_frame
 	await fold(Vector2i(1,0),Vector2i.DOWN)
 	await fold(Vector2i(1,1),Vector2i.RIGHT)
-	await create_timer(2.1).timeout
-	expect(game.modal=="" and not manager.read_ids.has("layers"),"visible next fold stays uninterrupted")
+	expect(game.modal=="tutorial" and manager.card.demo.player.guide.id=="layers","teach even when the next fold is visible")
+	manager.close()
+	game._undo()
+	await fold(Vector2i(1,1),Vector2i.RIGHT)
+	expect(game.modal=="" and manager.read_ids.has("layers"),"undo and repeat overlap stays quiet")
+	manager.read_ids.erase("layers")
 	game._open_level(3)
 	manager.close()
 	await process_frame

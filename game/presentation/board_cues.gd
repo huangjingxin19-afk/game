@@ -247,14 +247,14 @@ func foreground(board: Control, stacks: Dictionary) -> void:
 			var id: int = matched[cell]
 			var ink: Color = board.PAPER[id] if id >= 0 else Color("b67b37")
 			goal_frame(board, board._marker_rect(cell).grow(-2), ink, strength)
-	if preparing == "turn":
+	if preparing == "turn" and not board.rotor.eject:
 		var device: Dictionary = board.state.turntable
 		if device.button != NONE:
 			goal_frame(board, board._marker_rect(device.button), Color("947ead"), 0.9)
-		# Two tangential chevrons mark the actual spin, including reverse vortices.
+		# Ejecting pools already have permanent current arrows.
 		var u := maxf(1, roundf(board.tile()/26))
 		for side in [-1, 1]:
-			var center: Vector2 = board.rotor.c + Vector2.UP * side * board.tile() * (0.78 if board.rotor.eject else 1.16)
+			var center: Vector2 = board.rotor.c + Vector2.UP * side * board.tile() * 1.16
 			for border in [1, 0]:
 				var ink := Color("515577" if board.rotor.sky else "366576") if border else Color("fff5ce")
 				for i in range(-3, 4):

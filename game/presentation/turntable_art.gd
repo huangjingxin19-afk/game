@@ -319,6 +319,37 @@ func _pool() -> void:
 	px(-30,0,60,1,"366d7d38")
 	px(0,-30,1,60,"366d7d38")
 	reset_xf()
+	if not active and board.animation.is_empty() and board.push == null:
+		_current_arrows()
+
+
+# Mirror the upper arc for reverse currents. The lower arc is its half-turn.
+# Draw below the paper so the straight launch preview stays readable.
+func _current_arrows() -> void:
+	var u := maxf(1,roundf(board.tile()/28.0))
+	var radius := roundf(board.tile()*0.76)
+	var fill := Color("e5fffa" if cue.is_empty() else "ffe59c")
+	for side: int in [-1,1]:
+		if not cue.is_empty() and cue.shift.y*side < 0:
+			continue
+		var center := (c+Vector2.UP*radius*side).round()
+		for border in [1,0]:
+			var ink := Color("235469") if border else fill
+			for span: Vector3i in CURRENT_ARROW:
+				var x := span.x if sign_dir*side>0 else -span.x-span.z
+				var y := span.y if side>0 else -span.y-1
+				var box := Rect2(center+Vector2(x,y)*u,Vector2(span.z,1)*u)
+				board.draw_rect(box.grow(border),ink)
+
+
+# Horizontal runs in the top clockwise arrow, in local pixel units.
+const CURRENT_ARROW := [
+	Vector3i(4,-5,1), Vector3i(4,-4,2), Vector3i(4,-3,3),
+	Vector3i(-3,-2,11), Vector3i(-5,-1,14), Vector3i(-7,0,6),
+	Vector3i(2,0,8), Vector3i(-8,1,4), Vector3i(3,1,6),
+	Vector3i(-9,2,3), Vector3i(3,2,5), Vector3i(-10,3,2),
+	Vector3i(3,3,3), Vector3i(3,4,1)
+]
 
 
 func vortex():

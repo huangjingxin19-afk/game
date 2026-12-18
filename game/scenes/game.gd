@@ -363,7 +363,7 @@ func _resume_game(confirm := false, chapter_unlock := false, fresh := false) -> 
 			if challenges.current.is_empty() and id == "ocean_005" and session.history.is_empty() \
 					and not tutorials.read_ids.has("vortex_ccw"):
 				tutorials.read_ids["vortex_ccw"] = true
-				_notify_player("这里的漩涡逆时针转。拖动看箭头。", 3.2)
+				_notify_player("这里逆时针转，沿弧形箭头看水流。", 3.2)
 				_persist()
 
 
@@ -988,38 +988,17 @@ func _play_fold(result: Dictionary) -> void:
 func _check_lessons() -> void:
 	if not challenges.current.is_empty():
 		return
-	var state := session.state
 	if session.history.is_empty() or tutorials.read_ids.has("layers"):
 		return
-	var overlap := Rules.NONE
-	for cell in state.stacks:
-		if state.stacks[cell].size() > 1:
-			overlap = cell
-			break
-	if overlap == Rules.NONE:
+	# Teach when the player can use the gesture, regardless of the hint route.
+	if not session.state.stacks.values().any(func(stack): return stack.size() > 1):
 		return
-	var hint := hint_table.suggest(level_index,state,session.history)
-	var buried := Lessons.hidden_start(state,hint)
-	if not tutorials.read_ids.has("overlap"):
-		tutorials.read_ids.overlap = true
-		_persist()
-		board.tutorial_cell = overlap
-		board.tutorial_direction = Vector2i.ZERO
-		board.queue_redraw()
-		_notify_player("两种颜色的纸可以叠在一起。")
-		var token := toast_generation
-		var current := session
-		var revision := session.revision
-		await get_tree().create_timer(1.8).timeout
-		if current != session or session.revision != revision or token != toast_generation:
-			return
-		board.tutorial_cell = Rules.NONE
-		board.queue_redraw()
-	if buried and selection != hint.paper and not gesture.active and not animating \
-			and modal == "" and game_page.visible and hint_result.is_empty():
-		pixel_nodes.toast.hide()
-		_present_lessons(tutorials.prepare_ids(["layers"]), false)
-		tutorials.card.continue_button.text = "继续折纸"
+	var players := tutorials.prepare_ids(["layers"])
+	if players.is_empty():
+		return
+	pixel_nodes.toast.hide()
+	_present_lessons(players, false)
+	tutorials.card.continue_button.text = "继续折纸"
 
 
 func _frame(fraction: float) -> void:

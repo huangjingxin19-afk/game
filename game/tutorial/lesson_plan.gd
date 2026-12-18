@@ -28,10 +28,3 @@ const ADVANCED := {
 static func review_ids(level: Dictionary) -> Array:
 	var ids: Array = level.get("tutorial_ids", [])
 	return REVIEW.get(level.id, []) if ids.is_empty() else ids
-
-
-static func hidden_start(state: Dictionary, hint: Dictionary) -> bool:
-	if not hint.has("cell"):
-		return false
-	var stack: Array = state.stacks[hint.cell]
-	return stack.size() > 1 and stack.back() != hint.paper
