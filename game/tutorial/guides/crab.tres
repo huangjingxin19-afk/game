@@ -1,32 +1,60 @@
 [gd_resource type="Resource" format=3]
 
-[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="1"]
-[ext_resource type="Script" path="res://levels/level_data.gd" id="2"]
-[ext_resource type="Script" path="res://tutorial/crab_step.gd" id="3"]
-[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="4"]
+[ext_resource type="Script" path="res://levels/level_data.gd" id="base"]
+[ext_resource type="Script" path="res://levels/sheet.gd" id="sheet"]
+[ext_resource type="Script" path="res://levels/devices/device.gd" id="device"]
+[ext_resource type="Script" path="res://tutorial/tutorial_data.gd" id="data"]
+[ext_resource type="Script" path="res://levels/devices/scissors.gd" id="scissors"]
+[ext_resource type="Script" path="res://levels/devices/wall.gd" id="wall"]
+[ext_resource type="Script" path="res://tutorial/crab_step.gd" id="crab_step"]
+[ext_resource type="Texture2D" path="res://ui_pixel/assets/mascots/cyan_idle.png" id="icon"]
+
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("sheet")
+id = &"p0"
+color = 0
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2)])
+required = true
+target = Array[Vector2i]([Vector2i(1, 2)])
+
+[sub_resource type="Resource" id="scissors"]
+script = ExtResource("scissors")
+new_crossing_only = true
+id = &"scissors"
+start = Vector2i(2, 3)
+direction = Vector2i(1, 0)
+
+[sub_resource type="Resource" id="wall"]
+script = ExtResource("wall")
+id = &"wall"
+start = Vector2i(4, 3)
+end = Vector2i(4, 4)
 
 [sub_resource type="Resource" id="example"]
-script = ExtResource("2")
+script = ExtResource("base")
 id = "crab_demo"
-board_size = Vector2i(6, 4)
-cyan = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)])
-scissors_start = Vector2i(2, 2)
-scissors_direction = Vector2i(1, 0)
+board_size = Vector2i(5, 4)
+holes = Array[Vector2i]([])
+sheets = Array[ExtResource("sheet")]([SubResource("p0")])
+devices = Array[ExtResource("device")]([SubResource("scissors"), SubResource("wall")])
+bake_hints = false
 
-[sub_resource type="Resource" id="step"]
-script = ExtResource("3")
-start = Vector2i(0, 1)
-direction = Vector2i(1, 0)
-prompt = "向右拖，先别松手"
-result_note = "左边还连着，右边可分开折"
+[sub_resource type="Resource" id="step0"]
+script = ExtResource("crab_step")
+paper = 0
+start = Vector2i(1, 1)
+direction = Vector2i(0, 1)
+prompt = "向下折，看看红线在哪里停"
+result_note = "礁石挡住了螃蟹，左边还连着"
 hold = 5.4
 
 [resource]
-script = ExtResource("1")
+script = ExtResource("data")
 id = "crab"
 title = "螃蟹剪"
-icon = ExtResource("4")
-note = "橙色虚线是感应范围，气泡处不感应。拖动时看红色实线，松手只剪红线标出的部分。"
-initial_prompt = "从双箭头开始看橙色虚线"
+icon = ExtResource("icon")
+note = "只有纸新跨过橙色虚线才会触发。拖动时，红线标出实际剪口。"
+initial_prompt = "把纸折过虚线"
 example = SubResource("example")
-steps = Array[ExtResource("3")]([SubResource("step")])
+steps = [SubResource("step0")]

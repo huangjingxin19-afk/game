@@ -3,7 +3,7 @@ extends "res://tutorial/tutorial_step.gd"
 # Rebuild the disposable animation on seek so replay and looping never alter the example.
 func render(board, clip: Dictionary, time: float) -> void:
 	board.scissors.park(clip.before)
-	board.scissors.idle_time = time
+	board.scissors.idle_time = minf(time,clip.landing) + clampf(time-HELD,0,RELEASE-HELD)
 	var note := ""
 	if time >= RELEASE and time < clip.landing:
 		note = "松手后，螃蟹开始剪纸"
@@ -14,7 +14,7 @@ func render(board, clip: Dictionary, time: float) -> void:
 		if board.scissors.active:
 			note = "沿红线剪开纸张"
 	board.render_fold(self,clip,time,note)
-	if time >= HELD and time < RELEASE:
+	if time >= HELD and time < clip.landing and clip.fold.get("cut_count",0)>0:
 		board.scissors.anticipation = 1.0
 	if board.scissors.active:
 		board.state = board.scissors.shown_state

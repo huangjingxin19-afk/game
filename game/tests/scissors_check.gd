@@ -96,20 +96,31 @@ func save_roundtrip(session: Session, level: Dictionary) -> void:
 
 
 func _branch_checks() -> void:
-	var level: Dictionary = preload("res://levels/catalog.gd").all()[18]
+	var ocean: Dictionary = preload("res://levels/catalog.gd").all()[18]
+	var purple := Session.new(ocean).preview(2, Vector2i(5,0), Vector2i.RIGHT)
+	expect(purple.valid and purple.cut_count==0,"19 purple folds without triggering the crab")
+	# A down-fold creates three new crossings and leaves the leftmost bond intact.
+	var cells := [Vector2i(1,2)]
+	for x in range(1,5):
+		cells.append(Vector2i(x,0))
+		cells.append(Vector2i(x,1))
+	var start := Links.configure(Rules.new_state(Vector2i(7,5),cells,[]),Vector2i(2,3),Vector2i.RIGHT)
+	start.scissors.new_crossing_only = true
+	var level := {"state":start,"goals":[[Vector2i(0,0)],[]],"id":"branch_fixture","layout_revision":1,"bake_hints":false}
 	var session := Session.new(level)
-	expect(session.commit(session.preview(2, Vector2i(4,0), Vector2i.RIGHT)), "19 cut after purple fold")
+	var launch := session.preview(0,Vector2i(1,1),Vector2i.DOWN)
+	expect(launch.valid and launch.cut_count==3 and session.commit(launch),"new crossing opens both wings")
 	var slit := session.state
 	var top := Vector2i(4,2)
 	var bottom := Vector2i(4,3)
 	for tip: Vector2i in [top,bottom]:
 		var fold := session.preview(0,tip,Vector2i.LEFT)
-		expect(fold.valid and fold.moves.size()==1 and fold.moves[0].from==tip, "19 fold only grabbed tip")
+		expect(fold.valid and fold.moves.size()==1 and fold.moves[0].from==tip, "fold only grabbed tip")
 		var pair := session.preview(0,tip+Vector2i.LEFT,Vector2i.LEFT)
 		expect(pair.valid and pair.moves.size()==2 and pair.moves.all(func(m):return m.from.y==tip.y),
-			"19 fold two cells of one branch")
+			"fold two cells of one branch")
 	var root_fold := session.preview(0,Vector2i(1,2),Vector2i.RIGHT)
-	expect(root_fold.valid and root_fold.moves.size()==2, "19 intact root moves together")
+	expect(root_fold.valid and root_fold.moves.size()==2, "intact root moves together")
 	var middle := slit.duplicate(true)
 	middle.links[0][Links.edge(top,bottom)] = true
 	expect(Rules.resolve_fold(middle,0,top,Vector2i.LEFT).moves.size()==2, "internal slit joins at far end")

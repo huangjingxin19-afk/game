@@ -10,25 +10,12 @@ static func draw(board: Control, start: Vector2, axis: Vector2, length: int, mot
 	var span := roundf(tile*length)
 	var scale := clampf(roundf(tile/27.0),1.0,2.0)
 	var phase := fmod(float(motion.idle_time),PERIOD)/PERIOD
-	var ready: bool = motion.anticipation > 0.0
 	var width := scale+1
-	var ink := INK.lerp(Color("ffad53"),motion.anticipation*0.40)
+	var ink := INK.lerp(Color("ffad53"),motion.anticipation*0.65)
 	board.draw_set_transform(start.round(),axis.angle())
-	# Only bubbles occupy the approach gap; the solid chevrons begin at the sensor.
-	var gap: float = (Vector2(board.state.scissors.start)-motion.position).dot(axis)*tile
-	var room := gap - 13.0*scale - 7.0
-	if room > 8 and not ready:
-		for j in 3:
-			var u := fmod(phase+j*0.18,1.0)
-			var opacity := smoothstep(0,0.15,u)*(1.0-smoothstep(0.80,1.0,u))
-			var p := Vector2(-7-room*(1-u),sin(TAU*u+j)*3).round()
-			var r := 3 if j==1 else 2
-			var bubble := Rect2(p-Vector2.ONE*r,Vector2.ONE*(2*r+1))
-			var tint := Color("49899b",opacity*0.80)
-			board.draw_rect(bubble.grow_individual(-1,0,-1,0),tint)
-			board.draw_rect(bubble.grow_individual(0,-1,0,-1),tint)
-			board.draw_rect(bubble.grow(-1),Color("bce6e4",opacity))
-			board.draw_rect(Rect2(bubble.position+Vector2.ONE,Vector2(2,2)),Color(CREAM,opacity))
+	if not ((board.preview.get("valid",false) and board.preview.get("cut_count",0)>0) or board.cues.preparing=="scissors"):
+		for i in length:
+			bubble(board,Vector2((i+0.5)*tile,0),Vector2.RIGHT,i,false)
 	var left := 8*scale
 	var right := span-3*scale
 	var count := maxi(1,roundi((right-left)/(scale*7.0)))
@@ -67,3 +54,22 @@ static func _on_cut(state: Dictionary, step: int) -> bool:
 	var other: Array = state.stacks.get(Vector2i(bond.z,bond.w),[])
 	return not top.is_empty() and not other.is_empty() and top.back()==other.back() \
 		and state.cut_edges.get(top.back(),{}).has(bond)
+
+# Idle bubbles mark only the unblocked sensor. The forecast uses actual bites.
+static func bubble(board: Control, center: Vector2, axis: Vector2, index: int, bright: bool) -> void:
+	var motion = board.scissors
+	var phase := float(motion.idle_time)*TAU/1.9 + index*2.3
+	var fade := 1.0
+	if motion.active:
+		fade = 1.0-smoothstep(0,0.24,motion.elapsed)
+	var r := 5 if bright else 3+index%2
+	var normal := Vector2(-axis.y,axis.x)
+	var p := center + axis*roundf(sin(phase)*board.tile()*0.15)
+	p += normal*(1 if index%2 else -1)*roundf(9+sin(phase*1.5)*2)
+	var box := Rect2(p.round()-Vector2.ONE*r,Vector2.ONE*(2*r+1))
+	var rim := Color("215e76",fade)
+	board.draw_rect(box.grow_individual(-2,0,-2,0),rim)
+	board.draw_rect(box.grow_individual(0,-2,0,-2),rim)
+	board.draw_rect(box.grow(-1),Color("51bad3",fade))
+	board.draw_rect(box.grow(-2),Color("ddfbff" if bright else "95e2ed",fade))
+	board.draw_rect(Rect2(box.position+Vector2(2,1),Vector2(2,2)),Color(Color.WHITE,fade))

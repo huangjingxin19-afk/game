@@ -66,7 +66,7 @@ static func settle(state: Dictionary, result: Dictionary, paper_id: int, piece: 
 			steps.append(unlock)
 			next = unlock.state
 	if next.has("scissors"):
-		var cut := Scissors.plan(next, blocker, recorded)
+		var cut := Scissors.plan(next, blocker, recorded, state)
 		var count: int = cut.get("bites", []).size()
 		if recorded >= 0 and count != recorded:
 			result.reason = "invalid_recording"

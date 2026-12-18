@@ -46,6 +46,7 @@ grade = 2
 
 [sub_resource type="Resource" id="d2"]
 script = ExtResource("scissors")
+new_crossing_only = true
 id = &"d2"
 start = Vector2i(6, 6)
 direction = Vector2i(0, -1)

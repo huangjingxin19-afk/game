@@ -76,6 +76,8 @@ static func forecast(board: Control, cuts: Array, first := 0, progress := 0.0) -
 			a = a.lerp(b,progress).round()
 		if a==b:
 			continue
+		if not board.scissors.active or (board.scissors.phase=="approach" and board.scissors.elapsed<0.24):
+			preload("crab_signal.gd").bubble(board,(a+b)*0.5,axis,i,true)
 		board.draw_line(a,b,Color("fff6d8"),6)
 		board.draw_line(a,b,Color("b73832"),3)
 		for point in [a,b]:
@@ -166,6 +168,7 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 	var depth: float = motion.submersion
 	var dip := roundi(16*depth)
 	var limit := 7-dip if depth>0 else 100
+	var sleeping: bool = not motion.active and motion.anticipation<0.05
 	var walking: bool = motion.active and motion.phase!="settle"
 	var stride := int(floor(motion.position.dot(Vector2(d))*4)) & 1 if walking else 0
 	board.draw_set_transform(center.round(),0,Vector2.ONE*u)
@@ -190,7 +193,9 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 			var lead := vertical or side == d.x
 			hand.y -= roundf(raised * (5.0 if lead else 2.0))
 			hand.x += side * roundf(raised * 1.5)
-			var sprite := CLOSED if raised==0.0 and fmod(motion.idle_time,3.85)>3.65 else OPEN
+			if sleeping:
+				hand.y += 2
+			var sprite := CLOSED if sleeping else OPEN
 			var mirrored := side>0
 			var flip := false
 			if vertical:
@@ -222,7 +227,23 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 			elif d.y<0:
 				body = UP
 		stamp(board,body,Vector2(-7,-4-stride),d.x<0,limit)
+		if sleeping:
+			stamp(board,["rrrrrrrr","###rr###"],Vector2(-4,0),false)
+			var bob := roundi(sin(motion.idle_time*3.0))
+			stamp(board,["#####","...#.","..#..",".#...","#####"],Vector2(8*d.x-2,-14+bob),false)
+		elif (not motion.active and motion.anticipation>0.3) or (motion.phase=="approach" and motion.elapsed<0.16):
+			stamp(board,["###","#w#","#w#","#w#","###","...","###","#w#","###"],Vector2(8*d.x-1,-19),false)
 	if depth>0:
 		board.draw_set_transform(center.round(),0,Vector2.ONE*u)
 		_foam(board,motion,depth)
 	board.draw_set_transform(Vector2.ZERO)
+	if motion.active and motion.phase=="close" and not motion.lifted_colors.is_empty():
+		var t := smoothstep(0.08,0.32,motion.elapsed)
+		var tip: Vector2 = board.board_rect().position + (Vector2(motion.vertex)+Vector2(d)*0.78)*board.tile()
+		var normal := Vector2(d).orthogonal()
+		var alpha := sin(PI*t)
+		for side in [-1,1]:
+			for i in 3:
+				var at: Vector2 = tip + normal*side*(4+t*(10+i*3)) + Vector2(d)*(i-1)*t*11
+				board.draw_rect(Rect2(at.round()-Vector2.ONE,Vector2(5,5)),Color("3684a1",alpha))
+				board.draw_rect(Rect2(at.round(),Vector2(3,3)),Color("f2ffff",alpha))

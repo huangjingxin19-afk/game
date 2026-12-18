@@ -142,8 +142,7 @@ func _process(delta: float) -> void:
 	if scissors.ocean and scissors.visible and not scissors.active and is_visible_in_tree():
 		var frame := floori(scissors.idle_time*24)
 		var ready: bool = (preview.get("valid",false) and preview.get("cut_count",0) > 0) or cues.preparing == "scissors"
-		if not dragging or ready:
-			scissors.idle_time += delta
+		scissors.idle_time += delta*(1.0+scissors.anticipation)
 		var previous: float = scissors.anticipation
 		scissors.anticipation = move_toward(scissors.anticipation,1.0 if ready else 0.0,delta*6.0)
 		if frame != floori(scissors.idle_time*24) or previous != scissors.anticipation:

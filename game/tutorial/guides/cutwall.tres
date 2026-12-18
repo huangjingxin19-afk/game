@@ -15,21 +15,22 @@
 script = ExtResource("sheet")
 id = &"p0"
 color = 0
-cells = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)])
+cells = Array[Vector2i]([Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2)])
 required = true
-target = Array[Vector2i]([Vector2i(1, 1)])
+target = Array[Vector2i]([Vector2i(1, 2)])
 
 [sub_resource type="Resource" id="scissors"]
 script = ExtResource("scissors")
+new_crossing_only = true
 id = &"scissors"
-start = Vector2i(2, 2)
+start = Vector2i(2, 3)
 direction = Vector2i(1, 0)
 
 [sub_resource type="Resource" id="wall"]
 script = ExtResource("wall")
 id = &"wall"
-start = Vector2i(4, 2)
-end = Vector2i(4, 3)
+start = Vector2i(4, 3)
+end = Vector2i(4, 4)
 
 [sub_resource type="Resource" id="example"]
 script = ExtResource("base")
@@ -43,16 +44,16 @@ bake_hints = false
 [sub_resource type="Resource" id="step0"]
 script = ExtResource("crab_step")
 paper = 0
-start = Vector2i(0, 1)
-direction = Vector2i(1, 0)
-prompt = "向右折，看看红线在哪里停"
+start = Vector2i(1, 1)
+direction = Vector2i(0, 1)
+prompt = "向下折，看看红线在哪里停"
 result_note = "礁石挡住了螃蟹，左边还连着"
 hold = 5.4
 
 [sub_resource type="Resource" id="step1"]
 script = ExtResource("plain")
 paper = 0
-start = Vector2i(3, 1)
+start = Vector2i(3, 2)
 direction = Vector2i(-1, 0)
 prompt = "沿剪口，把右上角向左折"
 result_note = "右下角留在原地"

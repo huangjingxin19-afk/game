@@ -112,7 +112,10 @@ func start(steps: Array) -> bool:
 		return false
 	var clip: Dictionary = steps.back()
 	var ready := anticipation
+	var clock := idle_time
 	park(clip.before)
+	if ocean:
+		idle_time = clock
 	anticipation = ready
 	_clip = clip
 	shown_state = clip.before.duplicate()

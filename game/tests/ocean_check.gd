@@ -12,12 +12,12 @@ const ROUTES := [
 	"024U 043U",
 	"012D 143U 141L 013R",
 	"022R 032R 043L",
-	"023U 020D 021D 032R 134L",
+	"012R 021D 032R 144L 134L",
 	"011R 030D 021R 041L",
 	"003U 012R 021U",
 	"023U 011D 033U 052L",
 	"003R 023R 031R 042L",
-	"012R 240R 043L 032R 044R 163D",
+	"022R 250R 053L 042R 054R 173D",
 	"101D 103D 011R 124D 044L 054D",
 ]
 var failures := 0
@@ -82,18 +82,15 @@ func check_devices(level: Dictionary) -> void:
 				solo.stacks.erase(cell)
 		solo.links = Rules.Paper.initial_links(solo.stacks)
 		expect(not Solver.new(solo,level.goals).solve().has(Hints.state_key(solo)),"19 requires violet relay")
-	# The breakwater protects the orange sail on the blue-first route.
-	# Folding orange first remains a valid alternative without it.
 	for device in ["turntable", "wave", "scissors", "wall_edges"]:
 		var state: Dictionary = level.state.duplicate(true)
 		if not state.has(device) or state[device].is_empty():
 			continue
 		state.erase(device)
 		if device == "wall_edges" and level.id == "ocean_004":
-			var m := move_at(3,1)
+			var m := move_at(3,3)
 			var first := Rules.resolve_fold(state,m.paper,m.cell,m.direction)
-			expect(first.valid and first.state.links[1].size()<state.links[1].size(),"unprotected orange sail is cut")
-			continue
+			expect(first.valid and first.cut_count==1,"unprotected orange sail is cut")
 		var entries := Solver.new(state,level.goals).solve()
 		expect(not entries.has(Hints.state_key(state)),level.id+" requires "+device)
 
@@ -160,8 +157,28 @@ func check_wave_seams(level: Dictionary) -> void:
 	expect("螃蟹" in Seams.cut_notice(split.steps), "18 wave explains actual separation")
 
 
+# Recreate the old breakwater opening. The top fold and a remote orange
+# fold used to cut both stationary cyan bonds.
+func check_crab_trigger(level: Dictionary) -> void:
+	var state := Rules.new_state(Vector2i(6,6),
+		[Vector2i(2,0),Vector2i(2,1),Vector2i(2,2),Vector2i(2,3),
+		Vector2i(3,0),Vector2i(3,1),Vector2i(3,2),Vector2i(3,3),Vector2i(4,0),Vector2i(4,1)],
+		[Vector2i(2,4),Vector2i(3,4),Vector2i(3,5)])
+	state = Rules.Scissors.configure(state,Vector2i(3,2),Vector2i.DOWN)
+	state.scissors = level.state.scissors.duplicate()
+	state.wall_edges = level.state.wall_edges.duplicate()
+	expect(not Rules.Scissors.entry(state).is_empty(),"old board already spans the sensor")
+	var top := Rules.resolve_fold(state,0,Vector2i(2,0),Vector2i.DOWN)
+	var other := Rules.resolve_fold(state,1,Vector2i(2,4),Vector2i.DOWN)
+	expect(top.valid and top.cut_count==0,"same sheet, unchanged crossing")
+	expect(other.valid and other.cut_count==0,"another sheet cannot wake a stationary crossing")
+	var safe := Rules.resolve_fold(level.state,1,Vector2i(4,4),Vector2i.LEFT)
+	expect(safe.valid and safe.cut_count==0,"reef shields new orange crossing")
+
+
 func _initialize() -> void:
 	var levels := Catalog.all()
+	check_crab_trigger(levels[13])
 	check_wave_seams(levels[17])
 	check_all_tide_cuts(levels[17].state)
 	var path := "user://ocean-test-%d.json" % OS.get_process_id()
@@ -187,6 +204,18 @@ func _initialize() -> void:
 	loaded = store.load_progress()
 	expect(loaded.layout_reset and loaded.level==11 and loaded.completed==prior
 		and loaded.read_guides.has("vortex") and loaded.session.history.is_empty(),"12 migrate old pool")
+	for index in [12,13,18]:
+		var cleared := {}
+		for n in index:
+			cleared[levels[n].id] = true
+		legacy = FileAccess.open(path,FileAccess.WRITE)
+		legacy.store_string(JSON.stringify({"version":6,"completed_levels":cleared.keys(),
+			"current_level_id":levels[index].id,"layout_revision":4 if index==18 else 2,
+			"moves":[[0,1,2,1,0,1]],"paper":0,"read_guides":["split"]}))
+		legacy.close()
+		loaded = store.load_progress()
+		expect(loaded.layout_reset and loaded.level==index and loaded.session.history.is_empty()
+			and loaded.completed==cleared and loaded.read_guides.has("split"),"migrate "+levels[index].id)
 	var alternate := Session.new(levels[10])
 	var trim := alternate.preview(0,Vector2i(3,4),Vector2i.LEFT)
 	expect(not trim.has("turn") and alternate.commit(trim),"11 trim before entering")
@@ -199,6 +228,8 @@ func _initialize() -> void:
 	expect(not wrong.valid and wrong.reason=="turn_blocked" and blocked.history.is_empty(),"20 cannot strand orange in pool")
 	for i in ROUTES.size():
 		var level := levels[i+10]
+		if level.state.has("scissors"):
+			expect(level.state.scissors.get("new_crossing_only",false) and Rules.Scissors.entry(level.state).is_empty(),level.id+" clear starting sensor")
 		check_hints(level)
 		check_devices(level)
 		expect(level.id=="ocean_%03d"%(i+1) and level.art.id=="ocean" and level.state.entry==Rules.NONE,"ocean catalog")
@@ -229,7 +260,7 @@ func _initialize() -> void:
 				if j==2:
 					expect(fold.cut_count==1 and Rules.Paper.component(session.state.links[0],Vector2i(4,0)).size()==1,
 						"15 second cut separates tip")
-			if i==3 and j in [0,2]:
+			if i==3 and j in [0,1]:
 				var state := session.state
 				var cells: Array = state.stacks.keys().filter(func(c): return 0 in state.stacks[c])
 				var connected: bool = Rules.Paper.component(state.links[0],cells[0]).size()==cells.size()
@@ -241,7 +272,7 @@ func _initialize() -> void:
 				expect(fold.wave.distance==[1,2,2,2,1][i-5],level.id+" wave distance")
 				if i==8:
 					expect(fold.wave.groups.size()==3 and fold.wave.moves.size()==6,"three sails ride the same wave")
-					expect(fold.wave.cells.size()==2 and not fold.wave.cells.has(Vector2i(2,3)),"only upper sheet moves")
+					expect(fold.wave.cells.size()==2 and not fold.wave.cells.has(Vector2i(3,3)),"only upper sheet moves")
 					var relay: Array = fold.wave.groups.filter(func(g): return g.paper==1 and not g.direct and g.start==1 and g.distance==1)
 					expect(relay.size()==1,"purple hands the last tick to orange")
 				if i==9:

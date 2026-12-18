@@ -215,8 +215,8 @@ func run() -> void:
 				"opposite entries launch both colors onto opposite shores")
 		if id=="cutwall":
 			expect(player.clips.size()==2 and player.clips[0].fold.cut_count==2
-				and player.clips[1].fold.moves.size()==1 and player.clips[1].after.stacks.has(Vector2i(3,2))
-				and not player.clips[1].after.stacks.has(Vector2i(3,1)), "only upper flap folds")
+				and player.clips[1].fold.moves.size()==1 and player.clips[1].after.stacks.has(Vector2i(3,3))
+				and not player.clips[1].after.stacks.has(Vector2i(3,2)), "only upper flap folds")
 		if id=="split":
 			book.index.focus_level(game.levels[12],player.clips[0].after)
 			expect(book.index.relevant.front()=="螃蟹剪","split discovery")

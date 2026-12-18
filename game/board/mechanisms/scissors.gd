@@ -57,14 +57,15 @@ static func blocked(state: Dictionary, vertex: Vector2i, direction: Vector2i) ->
 	return false
 
 
-static func entry(state: Dictionary, blocker := Callable(), replay := false) -> Dictionary:
+static func entry(state: Dictionary, blocker := Callable(), replay := false, before := {}) -> Dictionary:
 	if not state.has("scissors"):
 		return {}
 	var vertex: Vector2i = state.scissors.start
 	var d: Vector2i = state.scissors.direction
 	var first := {}
 	# Recorded strokes already passed the sensor applicable when they were played.
-	var distance := range_to_edge(state) if replay else sensor_length(state)
+	var fresh: bool = state.scissors.get("new_crossing_only",false) and not before.is_empty()
+	var distance := range_to_edge(state) if replay and not fresh else sensor_length(state)
 	for i in distance:
 		if blocked(state, vertex, d) or (blocker.is_valid() and blocker.call(state, vertex, d)):
 			break
@@ -72,10 +73,14 @@ static func entry(state: Dictionary, blocker := Callable(), replay := false) -> 
 		if step.covered:
 			if first.is_empty():
 				first = step
-			if not step.colors.is_empty():
-				return first
+			# A fresh bond wakes the crab for this continuous run only.
+			for color in step.colors:
+				if not fresh or not before.links[color].get(step.bond,false):
+					return first
 		elif not first.is_empty():
-			break
+			if not fresh:
+				break
+			first = {}
 		vertex += d
 	return {}
 
@@ -97,7 +102,7 @@ static func key(state: Dictionary) -> String:
 
 ## Only the rule layer samples blockers. Store bite descriptors, never a
 ## mutable session or a separate copy of the entire grid for each bite.
-static func plan(landed: Dictionary, blocker: Callable, recorded: int) -> Dictionary:
+static func plan(landed: Dictionary, blocker: Callable, recorded: int, before := {}) -> Dictionary:
 	if recorded == 0:
 		return {}
 	# A saved prefix already includes simulated blockers. Only static obstacles
@@ -109,7 +114,7 @@ static func plan(landed: Dictionary, blocker: Callable, recorded: int) -> Dictio
 			if not samples.has(point):
 				samples[point] = blocker.call(grid, point, axis)
 			return samples[point]
-	var step := entry(landed, sample, recorded >= 0)
+	var step := entry(landed, sample, recorded >= 0, before)
 	if step.is_empty():
 		return {}
 	var next := landed.duplicate()

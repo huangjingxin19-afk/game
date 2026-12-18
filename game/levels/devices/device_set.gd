@@ -62,6 +62,8 @@ static func compile(level: Resource, state: Dictionary) -> Dictionary:
 		if spec.scissors_direction not in Rules.DIRECTIONS or spec.trigger_range < -1:
 			return {"error":"剪刀方向或感应距离无效"}
 		state = Rules.Scissors.configure(state, spec.scissors_start, spec.scissors_direction, spec.trigger_range)
+		if spec.get("new_crossing_only",false):
+			state.scissors.new_crossing_only = true
 		if Rules.Scissors.range_to_edge(state) == 0:
 			return {"error":"剪刀起点或方向超出棋盘"}
 	return {"state":state, "ids":ids}

@@ -4,6 +4,7 @@ extends "res://levels/devices/device.gd"
 @export var start := NONE
 @export var direction := Vector2i.RIGHT
 @export var trigger_range := -1
+@export var new_crossing_only := false
 
 
 func kind() -> StringName:
@@ -16,4 +17,5 @@ func collect(spec: Dictionary) -> String:
 	spec.scissors_start = start
 	spec.scissors_direction = direction
 	spec.trigger_range = trigger_range
+	spec.new_crossing_only = new_crossing_only
 	return ""
