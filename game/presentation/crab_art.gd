@@ -148,7 +148,7 @@ static func _foam(board: Control, motion, depth: float) -> void:
 
 
 static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
-	var u := maxf(1, floorf(board.tile()/26.0))
+	var u := maxf(1, floorf(board.tile()/22.0))
 	var d: Vector2i = motion.direction
 	var pose := 0.0
 	if motion.active:
@@ -164,11 +164,17 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 	# Match the logical cut front even on boards with a different pixel scale.
 	center += Vector2(d)*(board.tile()*motion.REACH-reach*u)*pose
 	var bounds: Rect2 = board.get_global_transform().affine_inverse()*board.get_viewport_rect()
-	center.x = clampf(center.x,bounds.position.x+13*u,bounds.end.x-13*u)
+	center.x = clampf(center.x,bounds.position.x+15*u,bounds.end.x-15*u)
 	var depth: float = motion.submersion
 	var dip := roundi(16*depth)
 	var limit := 7-dip if depth>0 else 100
 	var sleeping: bool = not motion.active and motion.anticipation<0.05
+	var alert: bool = (not motion.active and motion.anticipation>0.3) or (motion.phase=="approach" and motion.elapsed<0.16)
+	var breath := roundi(sin(motion.idle_time*2.5))
+	if sleeping:
+		center.y += (1+breath)*u
+	elif alert:
+		center.y -= roundf(2*sin(PI*motion.anticipation))*u
 	var walking: bool = motion.active and motion.phase!="settle"
 	var stride := int(floor(motion.position.dot(Vector2(d))*4)) & 1 if walking else 0
 	board.draw_set_transform(center.round(),0,Vector2.ONE*u)
@@ -194,7 +200,8 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 			hand.y -= roundf(raised * (5.0 if lead else 2.0))
 			hand.x += side * roundf(raised * 1.5)
 			if sleeping:
-				hand.y += 2
+				hand.y += 4
+				hand.x -= side*2
 			var sprite := CLOSED if sleeping else OPEN
 			var mirrored := side>0
 			var flip := false
@@ -228,11 +235,16 @@ static func draw(board: Control, motion, center: Vector2, above: bool) -> void:
 				body = UP
 		stamp(board,body,Vector2(-7,-4-stride),d.x<0,limit)
 		if sleeping:
-			stamp(board,["rrrrrrrr","###rr###"],Vector2(-4,0),false)
-			var bob := roundi(sin(motion.idle_time*3.0))
-			stamp(board,["#####","...#.","..#..",".#...","#####"],Vector2(8*d.x-2,-14+bob),false)
-		elif (not motion.active and motion.anticipation>0.3) or (motion.phase=="approach" and motion.elapsed<0.16):
-			stamp(board,["###","#w#","#w#","#w#","###","...","###","#w#","###"],Vector2(8*d.x-1,-19),false)
+			stamp(board,["rrrrrrrrrr","r###rr###r","brrr##rrrb"],Vector2(-5,0))
+			var side := -1 if d.x<0 else 1
+			stamp(board,["wwwwww","w####w","www#ww","ww#www","w####w","wwwwww"],Vector2(side*4-3,-11+breath))
+			stamp(board,["wwwwwww","w#####w","wwww#ww","www#www","ww#wwww","w#####w","wwwwwww"],Vector2(side*10-3,-18+breath))
+		elif alert:
+			stamp(board,[".##....##.","#ww#..#ww#","#w##..#w##","#ww#..#ww#",".##....##."],Vector2(-5,-3))
+			stamp(board,["##","##"],Vector2(-1,2))
+			stamp(board,[".###.","#wpb#","#wbb#","#pbb#","#bbb#",".#b#.","..#..",".....",".###.",".#p#.",".###."],Vector2(-2,-18))
+			for side in [-1,1]:
+				stamp(board,["##","#p#",".##"],Vector2(-7 if side<0 else 4,-15),side>0)
 	if depth>0:
 		board.draw_set_transform(center.round(),0,Vector2.ONE*u)
 		_foam(board,motion,depth)

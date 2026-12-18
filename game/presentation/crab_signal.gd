@@ -62,14 +62,36 @@ static func bubble(board: Control, center: Vector2, axis: Vector2, index: int, b
 	var fade := 1.0
 	if motion.active:
 		fade = 1.0-smoothstep(0,0.24,motion.elapsed)
-	var r := 5 if bright else 3+index%2
+	var tile: float = board.tile()
 	var normal := Vector2(-axis.y,axis.x)
-	var p := center + axis*roundf(sin(phase)*board.tile()*0.15)
-	p += normal*(1 if index%2 else -1)*roundf(9+sin(phase*1.5)*2)
+	var side := 1 if index%2 else -1
+	# Stagger small bubbles across the line, keeping the dash itself clear.
+	var drift := roundf(sin(phase)*tile*0.08)
+	var gap := clampf(roundf(tile*0.22),7,11)
+	var anchor := center + axis*drift
+	var radius := 5 if bright else 3+index%2
+	_bead(board,anchor+normal*side*(gap+roundf(sin(phase)*2)),radius,fade,bright)
+	_bead(board,anchor+axis*tile*0.23-normal*side*(gap+roundf(cos(phase)*2)),3 if bright else 2,fade,bright)
+	if tile >= 40:
+		var lift := (1+sin(phase*2))*0.5
+		_bead(board,anchor-axis*tile*0.20+normal*side*(gap+lift*4),2,fade*(0.55+0.45*lift),bright)
+
+
+static func _bead(board: Control, p: Vector2, r: int, fade: float, bright: bool) -> void:
 	var box := Rect2(p.round()-Vector2.ONE*r,Vector2.ONE*(2*r+1))
 	var rim := Color("215e76",fade)
-	board.draw_rect(box.grow_individual(-2,0,-2,0),rim)
-	board.draw_rect(box.grow_individual(0,-2,0,-2),rim)
-	board.draw_rect(box.grow(-1),Color("51bad3",fade))
-	board.draw_rect(box.grow(-2),Color("ddfbff" if bright else "95e2ed",fade))
-	board.draw_rect(Rect2(box.position+Vector2(2,1),Vector2(2,2)),Color(Color.WHITE,fade))
+	var inset := 1 if r<4 else 2
+	var water := Color("51bad3",fade)
+	var fill := Color("b9f5ff" if bright else "95e2ed",fade)
+	for layer in 3:
+		var shape := box.grow(-layer)
+		var ink: Color = [rim,water,fill][layer]
+		var corner := 1 if layer == 2 else inset
+		# Leave the stepped corners transparent on larger bubbles.
+		if shape.size.x <= 3:
+			board.draw_rect(shape,ink)
+			break
+		board.draw_rect(shape.grow_individual(-corner,0,-corner,0),ink)
+		board.draw_rect(shape.grow_individual(0,-corner,0,-corner),ink)
+	var glint := 1 if r<3 else 2
+	board.draw_rect(Rect2(box.position+Vector2(inset,1),Vector2.ONE*glint),Color(Color.WHITE,fade))
