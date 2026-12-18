@@ -115,10 +115,16 @@ func result(game, play: bool) -> void:
 	if game.save_failed:
 		note = "保存失败，请返回地图重试"
 	var actions := []
-	if Catalog.unlocked(other.branch*2+other.slot, game.completed_ids):
+	var other_index: int = other.branch*2+other.slot
+	var home := ["返回地图",game._leave_result]
+	var retry := ["重新挑战",game._restart]
+	if Catalog.unlocked(other_index,game.completed_ids):
 		actions.append(["挑战"+other.number+" · "+other.title,enter.bind(other.id,game)])
-	actions.append(["重新挑战",game._restart])
-	actions.append(["返回地图",game._leave_result])
+		actions.append_array([retry,home])
+	else:
+		if not game.save_failed:
+			note += "\n通关主线第 %d 关，解锁下一项挑战" % Catalog.ANCHORS[other_index]
+		actions.append_array([home,retry])
 	var title := award(previous,game.session.actions.size()) if play and not game.save_failed else ""
 	game._show_dialog("result","挑战成功！" if title.is_empty() else title,note,actions)
 	if not title.is_empty():
