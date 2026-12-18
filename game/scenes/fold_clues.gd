@@ -35,7 +35,7 @@ const OPENING := {
 	"forest_challenge_01":"有终点的纸，在归位前也能替同伴开路。",
 	"forest_challenge_02":"同一个咔嚓夹，能修剪几种颜色的纸？",
 	"ocean_challenge_01":"哪两张纸可以叠在一起，搭同一波浪？",
-	"ocean_challenge_02":"从剪切线往回想，起浪前需要留出哪些位置？",
+	"ocean_challenge_02":"橙纸竖着，终点却横着。谁能帮它转向？",
 	"sky_challenge_01":"云朵弹起的那一刻，风纹格上会出现什么？",
 	"sky_challenge_02":"入口会移动，出口却只有一个。怎样再用一次？",
 }
@@ -76,6 +76,15 @@ static func _context(id: String, session, hint: Dictionary, fold: Dictionary) ->
 	var cells: Array = []
 	if id == "sky_005" and session.history.is_empty():
 		return [OPENING[id], "看看%s伸出的纸角和断崖的位置。" % name, state.wall_edges.keys()]
+	if id == "ocean_challenge_02":
+		if fold.has("wave_turn"):
+			return ["同一股浪，能把两张纸送往不同的机关。", "让青纸启动海浪，橙纸就能借浪入涡。", [state.wave.cell,fold.wave_turn.contact]]
+		if state.turntable.phase == 0:
+			match paper:
+				0: return ["青纸要先借漩涡转向。", "收起青纸最左边的纸角，给入水做准备。", cells]
+				1: return ["橙纸要留一截，才能推到紫纸。", "先把橙纸下端收短一格。", cells]
+				2: return ["紫纸可以搭橙纸的便车。", "让紫纸排成竖列，等橙纸把它推向终点。", cells]
+				3: return ["紫纸靠岸前，需要给它腾出位置。", "把黄纸向右收，留出紫纸的终点。", cells]
 	if fold.has("wave_turn"):
 		return ["海浪送进漩涡的纸也会被甩出。", "顺着浪的方向转四分之一圈，看看纸会落在哪边。", [state.wave.cell,fold.wave_turn.contact]]
 	if fold.has("turn"):

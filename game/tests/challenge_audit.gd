@@ -2,13 +2,13 @@ extends SceneTree
 const C = preload("res://levels/challenges/challenge_catalog.gd")
 const R = preload("res://board/fold_rules.gd")
 const H = preload("res://board/hint_table.gd")
-const EVENTS := ["cyan","orange","purple","gold","turn","push","cut","trim0","trim1","transfer","gate","chain","relay","release","layer","two_entries","middle"]
+const EVENTS := ["cyan","orange","purple","gold","turn","push","cut","trim0","trim1","transfer","gate","chain","relay","release","layer","two_entries","middle","wave_launch"]
 
 const REQUIRED := {
 	"forest_challenge_01":["purple","gate","trim0"],
 	"forest_challenge_02":["purple","gold","gate","trim0","trim1"],
 	"ocean_challenge_01":["turn","layer","cut","push","purple"],
-	"ocean_challenge_02":["chain","relay","purple","gold"],
+	"ocean_challenge_02":["chain","relay","wave_launch","cyan","orange","purple","gold"],
 	"sky_challenge_01":["turn","release","push","purple"],
 	"sky_challenge_02":["release","two_entries","middle","purple","gold"]
 }
@@ -52,6 +52,16 @@ func audit(level: Dictionary) -> void:
 			wins+=1
 			must &= bits
 			continue
+		if level.id=="ocean_challenge_02":
+			var hint := table.suggest(0,st,[])
+			if not hint.has("paper"):
+				push_error("Missing storm hint: "+key)
+				failures+=1
+				continue
+			var recommended := R.resolve_fold(st,hint.paper,hint.cell,hint.direction)
+			if not recommended.valid or entries.get(H.state_key(recommended.state),[-1])[0]!=hint.remaining-1:
+				push_error("Storm hint does not advance: "+key)
+				failures+=1
 		var used := {}
 		for c in keys:
 			for p in st.stacks[c]:
@@ -77,6 +87,8 @@ func audit(level: Dictionary) -> void:
 						mask |= 32
 						for g in f.wave.groups:
 							if not g.direct and g.distance>0: mask |= 4096
+					if f.has("wave_turn") and f.steps.map(func(step):return step.kind)==["fold","turn","wave","turn","scissors"]:
+						mask |= 1<<EVENTS.find("wave_launch")
 					if f.get("cut_count",0)>0:
 						mask |= 64
 						if f.has("turn") and f.has("wave"): mask |= 2048

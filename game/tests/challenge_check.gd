@@ -243,7 +243,7 @@ func play(level: Dictionary) -> void:
 		"ocean_challenge_01":
 			check(buried>0 and events.count("turn")==2 and events.has("wave") and events.has("scissors"),"two launches and buried crease")
 		"ocean_challenge_02":
-			check(",".join(events).contains("turn,wave,scissors"),"relay")
+			check(",".join(events).contains("turn,wave,turn,scissors"),"storm: spin, wave, second spin and snip")
 		"forest_challenge_01":
 			check(events.count("vine")>=2 and cuts.has(0),"tree gates")
 		"forest_challenge_02":
