@@ -191,8 +191,15 @@ func play(level: Dictionary) -> void:
 		if capture:
 			for z in 6: await frame(id)
 		game._touch(1,end,false,false)
+		var push_drawn := false
 		while game.animating:
 			await frame(id)
+			var push = game.board.push
+			# The flow clock also advances when a static layer masks the push.
+			if push != null and push.flow.travel > 0 and push.frame != Transform2D.IDENTITY:
+				push_drawn = true
+		if f.has("wave") and DisplayServer.get_name() != "headless":
+			check(push_drawn,id+" push must render during playback")
 		await process_frame
 		if s.actions.size()!=j+1 or s.state!=f.state:
 			check(false,id+" pointer "+str(j))
