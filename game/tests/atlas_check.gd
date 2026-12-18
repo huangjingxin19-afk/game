@@ -158,6 +158,22 @@ func run() -> void:
 	var reloaded := Index.new()
 	reloaded.restore(path,{},"")
 	expect(not reloaded.fresh() and reloaded.stamp(2),"read persistence")
+	book.detail("潮汐漩涡",Index.SKINS["潮汐漩涡"][0])
+	cues.clear()
+	book.demo.player.seek(book.demo,3.63)
+	expect(cues.is_empty(),"silent seek")
+	book.demo._process(0.03)
+	expect(cues==[&"vortex_spin"] and not game.game_audio.demo_slots.is_empty(),"one audible vortex")
+	book.toggle()
+	game.game_audio.suspend_playback(true)
+	game.game_audio.suspend_playback(false)
+	for slot in game.game_audio.demo_slots:
+		expect(slot.stream_paused,"demo remains paused on resume")
+	book.restart()
+	expect(game.game_audio.demo_slots.is_empty(),"restart silences previous demo")
+	var expected_sounds := {"clip":&"cut_forest","storm":&"cut_sky","split":&"scissors_snip",
+		"vortex":&"vortex_spin","wheel_range":&"cloud_release","star":&"portal_exit",
+		"reef":&"tide_impact","gust":&"gust_push","vine":&"log_sink","layers":&"paper_layer"}
 	for id in book.guides:
 		var player := preload("res://tutorial/tutorial_player.gd").new()
 		if not player.prepare(book.guides[id]):
@@ -170,6 +186,18 @@ func run() -> void:
 			theme = 2
 		book.demo.play(player,Index.ART[theme])
 		book.demo.set_process(false)
+		if id in expected_sounds:
+			var reference := []
+			for rate in [0.5,1.0,1.5,2.0]:
+				player.seek(book.demo,0.0)
+				book.demo.set_rate(rate)
+				cues.clear()
+				for frame in ceili(player.duration*12/rate):
+					book.demo._process(1.0/12)
+				if reference.is_empty():
+					reference = cues.duplicate()
+				expect(cues==reference and expected_sounds[id] in cues and &"level_clear" not in cues,id+" demo audio")
+				game.game_audio.stop_demo()
 		var start := 0.0
 		for clip in player.clips:
 			expect(clip.fold.valid,id+" only successful actions")

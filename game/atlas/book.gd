@@ -4,7 +4,7 @@ signal sound_cue(cue: StringName)
 const Index = preload("index.gd")
 const UI = preload("res://ui_pixel/components/pixel_ui.gd")
 const Stamp = preload("stamp.gd")
-const Demo = preload("res://tutorial/tutorial_board.gd")
+const Demo = preload("demo.gd")
 const Player = preload("res://tutorial/tutorial_player.gd")
 const PAGE := Vector2(386,664)
 const INK := Color("614936")
@@ -384,6 +384,7 @@ func _caption(message: String,_won: bool) -> void:
 
 
 func restart() -> void:
+	demo.silence.emit()
 	demo.player.seek(demo,0.0)
 	if paused: toggle()
 
@@ -391,6 +392,7 @@ func restart() -> void:
 func toggle() -> void:
 	paused = not paused
 	demo.set_process(not paused)
+	demo.paused.emit(paused)
 	pause_button.text = "继续" if paused else "暂停"
 
 

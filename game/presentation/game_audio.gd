@@ -101,6 +101,9 @@ var accent_id := &""
 const SPEED_PITCH := {0.5: 0.89, 1.0: 1.0, 1.5: 1.09, 2.0: 1.18}
 var transition: Tween
 var effects: Array[AudioStreamPlayer] = []
+var demo_slots := {}
+var demo_paused := false
+var suspended_audio := false
 var drag := AudioStreamPlayer.new()
 var drag_fade: Tween
 var dragging := false
@@ -392,7 +395,25 @@ func play_cue(cue: StringName) -> void:
 	_play_effect(cue, 1.0)
 
 
-func _play_effect(cue: StringName, pitch: float) -> void:
+func play_demo(cue: StringName) -> void:
+	_play_effect(cue, 1.0, true)
+
+
+func stop_demo() -> void:
+	for player in demo_slots:
+		player.stop()
+		player.stream_paused = false
+	demo_slots.clear()
+	demo_paused = false
+
+
+func pause_demo(value: bool) -> void:
+	demo_paused = value
+	for player in demo_slots:
+		player.stream_paused = value or suspended_audio
+
+
+func _play_effect(cue: StringName, pitch: float, demo := false) -> void:
 	if cue not in EFFECTS and cue not in cutter_streams:
 		if not String(cue).begins_with("cut_"):
 			push_error("Unknown sound: " + str(cue))
@@ -408,14 +429,19 @@ func _play_effect(cue: StringName, pitch: float) -> void:
 	var player := effects[slot]
 	next_effect = (slot + 1) % effects.size()
 	player.stop()
+	demo_slots.erase(player)
+	if demo:
+		demo_slots[player] = true
 	player.stream = cutter_streams.get(cue, settings[0])
 	player.pitch_scale = pitch
-	player.volume_db = settings[1]
+	player.volume_db = settings[1] - (3.0 if demo else 0.0)
 	player.play()
+	player.stream_paused = suspended_audio or (demo and demo_paused)
 	cue_played.emit(cue)
 
 
 func suspend_playback(suspended: bool) -> void:
+	suspended_audio = suspended
 	map_audio.suspend(suspended)
 	drag.stream_paused = suspended
 	book.stream_paused = suspended
@@ -424,4 +450,4 @@ func suspend_playback(suspended: bool) -> void:
 	ending.stream_paused = suspended
 	accent.stream_paused = suspended
 	for player in effects:
-		player.stream_paused = suspended
+		player.stream_paused = suspended or (demo_paused and demo_slots.has(player))
