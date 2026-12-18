@@ -66,7 +66,7 @@ func background(canvas: Control) -> void:
 		reset_xf()
 	else:
 		if eject:
-			angle = sign_dir*PI/2*smoothstep(0.16,0.55,t)
+			angle = sign_dir*PI/2*smoothstep(0.10,0.78,t)
 			_pool()
 			return
 		angle = sign_dir*PI/2*smoothstep(0.26,0.73,t)
@@ -97,16 +97,19 @@ func draw_moving() -> void:
 		Platform.rim(board,self)
 	var offset := Vector2.ZERO
 	var lift := rise()*2.5*unit
-	if not sky:
+	if eject:
+		# Rotate the exit vector with the sheet so the current carries it
+		# outward before the quarter-turn ends. At landing it equals shift.
+		var suction := sin(PI*smoothstep(0.0,0.72,t))
+		var outward := Vector2(turn.shift).rotated(angle - sign_dir*PI/2)
+		offset = turn.inward.rotated(angle)*board.tile()*0.14*suction
+		offset += outward*board.tile()*smoothstep(0.33,0.86,t)
+		lift = unit*suction
+	elif not sky:
 		var pull := smoothstep(0.10,0.26,t)*(1-smoothstep(0.45,0.76,t))
 		var overshoot := smoothstep(0.62,0.78,t)*(1-smoothstep(0.78,0.90,t))
 		offset = turn.inward.rotated(angle)*board.tile()*(0.37*pull - 0.08*overshoot)
 		lift = 1.5*unit*pull
-	if eject:
-		var suction := sin(PI*smoothstep(0.0,0.55,t))
-		offset = turn.inward.rotated(angle)*board.tile()*0.14*suction
-		offset += Vector2(turn.shift)*board.tile()*smoothstep(0.55,0.85,t)
-		lift = unit*suction
 	var m := Transform2D(angle,Vector2.ZERO)
 	m.origin = c - m*c + offset + Vector2.UP*lift
 	board.draw_set_transform_matrix(m)
